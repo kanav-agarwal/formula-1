@@ -50,17 +50,15 @@ def elevation(t,pts):
         out+= [x['elevation'] if x['elevation'] is not None else 0 for x in r['results']];time.sleep(1.1)
     json.dump(out,open(f,'w'));return out
 def despike(z,G):
-    # replace SRTM voids/spikes (cells far from their 3x3 neighbourhood median) by that median
-    z=list(z)
-    for it in range(2):
-        o=list(z)
-        for j in range(G):
-            for i in range(G):
-                nb=sorted(z[b*G+a] for b in range(max(0,j-1),min(G,j+2)) for a in range(max(0,i-1),min(G,i+2)) if (a,b)!=(i,j))
-                m=nb[len(nb)//2]
-                if abs(z[j*G+i]-m)>20:o[j*G+i]=m
-        z=o
-    return z
+    # replace SRTM voids and spikes: a point higher than ALL its neighbours, or lower than all of them, by more than 20 m.
+    # (Comparing with the neighbours' median instead would also flatten real steep ground such as Monaco's hillside.)
+    z=list(z);o=list(z)
+    for j in range(G):
+        for i in range(G):
+            nb=[z[b*G+a] for b in range(max(0,j-1),min(G,j+2)) for a in range(max(0,i-1),min(G,i+2)) if (a,b)!=(i,j)]
+            v=z[j*G+i]
+            if v>max(nb)+20 or v<min(nb)-20:o[j*G+i]=sorted(nb)[len(nb)//2]
+    return o
 def num(v):
     try:return float(str(v).split(';')[0].replace('m','').strip())
     except:return None

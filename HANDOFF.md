@@ -27,7 +27,7 @@ Also restore the cached elevation so it isn't downloaded again: `mkdir -p /home/
 ## Next job: real surroundings for every circuit
 Status (2026-12-10): elevation for all 23 circuits is downloaded and saved in `src/cache/`. OpenStreetMap is NOT downloaded yet: overpass-api.de dropped every connection for 50+ minutes, and the mirror overpass.kumi.systems was not yet allowed in that session's network settings.
 
-`fetch_env.py` changes: `python3 fetch_env.py --elev` fetches elevation only; set `OVP=https://overpass.kumi.systems/api/interpreter` to use a mirror; elevation spikes/voids are removed (despike); grid points inside water are flattened to shoreline height.
+`fetch_env.py` changes: `python3 fetch_env.py --elev` fetches elevation only; set `OVP=https://overpass.kumi.systems/api/interpreter` to use a mirror; elevation spikes/voids are removed (despike: only points above or below ALL neighbours by >20 m, so real hills such as Monaco and Spielberg are kept); grid points inside water are flattened to shoreline height.
 `tests/taer.py id[,id]` takes aerial screenshots (overview + 3 low views, HUD hidden) into `/home/claude/shots/a_<id>_<n>.png`; it needs `mkdbg.py` (now exposes the camera hook `window.__AER`).
 
 1. `cd /home/claude/trk && python3 fetch_env.py` (all circuits except Las Vegas; ~15 min; raw downloads cached in /home/claude/osm/).
