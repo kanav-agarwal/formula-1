@@ -14,6 +14,8 @@ python3 build.py        # writes dist/index.html, dist/artifact.html, dist/sw.js
 ```
 Paths in the scripts assume `/home/claude`.
 
+Also restore the cached elevation so it isn't downloaded again: `mkdir -p /home/claude/osm && cp formula-1/src/cache/*.elev.json /home/claude/osm/`.
+
 ## Files
 - `vegas-f1.html`: the game source (three.js r128). `build.py` inlines three.js, post-processing, fonts, textures, `tracks.js` and `envdata.js` into one file.
 - `tracks.js`: every circuit: outline (metres, x east, y north from origin `o` = [lon, lat]), official start line, official corners `tn` = [[lap fraction, label]], length, laps, type.
@@ -23,6 +25,11 @@ Paths in the scripts assume `/home/claude`.
 - `tests/`: Playwright checks. `python3 mkdbg.py` makes `dbg3.html` with test hooks; `tall.py` loads and drives every circuit; `tview.py id:tod:seconds` takes screenshots.
 
 ## Next job: real surroundings for every circuit
+Status (2026-12-10): elevation for all 23 circuits is downloaded and saved in `src/cache/`. OpenStreetMap is NOT downloaded yet: overpass-api.de dropped every connection for 50+ minutes, and the mirror overpass.kumi.systems was not yet allowed in that session's network settings.
+
+`fetch_env.py` changes: `python3 fetch_env.py --elev` fetches elevation only; set `OVP=https://overpass.kumi.systems/api/interpreter` to use a mirror; elevation spikes/voids are removed (despike); grid points inside water are flattened to shoreline height.
+`tests/taer.py id[,id]` takes aerial screenshots (overview + 3 low views, HUD hidden) into `/home/claude/shots/a_<id>_<n>.png`; it needs `mkdbg.py` (now exposes the camera hook `window.__AER`).
+
 1. `cd /home/claude/trk && python3 fetch_env.py` (all circuits except Las Vegas; ~15 min; raw downloads cached in /home/claude/osm/).
 2. `python3 pack_env.py && cd .. && python3 build.py`.
 3. Check sizes (envdata.js may be several MB; if too big, load per-circuit files for the GitHub build and keep the artifact single-file).

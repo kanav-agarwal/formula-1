@@ -38,7 +38,7 @@ way["railway"~"^(rail|light_rail|monorail)$"]({bb});
 way["man_made"~"^(pier|breakwater|bridge|tower)$"]({bb});
 node["natural"="tree"]({bb});
 );out geom qt;'''
-    print('  overpass',t['id'],bb);d=json.loads(get('https://overpass-api.de/api/interpreter',urllib.parse.urlencode({'data':q}).encode()))
+    print('  overpass',t['id'],bb);d=json.loads(get(os.environ.get('OVP','https://overpass-api.de/api/interpreter'),urllib.parse.urlencode({'data':q}).encode()))
     json.dump(d,open(f,'w'));time.sleep(3);return d
 def elevation(t,pts):
     f=f"{RAW}/{t['id']}.elev.json"
@@ -49,6 +49,18 @@ def elevation(t,pts):
         r=json.loads(get('https://api.opentopodata.org/v1/srtm30m?locations='+urllib.parse.quote(loc,safe='|,.-')))
         out+= [x['elevation'] if x['elevation'] is not None else 0 for x in r['results']];time.sleep(1.1)
     json.dump(out,open(f,'w'));return out
+def despike(z,G):
+    # replace SRTM voids/spikes (cells far from their 3x3 neighbourhood median) by that median
+    z=list(z)
+    for it in range(2):
+        o=list(z)
+        for j in range(G):
+            for i in range(G):
+                nb=sorted(z[b*G+a] for b in range(max(0,j-1),min(G,j+2)) for a in range(max(0,i-1),min(G,i+2)) if (a,b)!=(i,j))
+                m=nb[len(nb)//2]
+                if abs(z[j*G+i]-m)>20:o[j*G+i]=m
+        z=o
+    return z
 def num(v):
     try:return float(str(v).split(';')[0].replace('m','').strip())
     except:return None
@@ -161,10 +173,25 @@ def process(id):
     # elevation: a 36x36 grid over the area plus the circuit itself every ~40 m
     x0,y0,x1,y1=BB.bounds;G=36;gp=[toG(x0+(x1-x0)*i/(G-1),y0+(y1-y0)*j/(G-1)) for j in range(G) for i in range(G)]
     n=max(60,int(track.length/40));tp=[track.interpolate(track.length*k/n) for k in range(n)];tpg=[toG(p.x,p.y) for p in tp]
-    el=elevation(t,gp+tpg);gridE=el[:G*G];trkE=el[G*G:];base=sorted(trkE)[len(trkE)//2]
+    el=elevation(t,gp+tpg);gridE=despike(el[:G*G],G);trkE=el[G*G:];base=sorted(trkE)[len(trkE)//2]
+    # water is flat: grid points inside water take the lowest shoreline height
+    W=unary_union([Polygon([(r[k],r[k+1]) for k in range(0,len(r),2)]).buffer(0) for r in env['w']]) if env['w'] else None
+    if W is not None and not W.is_empty:
+        lv=min([gridE[j*G+i] for j in range(G) for i in range(G) if not W.contains(Point(x0+(x1-x0)*i/(G-1),y0+(y1-y0)*j/(G-1)))] or [0])
+        for j in range(G):
+            for i in range(G):
+                if W.contains(Point(x0+(x1-x0)*i/(G-1),y0+(y1-y0)*j/(G-1))):gridE[j*G+i]=min(gridE[j*G+i],max(lv,min(trkE)-3))
     env['e']={'x0':round(x0),'y0':round(y0),'x1':round(x1),'y1':round(y1),'n':G,'z':[round(v-base,1) for v in gridE],'tz':[round(v-base,1) for v in trkE],'alt':round(base)}
     json.dump(env,open(f'{OUT}/{id}.json','w'),separators=(',',':'))
     sz=os.path.getsize(f'{OUT}/{id}.json')
     print(f"{id:8} buildings {nb:5} water {len(env['w']):3} forest {len(env['f']):4} green {len(env['g']):4} sand {len(env['s']):3} urban {len(env['u']):4} roads {len(env['r']):4} trees {len(env['t'])//2:5}  elev {min(env['e']['tz']):+.0f}..{max(env['e']['tz']):+.0f} m  {sz//1024} KB")
-ids=sys.argv[1].split(',') if len(sys.argv)>1 else [k for k in T if k!='us-2023']
-for i in ids:process(i)
+def elev_only(id):
+    t=T[id];toL,toG=frame(t);xs=[p[0] for p in t['pts']];ys=[p[1] for p in t['pts']];BB=box(min(xs)-PAD,min(ys)-PAD,max(xs)+PAD,max(ys)+PAD)
+    track=LineString([tuple(p) for p in t['pts']]+[tuple(t['pts'][0])])
+    x0,y0,x1,y1=BB.bounds;G=36;gp=[toG(x0+(x1-x0)*i/(G-1),y0+(y1-y0)*j/(G-1)) for j in range(G) for i in range(G)]
+    n=max(60,int(track.length/40));tp=[track.interpolate(track.length*k/n) for k in range(n)]
+    el=elevation(t,gp+[toG(p.x,p.y) for p in tp]);print(id,'elevation',len(el),'pts',round(min(el)),'..',round(max(el)),'m')
+if __name__=='__main__':
+    a=[x for x in sys.argv[1:] if not x.startswith('--')]
+    ids=a[0].split(',') if a else [k for k in T if k!='us-2023']
+    for i in ids:(elev_only if '--elev' in sys.argv else process)(i)
