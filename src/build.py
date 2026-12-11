@@ -1,4 +1,4 @@
-import base64,re,time,os
+import base64,re,time,os,json
 R=os.path.dirname(os.path.abspath(__file__))  # folder that holds vegas-f1.html, tracks.js, vend/, fnt/, dist/
 src=open(R+'/vegas-f1.html').read()
 three=open(R+'/vend/package/build/three.min.js').read()
@@ -9,6 +9,11 @@ for w in (400,600,700,900):
     ff+="@font-face{font-family:'Titillium Web';font-style:normal;font-weight:%d;font-display:swap;src:url(data:font/woff2;base64,%s) format('woff2')}\n"%(w,b)
 fontlinks='<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;900&display=swap" rel="stylesheet">'
 assert fontlinks in src
+import glob,hashlib,shutil
+ENVH={}
+for f in sorted(glob.glob(R+'/env/*.js')):ENVH[os.path.basename(f)[:-3]]=hashlib.sha1(open(f,'rb').read()).hexdigest()[:10]
+ENVLOADER=open(R+'/envdata.js').read().replace("'env/'+id+'.js'","'env/'+id+'.js?v='+window.F1ENV_H[id]").replace('window.F1ENV_IDS=','window.F1ENV_H=%s;window.F1ENV_IDS='%json.dumps(ENVH))
+import json
 def build(pwa):
     s=src.replace(fontlinks,'<style>'+ff+'</style>'+('\n<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#07081a">' if pwa else ''))
     a='<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>';assert a in s
@@ -18,25 +23,37 @@ def build(pwa):
     a='<script src="tracks.js"></script>';assert a in s
     s=s.replace(a,'<script>'+open(R+'/tracks.js').read()+'</script>')
     a='<script src="envdata.js"></script>';assert a in s
-    s=s.replace(a,'<script>'+open(R+'/envdata.js').read()+'</script>')
+    # GitHub build: a loader that pulls in only this circuit's env/<id>.js (versioned by content hash).
+    # Artifact build: no surroundings files can be served next to it, so it keeps the generic scenery.
+    s=s.replace(a,'<script>'+ENVLOADER.replace('</script>','<\\/script>')+'</script>' if pwa else '')
     a='<script src="texb64.js"></script>';assert a in s
     s=s.replace(a,'<script>'+open(R+'/texb64.js').read()+'</script>')
     if pwa:
         s=s.replace('</body>',"<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&window.self===window.top)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>\n</body>")
     return s
 os.makedirs(R+'/dist',exist_ok=True)
+shutil.rmtree(R+'/dist/env',ignore_errors=True)
+if ENVH:shutil.copytree(R+'/env',R+'/dist/env')
 open(R+'/dist/index.html','w').write(build(True))
 open(R+'/dist/artifact.html','w').write(build(False))
 ver=time.strftime('%Y%m%d%H%M%S')
-open(R+'/dist/sw.js','w').write("""// offline cache: the game loads from the phone's cache first, then quietly updates when there is a connection
-const C='vegas-f1-%s',FILES=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+ENVURLS=['./env/%s.js?v=%s'%(k,v) for k,v in ENVH.items()]
+open(R+'/dist/sw.js','w').write("""// offline cache: the game loads from the phone's cache first, then quietly updates when there is a connection.
+// Circuit surroundings (env/*.js, several MB) live in their own cache that survives game updates; each file is versioned by
+// content hash, downloaded in the background after install, and only re-downloaded when it changes.
+const C='vegas-f1-%s',E='f1-env',FILES=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'],ENV=%s;
+const envFill=()=>caches.open(E).then(async c=>{const want=new Set(ENV.map(u=>new URL(u,self.registration.scope).href));
+  for(const k of await c.keys())if(!want.has(k.url))await c.delete(k);
+  for(const u of ENV){if(await c.match(u))continue;try{const r=await fetch(u);if(r.ok)await c.put(u,r)}catch(e){}}});
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==E).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));envFill()});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==location.origin)return;
+  if(u.pathname.includes('/env/')){e.respondWith(caches.open(E).then(async c=>{const hit=await c.match(e.request);if(hit)return hit;
+    const r=await fetch(e.request).catch(()=>null);if(r&&r.ok)c.put(e.request,r.clone());return r||new Response('',{status:503})}));return}
   e.respondWith(caches.open(C).then(async c=>{const key=e.request.mode==='navigate'?'./index.html':e.request;const hit=await c.match(key,{ignoreSearch:true});
     const net=fetch(e.request).then(r=>{if(r&&r.ok)c.put(key,r.clone());return r}).catch(()=>null);
     return hit||(await net)||new Response('Offline',{status:503})}))});
-"""%ver)
+"""%(ver,json.dumps(ENVURLS)))
 open(R+'/dist/manifest.webmanifest','w').write('''{"name":"Grand Prix 26","short_name":"Grand Prix 26","start_url":"./","scope":"./","display":"fullscreen","orientation":"landscape","background_color":"#07081a","theme_color":"#07081a",
 "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}''')
 from PIL import Image,ImageDraw,ImageFont
@@ -51,4 +68,4 @@ for n in (192,512):
     except Exception:f=ImageFont.load_default()
     d.text((n/2,430*k),'VEGAS GP',font=f,fill='#f4f2ff',anchor='mm')
     im.save(f'{R}/dist/icon-{n}.png')
-print({f:os.path.getsize(R+'/dist/'+f) for f in os.listdir(R+'/dist')})
+print({f:os.path.getsize(R+'/dist/'+f) for f in os.listdir(R+'/dist') if os.path.isfile(R+'/dist/'+f)},len(ENVH),'circuit surroundings in dist/env')

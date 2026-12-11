@@ -3,3 +3,9 @@ fnt/
 dist/
 __pycache__/
 *.tgz
+dbg3.html
+shots/
+src/cache/*.osm.json
+dbg_*.html
+src/tests/agent_*/
+src/cache/env/

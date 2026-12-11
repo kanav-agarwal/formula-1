@@ -14,12 +14,13 @@ A single-page three.js (r128) F1 game with every circuit on the 2026 calendar, p
   - `pts`: outline in metres, x east, y north, from origin `o` = [lon, lat]. It starts at the **official start/finish line**.
   - `tn`: official corners as [[lap fraction, label]].
   - Also `len`, `laps`, `turns`, `type` (street/park/perm), `tod` (day/sunset/night), `cal` (2026 round; 0 = bonus).
-- `src/envdata.js`: real surroundings per circuit (`window.F1ENV`). Currently `{}`; see Open work.
+- `src/env/<id>.js`: real surroundings per circuit (OpenStreetMap + SRTM), 23 circuits, ~6 MB in total. Each sets `window.F1ENV[id]`.
+- `src/envdata.js`: a tiny loader that `document.write`s only the current circuit's `env/<id>.js` before the game script runs. The GitHub build inlines it with content-hash URLs and copies `env/` to `dist/env/`. The artifact build has no surroundings (generic scenery). Missing or offline files fall back to generic scenery.
 - `src/tools/`: data tools.
-  - `fetch_env.py`: OpenStreetMap + elevation into `src/cache/env/*.json`. `pack_env.py` bundles those into `envdata.js`.
+  - `fetch_env.py`: OpenStreetMap + elevation into `src/cache/env/*.json` (raw Overpass downloads are cached as `src/cache/*.osm.json`; both are git-ignored). `pack_env.py` turns those into `src/env/<id>.js` and rewrites the `envdata.js` loader.
   - `conv.py`, `prep.js`, `fitturns.js`: how `tracks.js` was made. Don't rerun them unless rebuilding the circuits; `fitturns.js` needs the TracingInsights corner files.
 - `src/cache/`: cached downloads (SRTM elevation for 23 circuits).
-- `src/tests/`: Playwright scripts. Their paths are still hard-coded to `/home/claude` (the old cloud workspace); point them at `src/` before use.
+- `src/tests/`: Playwright scripts, with repo-relative paths. They write `src/dbg3.html` and `src/shots/` (git-ignored) and use Playwright's bundled Chromium.
 
 ## Setup and build
 ```bash
@@ -27,13 +28,14 @@ cd src
 npm pack three@0.128.0 && mkdir -p vend && tar xzf three-0.128.0.tgz -C vend
 npm pack @fontsource/titillium-web@5.3.0 && mkdir -p fnt && tar xzf fontsource-titillium-web-5.3.0.tgz -C fnt
 pip install shapely playwright pillow   # Pillow makes the icons
-python3 build.py                        # writes src/dist/
+python3 build.py                        # writes src/dist/  (on Windows set PYTHONUTF8=1 first)
 ```
 `vend/`, `fnt/` and `dist/` are git-ignored. To play the source directly, open `src/vegas-f1.html` from a local web server; it loads three.js from a CDN and the side scripts by relative path.
 
 ## Deploy
 1. `python3 src/build.py`.
-2. Copy `src/dist/index.html` and `src/dist/sw.js` to the repo root, plus the manifest and icons if they changed.
+2. Copy `src/dist/index.html`, `src/dist/sw.js` and the `src/dist/env/` folder to the repo root, plus the manifest and icons if they changed. (On Windows, `build.py` falls back to a different icon font, so don't copy the icons from a Windows build.)
+   - The service worker keeps `env/*.js` in its own `f1-env` cache, which survives game updates, and prefetches every circuit in the background so all circuits work offline.
 3. Commit and push to `main`. Pages updates in about a minute.
 
 `sw.js` gets a new cache version on every build, so phones pick up the update.

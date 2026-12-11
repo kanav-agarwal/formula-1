@@ -491,7 +491,8 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
   const blocked=(x,z,k,mh)=>{if(k===8&&mh>7)return false;if(!nearTrack(x,z,WALL+36))return false;if(nearTrack(x,z,WALL+2.5))return true;const sd=trackSide(x,z);return sd.s===PS&&inPitRange(sd.i)};
   for(const b of E.b){const[k,h0,mh,r]=b;const pts=[];for(let q=0;q<r.length;q+=2)pts.push([gx(r[q]),gz(r[q+1])]);if(pts.length<3)continue;
     let cx=0,cz=0;for(const p of pts){cx+=p[0]/pts.length;cz+=p[1]/pts.length}
-    let bad=blocked(cx,cz,k,mh);for(let q=0;q<pts.length&&!bad;q++){const a=pts[q],c2=pts[(q+1)%pts.length];if(blocked(a[0],a[1],k,mh)||blocked((a[0]+c2[0])/2,(a[1]+c2[1])/2,k,mh))bad=true}if(bad)continue;
+    // every edge is checked every 4 m, so a long wall can't cross the track between its corners
+    let bad=blocked(cx,cz,k,mh);for(let q=0;q<pts.length&&!bad;q++){const a=pts[q],c2=pts[(q+1)%pts.length],ns=Math.max(1,Math.ceil(Math.hypot(c2[0]-a[0],c2[1]-a[1])/4));for(let s=0;s<ns&&!bad;s++){const t=s/ns;if(blocked(a[0]+(c2[0]-a[0])*t,a[1]+(c2[1]-a[1])*t,k,mh))bad=true}}if(bad)continue;
     const y0=terrH(cx,cz)-.5,h=h0*S,tall=h>38&&(k===3||k===0||k===2),mi=k===6?4:k===4||k===5?2:tall?1:0,G1=GEO[mi],R=GEO[3];
     if(k===6)nS++;
     col.set(mi===4?'#ffffff':mi===1?'#ffffff':mi===2?(rnd()<.5?'#c9ccd0':'#a9b4bd'):pal[(rnd()*pal.length)|0]).multiplyScalar(.85+rnd()*.25);

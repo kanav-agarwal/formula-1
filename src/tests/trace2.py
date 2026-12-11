@@ -1,12 +1,13 @@
 import asyncio,sys
 from playwright.async_api import async_playwright
+import os;R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace('\\','/');os.makedirs(R+'/shots',exist_ok=True)
 async def main():
     async with async_playwright() as p:
-        b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+        b=await p.chromium.launch(args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         for t in sys.argv[1].split(','):
             pg=await b.new_page(viewport={'width':480,'height':270});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-            await pg.route('**/three.min.js',lambda r:r.fulfill(path='/home/claude/vend/package/build/three.min.js',content_type='application/javascript'))
-            await pg.goto('file:///home/claude/dbg3.html');await pg.wait_for_timeout(400)
+            await pg.route('**/three.min.js',lambda r:r.fulfill(path=R+'/vend/package/build/three.min.js',content_type='application/javascript'))
+            await pg.goto('file:///'+R+'/dbg3.html');await pg.wait_for_timeout(400)
             await pg.evaluate("t=>{localStorage.setItem('lvf1set',JSON.stringify({track:t,gfx:'perf',tod:'day',steer:'touch',assist:'full',voice:false,eng:false,gridN:21,rules:'casual',laps:3,slot:'mid',aiLevel:'mid'}))}",t)
             await pg.reload();await pg.wait_for_timeout(2500)
             await pg.click('[data-go=race]');await pg.click('[data-start=race]');await pg.wait_for_timeout(600)

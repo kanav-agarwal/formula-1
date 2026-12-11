@@ -155,7 +155,8 @@ def process(id):
             c=[toL(g['lon'],g['lat']) for g in el['geometry']];env['rl'].append([v for xy in LineString(c).simplify(2).coords for v in (round(xy[0]),round(xy[1]))])
     # sea: split the area by the coastline; land is on the left of the coastline's direction, water on the right
     if coast:
-        lines=linemerge(unary_union([c.intersection(BB.buffer(5)) for c in coast]))
+        lines=unary_union([c.intersection(BB.buffer(5)) for c in coast])
+        if lines.geom_type=='MultiLineString':lines=linemerge(lines)
         try:
             parts=split(BB,lines)
             for p in polys(unary_union(list(parts.geoms))) if False else list(parts.geoms):
@@ -193,4 +194,8 @@ def elev_only(id):
 if __name__=='__main__':
     a=[x for x in sys.argv[1:] if not x.startswith('--')]
     ids=a[0].split(',') if a else [k for k in T if k!='us-2023']
-    for i in ids:(elev_only if '--elev' in sys.argv else process)(i)
+    bad=[]
+    for i in ids:
+        try:(elev_only if '--elev' in sys.argv else process)(i)
+        except BaseException as e:print('FAILED',i,repr(e)[:300]);bad.append(i)
+    if bad:print('failed:',','.join(bad))
