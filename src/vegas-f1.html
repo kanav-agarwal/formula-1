@@ -273,7 +273,9 @@ try{const h=new URLSearchParams(location.hash.slice(1));if(h.get('trk'))TRK_ID=h
 const TRK=TRKS.find(t=>t.id===TRK_ID&&t.pts&&t.pts.length>10)||TRKS.find(t=>t.id==='us-2023')||{id:'us-2023',gp:'Las Vegas Grand Prix',n:'Las Vegas',full:'Las Vegas Street Circuit',cc:'US',type:'street',tod:'night',len:6201,laps:50,cal:20,turns:17,pts:[]};
 const VEGAS=TRK.id==='us-2023',STREET=TRK.type==='street',NIGHTGP=TRK.tod==='night',DESERT=['qa-2004','bh-2002','ae-2009'].includes(TRK.id),GRASS=!STREET&&!DESERT;
 window.__TRK=TRK.id;
-const ENV=(!VEGAS&&window.F1ENV&&window.F1ENV[TRK.id])||null;let terrH=()=>0,ENVTREES=null;
+const ENV=(!VEGAS&&window.F1ENV&&window.F1ENV[TRK.id])||null;
+const PERF0=(()=>{try{return JSON.parse(localStorage.getItem('lvf1set')||'{}').gfx==='perf'}catch(e){return false}})();// SET isn't built yet when the scenery is
+let terrH=()=>0,ENVTREES=null;
 const RAW=TRK.pts;
 // Las Vegas scenery was laid out on an earlier hand-drawn map: VW() carries those positions onto the real outline (best fit on the 17 corners)
 const VW=(x,y)=>{const X=x-628.765,Y=y-899.647,c=Math.cos(-0.168797),s=Math.sin(-0.168797),k=0.888338;return[29.892+k*(X*c-Y*s),-58.069+k*(X*s+Y*c)]};
@@ -319,7 +321,7 @@ function cnv(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=
   env.mapping=THREE.EquirectangularReflectionMapping;const pm=new THREE.PMREMGenerator(R3);scene.environment=pm.fromEquirectangular(env).texture;pm.dispose()}
 const GROUNDT=STREET?null:(()=>{const t=cnv(256,256,(g,w,h)=>{g.fillStyle=DESERT?'#b89a6c':'#4a6a32';g.fillRect(0,0,w,h);for(let i=0;i<9000;i++){const c=rnd();g.fillStyle=DESERT?'rgba('+(150+c*60|0)+','+(120+c*50|0)+','+(80+c*40|0)+',.35)':'rgba('+(40+c*50|0)+','+(70+c*60|0)+','+(25+c*30|0)+',.4)';g.fillRect(rnd()*w,rnd()*h,2,2)}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(400,400);return t})();
 {const tile=cnv(256,256,(g,w,h)=>{g.fillStyle='#2a2b30';g.fillRect(0,0,w,h);for(let i=0;i<4000;i++){const c=60+rnd()*40|0;g.fillStyle='rgba('+c+','+c+','+(c+4)+','+(.15+rnd()*.2)+')';g.fillRect(rnd()*w,rnd()*h,1.5,1.5)}g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=2;for(let k=0;k<=4;k++){g.beginPath();g.moveTo(k*64,0);g.lineTo(k*64,h);g.moveTo(0,k*64);g.lineTo(w,k*64);g.stroke()}});tile.wrapS=tile.wrapT=THREE.RepeatWrapping;tile.repeat.set(700,700);
-  const g=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({map:tile,color:0x8a8a90,roughness:.95}));g.rotation.x=-Math.PI/2;g.position.set(TCX,-.05,TCZ);if(!STREET){g.material.map=GROUNDT;g.material.color.set(0xffffff)}scene.add(g)}
+  const g=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000,48,48),new THREE.MeshStandardMaterial({map:tile,color:0x8a8a90,roughness:.95,polygonOffset:true,polygonOffsetFactor:4,polygonOffsetUnits:8}));g.rotation.x=-Math.PI/2;g.position.set(TCX,-.25,TCZ);g.renderOrder=-1;g.userData.ground=true;if(!STREET){g.material.map=GROUNDT;g.material.color.set(0xffffff)}scene.add(g)}
 {const sky=cnv(1024,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#02030a');gr.addColorStop(.3,'#070a1e');gr.addColorStop(.44,'#1d1540');gr.addColorStop(.49,'#4a2350');gr.addColorStop(.51,'#2a1a30');gr.addColorStop(1,'#08080c');g.fillStyle=gr;g.fillRect(0,0,w,h);
     for(let i=0;i<26;i++){const x=rnd()*w,y=h*(.2+rnd()*.24),rw=120+rnd()*300,rh=10+rnd()*26;const rg=g.createRadialGradient(x,y,0,x,y,rw);rg.addColorStop(0,'rgba(120,90,150,.10)');rg.addColorStop(1,'rgba(0,0,0,0)');g.save();g.scale(1,rh/rw);g.fillStyle=rg;g.beginPath();g.arc(x,y*rw/rh,rw,0,6.3);g.fill();g.restore()}
     const mg=g.createRadialGradient(w*.72,h*.16,0,w*.72,h*.16,40);mg.addColorStop(0,'rgba(255,250,235,1)');mg.addColorStop(.25,'rgba(240,236,220,.9)');mg.addColorStop(.3,'rgba(200,200,230,.15)');mg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=mg;g.fillRect(w*.72-40,h*.16-40,80,80)});
@@ -448,7 +450,12 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
   const G=e.n,rawH=(x,z)=>{const u=Math.max(0,Math.min(G-1.001,(x/S-e.x0)/(e.x1-e.x0)*(G-1))),v=Math.max(0,Math.min(G-1.001,(-z/S-e.y0)/(e.y1-e.y0)*(G-1))),i=u|0,j=v|0,fu=u-i,fv=v-j,Z=e.z;
     return(Z[j*G+i]*(1-fu)+Z[j*G+i+1]*fu)*(1-fv)+(Z[(j+1)*G+i]*(1-fu)+Z[(j+1)*G+i+1]*fu)*fv};
   const sm=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
-  terrH=(x,z)=>rawH(x,z)*sm((trackDist(x,z)-WALL-30)/260)-.06;
+  const edgeF=(x,z)=>sm(Math.min(x-B0x,B1x-x,z-B0z,B1z-z)/300);
+  terrH=(x,z)=>rawH(x,z)*sm((trackDist(x,z)-WALL-30)/260)*edgeF(x,z)-.06;
+  // polygon helpers (map units: x east, y north)
+  const inside=(r,x,y)=>{let c=false;for(let i=0,j=r.length-2;i<r.length;j=i,i+=2){const xi=r[i],yi=r[i+1],xj=r[j],yj=r[j+1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
+  const bbox=r=>{let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let k=0;k<r.length;k+=2){a=Math.min(a,r[k]);b=Math.max(b,r[k]);c=Math.min(c,r[k+1]);d=Math.max(d,r[k+1])}return[a,b,c,d]};
+  const WB=E.w.map(bbox),inWater=(x,y)=>{for(let k=0;k<E.w.length;k++){const b=WB[k];if(x>=b[0]&&x<=b[1]&&y>=b[2]&&y<=b[3]&&inside(E.w[k],x,y))return true}return false};
   // land cover painted onto one big ground texture: town paving, grass, forest floor, sand, water, streets, railways
   const TS=2048,lc=document.createElement('canvas');lc.width=lc.height=TS;const g=lc.getContext('2d'),px=x=>(gx(x)-B0x)/BW*TS,pz=y=>(gz(y)-B0z)/BD*TS;
   const base=STREET?'#7d7b76':DESERT?'#c2a679':'#6d8a4a';g.fillStyle=base;g.fillRect(0,0,TS,TS);
@@ -456,19 +463,29 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
   for(const r of E.u)fillR(r,'#8a8882');for(const r of E.s)fillR(r,'#cdb68a');for(const r of E.g)fillR(r,DESERT?'#8f9a5a':'#6f8f45');for(const r of E.f)fillR(r,'#3f5a2c');for(const r of E.w)fillR(r,'#1d3b52');
   g.lineCap=g.lineJoin='round';const kpx=TS/BW*S;for(const r of E.r){g.strokeStyle='#4a4a4e';g.lineWidth=Math.max(1.2,r[0]*kpx);g.beginPath();for(let k=1;k<r.length;k+=2)k>1?g.lineTo(px(r[k]),pz(r[k+1])):g.moveTo(px(r[k]),pz(r[k+1]));g.stroke()}
   for(const r of E.rl){g.strokeStyle='#5b5048';g.lineWidth=Math.max(1,3*kpx);g.beginPath();for(let k=0;k<r.length;k+=2)k?g.lineTo(px(r[k]),pz(r[k+1])):g.moveTo(px(r[k]),pz(r[k+1]));g.stroke()}
-  for(const r of E.b)fillR(r[3],'rgba(40,40,40,.55)');// building footprints darken the ground (contact shadow)
   {const im=g.getImageData(0,0,TS,TS),d=im.data;for(let k=0;k<d.length;k+=4){const n=(rnd()-.5)*18;d[k]+=n;d[k+1]+=n;d[k+2]+=n}g.putImageData(im,0,0)}
   const lct=new THREE.CanvasTexture(lc);lct.anisotropy=MAXA;lct.encoding=THREE.sRGBEncoding;
   // terrain mesh carrying the land cover; hills rise away from the track
-  const TN=160,tg=new THREE.PlaneGeometry(BW,BD,TN,TN).rotateX(-Math.PI/2).translate(B0x+BW/2,0,B0z+BD/2),tp=tg.attributes.position;
-  for(let k=0;k<tp.count;k++)tp.setY(k,terrH(tp.getX(k),tp.getZ(k))-.02);tg.computeVertexNormals();
+  const TN=PERF0?160:224,tg=new THREE.PlaneGeometry(BW,BD,TN,TN).rotateX(-Math.PI/2).translate(B0x+BW/2,0,B0z+BD/2),tp=tg.attributes.position;
+  for(let k=0;k<tp.count;k++)tp.setY(k,terrH(tp.getX(k),tp.getZ(k))-.02);
+  // each water body sits just under its lowest shore (and just under the track level beside the track); the ground under it is dug out
+  const WY=E.w.map(r=>{let y=1e9;for(let k=0;k<r.length;k+=2)y=Math.min(y,terrH(gx(r[k]),gz(r[k+1])));return Math.min(y-.3,-.12)});
+  E.w.forEach((r,wi)=>{const b=WB[wi],i0=Math.max(0,Math.floor((gx(b[0])-B0x)/BW*TN)),i1=Math.min(TN,Math.ceil((gx(b[1])-B0x)/BW*TN)),j0=Math.max(0,Math.floor((gz(b[3])-B0z)/BD*TN)),j1=Math.min(TN,Math.ceil((gz(b[2])-B0z)/BD*TN));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const k=j*(TN+1)+i,x=tp.getX(k)/S,y=-tp.getZ(k)/S;if(inside(r,x,y))tp.setY(k,Math.min(tp.getY(k),WY[wi]-1.5))}});
+  tg.computeVertexNormals();
   const terr=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({map:lct,roughness:.97}));terr.receiveShadow=true;scene.add(terr);
-  {const gm=scene.children.find(o=>o.isMesh&&o.geometry&&o.geometry.parameters&&o.geometry.parameters.width===12000);if(gm){gm.position.y=-1.2;gm.material.map=null;gm.material.color.set(base).multiplyScalar(.9)}}
+  {const gm=scene.children.find(o=>o.isMesh&&o.userData.ground);if(gm){const sh=new THREE.Shape([[-6000,-6000],[6000,-6000],[6000,6000],[-6000,6000]].map(p=>new THREE.Vector2(TCX+p[0],TCZ+p[1]))),m=-3;// the frame tucks 3 m under the terrain edge: no gap
+      sh.holes.push(new THREE.Path([[B0x+m,B0z+m],[B0x+m,B1z-m],[B1x-m,B1z-m],[B1x-m,B0z+m]].map(p=>new THREE.Vector2(p[0],p[1]))));
+      const fg=new THREE.ShapeGeometry(sh);fg.rotateX(Math.PI/2);gm.geometry.dispose();gm.geometry=fg;gm.rotation.set(0,0,0);gm.position.set(0,-.12,0);
+      gm.material.map=null;gm.material.side=THREE.DoubleSide;gm.material.needsUpdate=true;
+      // coastal: most of the area's border is water, so the world beyond it is sea
+      let wet=0,n=0;for(let k=0;k<200;k++){const t=k/200,P=[[e.x0+(e.x1-e.x0)*t,e.y0+2],[e.x0+(e.x1-e.x0)*t,e.y1-2],[e.x0+2,e.y0+(e.y1-e.y0)*t],[e.x1-2,e.y0+(e.y1-e.y0)*t]];for(const p of P){n++;if(inWater(p[0],p[1]))wet++}}
+      gm.userData.sea=wet/n>.25;gm.material.color.set(gm.userData.sea?'#163a52':base).multiplyScalar(gm.userData.sea?1:.9);if(gm.userData.sea)gm.position.y=-.4}}
   // water surfaces: lakes, rivers, harbours and the sea
   if(E.w.length){const wc=cnv(256,256,(q,w,h)=>{const im=q.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=Math.sin(x*.19+Math.sin(y*.07)*2)*.5+Math.sin(y*.23+x*.05)*.5,k=(y*w+x)*4;im.data[k]=128+a*30;im.data[k+1]=128+Math.cos(x*.11+y*.17)*30;im.data[k+2]=255;im.data[k+3]=255}q.putImageData(im,0,0)});wc.wrapS=wc.wrapT=THREE.RepeatWrapping;wc.repeat.set(1/40,1/40);
-    const wm=new THREE.MeshStandardMaterial({color:0x1b4660,roughness:.06,metalness:.35,normalMap:wc,normalScale:new THREE.Vector2(.35,.35)});const pos=[],uv=[];
-    for(const r of E.w){const pts=[];for(let k=0;k<r.length;k+=2)pts.push(new THREE.Vector2(gx(r[k]),gz(r[k+1])));if(THREE.ShapeUtils.isClockWise(pts))pts.reverse();const tri=THREE.ShapeUtils.triangulateShape(pts,[]);
-      let y=1e9;for(const p of pts)y=Math.min(y,terrH(p.x,p.y));y=Math.min(y,-.03)-.25;for(const t of tri)for(const k of[t[0],t[2],t[1]]){pos.push(pts[k].x,y,pts[k].y);uv.push(pts[k].x,pts[k].y)}}
+    const wm=new THREE.MeshStandardMaterial({color:0x0e2f45,roughness:.2,metalness:0,envMapIntensity:.6,normalMap:wc,normalScale:new THREE.Vector2(.35,.35)});const pos=[],uv=[];
+    E.w.forEach((r,wi)=>{const pts=[];for(let k=0;k<r.length;k+=2)pts.push(new THREE.Vector2(gx(r[k]),gz(r[k+1])));if(THREE.ShapeUtils.isClockWise(pts))pts.reverse();const tri=THREE.ShapeUtils.triangulateShape(pts,[]);
+      const y=WY[wi];for(const t of tri)for(const k of[t[0],t[2],t[1]]){pos.push(pts[k].x,y,pts[k].y);uv.push(pts[k].x,pts[k].y)}});
     const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));wg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));wg.computeVertexNormals();const wmsh=new THREE.Mesh(wg,wm);wmsh.receiveShadow=true;scene.add(wmsh);
   }
   // buildings: every mapped footprint extruded to its mapped height (levels x 3.2 m when no height is tagged), regional colours, lit windows at night
@@ -488,12 +505,13 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
   for(const m of MATS)m.side=THREE.DoubleSide;
   const GEO=[[],[],[],[],[]].map(()=>({p:[],u:[],c:[]})),col=new THREE.Color();let nB=0,nS=0;
   const trackSide=(x,z)=>{let bd=1e18,bj=0;const cx=Math.floor(x/TGC),cz=Math.floor(z/TGC);for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const L=TG.get((cx+a)+','+(cz+b));if(!L)continue;for(const j of L){const d=(PX[j]-x)**2+(PZ[j]-z)**2;if(d<bd){bd=d;bj=j}}}return{i:bj,s:Math.sign((x-PX[bj])*-Math.sin(HD[bj])+(z-PZ[bj])*Math.cos(HD[bj]))}};
-  const blocked=(x,z,k,mh)=>{if(k===8&&mh>7)return false;if(!nearTrack(x,z,WALL+36))return false;if(nearTrack(x,z,WALL+2.5))return true;const sd=trackSide(x,z);return sd.s===PS&&inPitRange(sd.i)};
+  const blocked=(x,z,k,mh)=>{if(k===8&&mh>7)return false;if(!nearTrack(x,z,WALL+36))return false;if(nearTrack(x,z,WALL+2.5))return true;const sd=trackSide(x,z);if(sd.s===-PS&&((sd.i-(N-155)+N)%N)<160&&nearTrack(x,z,WALL+30))return true;return sd.s===PS&&inPitRange(sd.i)};
   for(const b of E.b){const[k,h0,mh,r]=b;const pts=[];for(let q=0;q<r.length;q+=2)pts.push([gx(r[q]),gz(r[q+1])]);if(pts.length<3)continue;
     let cx=0,cz=0;for(const p of pts){cx+=p[0]/pts.length;cz+=p[1]/pts.length}
     // every edge is checked every 4 m, so a long wall can't cross the track between its corners
     let bad=blocked(cx,cz,k,mh);for(let q=0;q<pts.length&&!bad;q++){const a=pts[q],c2=pts[(q+1)%pts.length],ns=Math.max(1,Math.ceil(Math.hypot(c2[0]-a[0],c2[1]-a[1])/4));for(let s=0;s<ns&&!bad;s++){const t=s/ns;if(blocked(a[0]+(c2[0]-a[0])*t,a[1]+(c2[1]-a[1])*t,k,mh))bad=true}}if(bad)continue;
-    const y0=terrH(cx,cz)-.5,h=h0*S,tall=h>38&&(k===3||k===0||k===2),mi=k===6?4:k===4||k===5?2:tall?1:0,G1=GEO[mi],R=GEO[3];
+    fillR(r,'rgba(40,40,40,.55)');// footprint darkens the ground (contact shadow)
+    let yl=1e9;for(const p of pts)yl=Math.min(yl,terrH(p[0],p[1]));const y0=Math.min(yl,terrH(cx,cz))-.5,h=h0*S,tall=h>38&&(k===3||k===0||k===2),mi=k===6?4:k===4||k===5?2:tall?1:0,G1=GEO[mi],R=GEO[3];
     if(k===6)nS++;
     col.set(mi===4?'#ffffff':mi===1?'#ffffff':mi===2?(rnd()<.5?'#c9ccd0':'#a9b4bd'):pal[(rnd()*pal.length)|0]).multiplyScalar(.85+rnd()*.25);
     let u=0;const yb=y0+(mh>0?mh*S+.5:0),top=Math.max(yb+1,y0+.5+h),UW=mi===1?24:mi===4?16:12,VH=mi===1?86:mi===4?12:25.6;
@@ -503,14 +521,20 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
     const rc=col.clone().multiplyScalar(mi===1?.55:.72);for(const t of tri)for(const kk of cw2?[t[0],t[1],t[2]]:[t[0],t[2],t[1]]){R.p.push(v2[kk].x,top,v2[kk].y);R.u.push(v2[kk].x/10,v2[kk].y/10);R.c.push(rc.r,rc.g,rc.b)}
     if(mh>0){for(const t of tri)for(const kk of cw2?[t[0],t[2],t[1]]:[t[0],t[1],t[2]]){R.p.push(v2[kk].x,yb,v2[kk].y);R.u.push(0,0);R.c.push(.3,.3,.32)}}
     nB++}
+  lct.needsUpdate=true;
   GEO.forEach((G2,i)=>{if(!G2.p.length)return;const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(G2.p,3));bg.setAttribute('uv',new THREE.Float32BufferAttribute(G2.u,2));bg.setAttribute('color',new THREE.Float32BufferAttribute(G2.c,3));bg.computeVertexNormals();
     const m=new THREE.Mesh(bg,MATS[i]);m.castShadow=m.receiveShadow=true;scene.add(m)});
   // trees: mapped forests filled at natural density, plus every individually mapped tree
   {const T=[],area=r=>{let a=0;for(let k=0;k<r.length;k+=2){const n=(k+2)%r.length;a+=r[k]*r[n+1]-r[n]*r[k+1]}return Math.abs(a)/2},inside=(r,x,y)=>{let c=false;for(let i=0,j=r.length-2;i<r.length;j=i,i+=2){const xi=r[i],yi=r[i+1],xj=r[j],yj=r[j+1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
     const tot=E.f.reduce((s,r)=>s+area(r),0),dens=Math.min(1/90,9000/Math.max(1,tot));
     for(const r of E.f){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let k=0;k<r.length;k+=2){x0=Math.min(x0,r[k]);x1=Math.max(x1,r[k]);y0=Math.min(y0,r[k+1]);y1=Math.max(y1,r[k+1])}
-      const n=Math.round(area(r)*dens);for(let t=0,got=0;got<n&&t<n*4;t++){const x=x0+rnd()*(x1-x0),y=y0+rnd()*(y1-y0);if(!inside(r,x,y))continue;const X=gx(x),Z=gz(y);if(nearTrack(X,Z,WALL+5))continue;T.push([X,Z]);got++}}
-    for(let k=0;k<E.t.length&&T.length<12000;k+=2){const X=gx(E.t[k]),Z=gz(E.t[k+1]);if(!nearTrack(X,Z,WALL+3))T.push([X,Z,1])}
+      const n=Math.round(area(r)*dens);for(let t=0,got=0;got<n&&t<n*4;t++){const x=x0+rnd()*(x1-x0),y=y0+rnd()*(y1-y0);if(!inside(r,x,y)||inWater(x,y))continue;const X=gx(x),Z=gz(y);if(nearTrack(X,Z,WALL+5))continue;T.push([X,Z]);got++}}
+    for(let k=0;k<E.t.length&&T.length<12000;k+=2){const X=gx(E.t[k]),Z=gz(E.t[k+1]);if(!nearTrack(X,Z,WALL+3)&&!inWater(E.t[k],E.t[k+1]))T.push([X,Z,1])}
+    // circuits whose map has few trees (Shanghai, Jeddah...): scatter trees over parks and green areas so they don't look barren
+    if(T.length<1500&&E.g.length){const tg=E.g.reduce((s,r)=>s+area(r),0),dg=Math.min(1/400,3000/Math.max(1,tg));
+      for(const r of E.g){const b=bbox(r),n=Math.round(area(r)*dg);for(let t=0,got=0;got<n&&t<n*4;t++){const x=b[0]+rnd()*(b[1]-b[0]),y=b[2]+rnd()*(b[3]-b[2]);if(!inside(r,x,y)||inWater(x,y))continue;const X=gx(x),Z=gz(y);if(nearTrack(X,Z,WALL+8))continue;T.push([X,Z]);got++}}}
+    // phones (Performance graphics): keep the trees nearest the track
+    const cap=PERF0?5000:12000;if(T.length>cap){for(const q of T)q.d=trackDist(q[0],q[1]);T.sort((a,b)=>a.d-b.d);T.length=cap}
     ENVTREES=T}
   window.__ENV={buildings:nB,stands:nS,trees:ENVTREES.length}}
 
@@ -1355,7 +1379,7 @@ if(ENVTREES||!PALMS&&!STREET||TRK.id==='es-2026'){const pine=['be-1925','at-1969
 // physical sky for day and sunset
 let SKY=null;const SUN=new THREE.Vector3(),envCache={};
 function skyFor(t){if(!THREE.Sky)return null;if(!SKY){SKY=new THREE.Sky();SKY.scale.setScalar(3500);scene.add(SKY)}const u=SKY.material.uniforms;
-  const el=t==='day'?38:3.2,az=t==='day'?215:250;SUN.setFromSphericalCoords(1,THREE.MathUtils.degToRad(90-el),THREE.MathUtils.degToRad(az));
+  const el=t==='day'?38:9,az=t==='day'?215:250;SUN.setFromSphericalCoords(1,THREE.MathUtils.degToRad(90-el),THREE.MathUtils.degToRad(az));
   u.turbidity.value=t==='day'?3:6;u.rayleigh.value=t==='day'?1.1:2.6;u.mieCoefficient.value=t==='day'?.004:.008;u.mieDirectionalG.value=t==='day'?.82:.93;u.sunPosition.value.copy(SUN);return SKY}
 function envFor(t){if(envCache[t])return envCache[t];const sc=new THREE.Scene(),s2=new THREE.Sky();s2.scale.setScalar(1000);s2.material.uniforms=THREE.UniformsUtils.clone(SKY.material.uniforms);sc.add(s2);
   const pm=new THREE.PMREMGenerator(R3);envCache[t]=pm.fromScene(sc).texture;pm.dispose();return envCache[t]}
@@ -1365,7 +1389,7 @@ function applyTOD(){const t=SET.tod||'night',shadows=t!=='night'&&SET.gfx!=='per
     hemi.color.set(0x8d97ff);hemi.groundColor.set(0x2a2030);hemi.intensity=.3;dl.color.set(0xffe6cc);dl.intensity=.22;R3.toneMappingExposure=1.5;SUN.set(-.5,.8,.3).normalize()}
   else{const s=skyFor(t);s.visible=true;scene.background=null;scene.environment=envFor(t);
     if(t==='day'){scene.fog.color.set(0xb4c4d6);scene.fog.near=450;scene.fog.far=3200;hemi.color.set(0xd6e6ff);hemi.groundColor.set(0x6a5e50);hemi.intensity=.45;dl.color.set(0xfff2de);dl.intensity=2.6;R3.toneMappingExposure=.62}
-    else{scene.fog.color.set(0x8a6a78);scene.fog.near=300;scene.fog.far=2400;hemi.color.set(0xb0a8ff);hemi.groundColor.set(0x504048);hemi.intensity=.6;dl.color.set(0xffa868);dl.intensity=2.2;R3.toneMappingExposure=.85}}
+    else{scene.fog.color.set(0x8a6a78);scene.fog.near=300;scene.fog.far=2400;hemi.color.set(0xb0a8ff);hemi.groundColor.set(0x504048);hemi.intensity=.6;dl.color.set(0xffa868);dl.intensity=2.2;R3.toneMappingExposure=1}}
   if(STARS)STARS.visible=t==='night';
   const f=t==='night'?1:t==='sunset'?.5:0;for(const [m,k,v] of GLOW){if(k==='e')m.emissiveIntensity=v*f;else m.color.copy(v).multiplyScalar(t==='day'?.45/Math.max(v.r,v.g,v.b):t==='sunset'?.7:1)}
   if(R3.shadowMap.enabled!==shadows){R3.shadowMap.enabled=shadows;R3.shadowMap.type=THREE.PCFSoftShadowMap;scene.traverse(o=>{if(o.material)for(const m of[].concat(o.material))m.needsUpdate=true})}
