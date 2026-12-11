@@ -288,11 +288,24 @@ const PX=new Float32Array(N),PZ=new Float32Array(N),HD=new Float32Array(N),KA=ne
 for(let i=0;i<N;i++){PX[i]=samp[i].x;PZ[i]=samp[i].z}
 for(let i=0;i<N;i++){const a=(i+1)%N,b=(i-1+N)%N;HD[i]=Math.atan2(PZ[a]-PZ[b],PX[a]-PX[b])}
 {const raw=new Float32Array(N);for(let i=0;i<N;i++)raw[i]=angDiff(HD[(i+1)%N],HD[(i-1+N)%N])/(2*DS);for(let i=0;i<N;i++){let s=0;for(let k=-3;k<=3;k++)s+=raw[(i+k+N)%N];KA[i]=s/7}}
-const aLatF=v=>9.81*(1.9+.00034*v*v),aBrkF=v=>9.81*(2.2+.00035*v*v),aEngF=v=>Math.min(13,937/Math.max(v,5))-.00109*v*v-.15;
+const aLatF=v=>9.81*(2.1+.00048*v*v),aBrkF=v=>9.81*(2.2+.00035*v*v),aEngF=v=>Math.min(13,937/Math.max(v,5))-.00109*v*v-.15;
 const VMAX=95;
 const KS=new Float32Array(N);
-for(let i=0;i<N;i++){const k=Math.abs(KA[i]);VL[i]=k>.0034?Math.min(VMAX,Math.sqrt(18.64/(k-.003335))):VMAX}
-{for(let i=0;i<N;i++){let t=0;for(let k=-7;k<=7;k++)t+=KA[(i+k+N)%N];KS[i]=Math.abs(t/15)}}
+for(let i=0;i<N;i++){const k=Math.abs(KA[i]);VL[i]=k>.0048?Math.min(VMAX,Math.sqrt(20.601/(k-.0047088))):VMAX}
+{for(let i=0;i<N;i++){let m=0;for(let k=-3;k<=3;k++)m=Math.max(m,Math.abs(KA[(i+k+N)%N]));KS[i]=m}}
+// racing line: lateral offsets RLO (m, + = right) inside +/-6 m (HW-1.2), found by repeatedly pulling every point towards the
+// midpoint of its neighbours (which straightens the path) and clamping it to the track; VPR is its speed profile for the AI
+const RLO=new Float32Array(N),VPR=new Float32Array(N);
+{const W=6,nx=new Float32Array(N),nz=new Float32Array(N);for(let i=0;i<N;i++){nx[i]=-Math.sin(HD[i]);nz[i]=Math.cos(HD[i])}
+  for(const sp of[12,6,3])for(let it=0;it<160;it++)for(let i=0;i<N;i++){const a=(i-sp+N)%N,b=(i+sp)%N,
+    ax=PX[a]+nx[a]*RLO[a],az=PZ[a]+nz[a]*RLO[a],bx=PX[b]+nx[b]*RLO[b],bz=PZ[b]+nz[b]*RLO[b],mx=(ax+bx)/2,mz=(az+bz)/2;
+    const t=(mx-PX[i])*nx[i]+(mz-PZ[i])*nz[i];RLO[i]=clamp(RLO[i]+(t-RLO[i])*.5,-W,W)}
+  for(let r=0;r<3;r++){const o=Float32Array.from(RLO);for(let i=0;i<N;i++){let t=0;for(let k=-4;k<=4;k++)t+=o[(i+k+N)%N];RLO[i]=t/9}}
+  const X=new Float32Array(N),Z=new Float32Array(N),H=new Float32Array(N);for(let i=0;i<N;i++){X[i]=PX[i]+nx[i]*RLO[i];Z[i]=PZ[i]+nz[i]*RLO[i]}
+  for(let i=0;i<N;i++){const a=(i+1)%N,b=(i-1+N)%N;H[i]=Math.atan2(Z[a]-Z[b],X[a]-X[b])}
+  const raw=new Float32Array(N);for(let i=0;i<N;i++){const a=(i+1)%N,b=(i-1+N)%N;raw[i]=angDiff(H[a],H[b])/Math.max(.5,Math.hypot(X[a]-X[b],Z[a]-Z[b]))}
+  for(let i=0;i<N;i++){let m=0;for(let k=-3;k<=3;k++){let t=0;for(let q=-3;q<=3;q++)t+=raw[(i+k+q+N)%N];m=Math.max(m,Math.abs(t/7))}const k=m;VPR[i]=k>.0048?Math.min(VMAX,Math.sqrt(20.601/(k-.0047088))):VMAX}
+  for(let r=0;r<2;r++)for(let i=N-1;i>=0;i--){const n=VPR[(i+1)%N];VPR[i]=Math.min(VPR[i],Math.sqrt(n*n+2*aBrkF(n)*.85*DS))}}
 VP.set(VL);for(let r=0;r<2;r++)for(let i=N-1;i>=0;i--){const n=VP[(i+1)%N];VP[i]=Math.min(VP[i],Math.sqrt(n*n+2*aBrkF(n)*.85*DS))}
 const VF=new Float32Array(VP);for(let r=0;r<2;r++)for(let i=0;i<N;i++){const p=VF[(i-1+N)%N];VF[i]=Math.min(VF[i],Math.sqrt(p*p+2*Math.max(.5,aEngF(p))*DS))}
 const nearest=(x,z)=>{let bi=0,bd=1e18;for(let i=0;i<N;i+=2){const d=(PX[i]-x)**2+(PZ[i]-z)**2;if(d<bd){bd=d;bi=i}}return bi};
@@ -806,7 +819,7 @@ const sig=()=>[SET.ai,SET.aiN,SET.start,SET.aiLevel,SET.laps].join();
 let raceT=0,flagOut=false,RL=10;const isRace=()=>ai.length>0&&SET.start==='grid';
 function setupField(){for(const c of ai)scene.remove(c.m);ai.length=0;fieldSig=sig();if(!SET.ai)return;const L=LEVEL[SET.aiLevel]||LEVEL.mid;
   const n=Math.min(SET.aiN,DRIVERS.length);for(let k=0;k<n;k++){const d=DRIVERS[k],T=TEAMS[d[2]];const c={x:0,z:0,h:0,v:0,idx:0,lat:0,sv:0,yaw:0,slide:0,lap:0,prev:0,stuck:0,code:d[0],name:d[1],team:d[2],T,col:T.main==='#1c1c1e'?'#8a8a90':T.main,skill:(LVL[SET.aiLevel]||LVL.mid)*d[3]*(.995+Math.random()*.01),pref:(Math.random()-.5)*2.4,lane:0,m:makeCar(d[2],false)};c.m.children.forEach(o=>o.visible=true);c.tag=tag(d[0],c.col);c.m.add(c.tag);ai.push(c)}}
-function putCar(c,i,lat,v){const rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]);c.idx=i;c.tp=null;c.x=PX[i]+rx*lat;c.z=PZ[i]+rz*lat;c.h=HD[i];c.v=v;c.sv=0;c.yaw=0;c.lat=lat;c.lane=lat;c.prev=i;c.lap=i>N/2?-1:0;c.stuck=0;c.pen=0;c.warn=0;c.finish=null;c.lastX=0;c.best=Infinity;c.incT=0;c.latV=0;c.lapsAt=0}
+function putCar(c,i,lat,v){const rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]);c.idx=i;c.tp=null;c.x=PX[i]+rx*lat;c.z=PZ[i]+rz*lat;c.h=HD[i];c.v=v;c.sv=0;c.yaw=0;c.lat=lat;c.lane=lat-RLO[i];c.prev=i;c.lap=i>N/2?-1:0;c.stuck=0;c.pen=0;c.warn=0;c.finish=null;c.lastX=0;c.best=Infinity;c.incT=0;c.latV=0;c.lapsAt=0}
 function initRace(c,tyre){{const ti=Math.max(0,TEAM_ORDER.indexOf(c.team||'RBR'));c.boxAt=(PIT_BOX-6*ti+N)%N}c.bt=300;c.cut=0;c.failAt=0;c.failing=0;c.failWhy='';{const T=c.T||TEAMS.RBR,p=Math.min(.9,T.rel*(.4+SET.laps/25));if(SET.fails!==false&&Math.random()<p){c.failAt=SET.laps*95*(.15+Math.random()*.8);const f=T.fails||['power unit','hydraulics','gearbox','electrical'];c.failWhy=f[Math.floor(Math.random()*f.length)]}}c.temp=BLANKET;c.tyre=tyre;c.next=tyre==='S'?'M':tyre==='M'?'H':'M';c.used=new Set([tyre]);c.wear=0;c.dmg=0;c.stops=0;c.bat=1;c.ovt=false;c.box=false;c.pit=null;c.out=false;c.strikes=0;c.jumped=false;c.jumpT=0;c.offTL=false;c.tlT=0;c.blue=null;c.pen=0;c.warn=0;c.finish=null;c.lastX=0;c.best=Infinity;c.incT=0;c.lapsAt=0;c.stopLap=0;c.post=0;c.served=0;c.pdt=null;c.sg=false;c.dsq=false;c.log=[];c.meat=null;c.gone=false;c.scFree=false;c.outT=0}
 function arrangeField(){resetRules();try{clearDebris();for(const c of[car,...ai])repairCar(c)}catch(e){}if(!SET.ai||!ai.length){raceState='free';placeAt(START_I);putCar(car,START_I,0,0);initRace(car,SET.tyre||'M');vscT=0;return}
   if(SET.start==='grid'){const slots=ai.length+1;const at=k=>{const i=(N-Math.round((12+k*8)/DS))%N;return[i,k%2?3.2:-3.2]};
@@ -1035,16 +1048,17 @@ function dmgFx(c){const b=c.broken||{},bt=c.bent||{},s=k=>b[k]?1:bt[k]?.4:0;cons
   const front=1-.11*fw-.08*nose,rear=1-.32*rw,aero=1-.12*fw-.1*nose-.4*rw,drag=1-.025*fw-.1*rw;
   const pull=(fwP-fwN)*.03+(c.punct?(c.punct[2]==='P'?1:-1)*.09:0)+(c.susp||0)*.05;
   return{front,rear,aero,drag,pull,pwr:1-(c.pwrLoss||0),bal:front/((front+rear)/2),rbal:rear/((front+rear)/2)}}
-const aLatD=(v,a)=>9.81*(1.9+.00034*v*v*a),aBrkD=(v,a)=>9.81*(2.2+.00035*v*v*a);
+const aLatD=(v,a)=>9.81*(2.1+.00048*v*v*a),aBrkD=(v,a)=>9.81*(2.2+.00035*v*v*a);
 // ---------- braking assist: brake only when the speed you carry cannot be scrubbed off in time for a corner ahead ----------
 // Uses this car's grip right now (tyres, temperature, wear, damage, downforce) and the real distance to each corner.
-function assistBrake(c,v){const D=dmgFx(c),g=gripOf(c),a=D.aero,m=.965;
-  const vlim=j=>{const k=KS[j],den=k-.0033354*a*g;return den<=1e-6?VMAX*1.2:Math.min(VMAX*1.2,Math.sqrt(18.639*g/den))};
+function assistBrake(c,v){const D=dmgFx(c),g=gripOf(c),a=D.aero,m=.98;
+  const vlim=j=>{const k=KS[j],den=k-.0047088*a*g;return den<=1e-6?VMAX*1.2:Math.min(VMAX*1.2,Math.sqrt(20.601*g/den))};
   const aB=u=>aBrkD(u,a)*g*.86*(.85+.15*Math.min(1,D.bal));
   const vNow=vlim(c.idx)*m;let need=v>vNow?1:0,limit=vNow;
   const H=Math.min(N>>1,Math.ceil((v*v/(2*aB(0))+60)/DS));
   for(let j=1;j<=H;j++){const i=(c.idx+j)%N,vt=vlim(i)*m;if(v<=vt)continue;const d=j*DS,r=(v*v-vt*vt)/(2*d)/aB((v+vt)/2);if(r>need){need=r;limit=vt}}
-  return{brk:need>.9?Math.min(1,need):0,lift:need>.78,limit}}
+  let brk=need>.85?Math.min(1,need):0;if(Math.abs(KA[c.idx])>.02)brk*=.5;// ease off past turn-in so the front keeps its grip
+  return{brk,lift:need>.75,limit}}
 
 // how much slower the damaged car can take corners (used by the AI and the driving assists)
 function dmgSpeed(c){if(!c.broken&&!c.bent&&!c.punct&&!c.susp)return 1;const D=dmgFx(c);return Math.sqrt(Math.min(D.front,D.rear)*(.55+.45*D.aero))*(c.punct?.8:1)*(c.susp?.97:1)}
@@ -1082,10 +1096,12 @@ function phys(c,thr,brk,st,dt,boost){
 function atDetection(c){if(raceState!=='race'||neutral()){c.ovt=false;return}let best=1e9,who=null;for(const o of[car,...ai]){if(o===c||o.out||o.pit)continue;const d=(prog(o)-prog(c))*DS;if(d>0&&d<best){best=d;who=o}}
   const was=c.ovt,gp=who?timeGap(who,c,true):NaN;c.ovt=typeof gp==='number'&&gp<1;if(c.ovt){c.bat=Math.min(1,c.bat+.25);if(c===car)banner('Overtake Mode','Within 1 s at the line · extra energy this lap')}else if(was&&c===car)banner('Overtake Mode off','')}
 function pitControls(c,dt){
-  if(c.pit==='stop'){c.v=0;c.pitT-=dt;if(c.pitT<=0&&c.sg){c.sg=false;c.pdt=null;c.pit='out';note(c,'10 s stop-and-go served');return[0,1,0]}if(c.pitT<=0&&!relOK(c))c.pitT=.25;if(c.pitT<=0){const prev=c.tyre;c.meat=null;c.tyre=c.next||(c.tyre==='M'?'H':'M');c.used.add(c.tyre);c.wear=0;c.temp=BLANKET;c.dmg=0;try{repairCar(c)}catch(e){}c.stops++;c.pit='out';if(c===car)banner('Pit stop done',TY[c.tyre].n+'s on · they need a lap to warm up');else rc(nm(c)+': pit stop · '+TY[prev].n+' → '+TY[c.tyre].n)}return[0,1,0]}
-  const into=((c.idx-PIT_IN+N)%N)*DS,rem=(PIT_OUT-c.idx+N)%N;let lane=PIT_LAT;if(c.pit==='in'&&into<40)lane=PIT_LAT*into/40;if(c.pit==='out'&&rem<70)lane=PIT_LAT*rem/70;
+  if(c.pit==='stop'){c.v=0;c.pitT-=dt;{const tl=(WALL+5.4)*PS,dl=(tl-c.lat)*Math.min(1,dt*5),i=c.idx;c.x+=-Math.sin(HD[i])*dl;c.z+=Math.cos(HD[i])*dl;c.h+=angDiff(HD[i],c.h)*Math.min(1,dt*3)}// settle into the box, clear of the fast lane
+if(c.pitT<=0&&c.sg){c.sg=false;c.pdt=null;c.pit='out';note(c,'10 s stop-and-go served');return[0,1,0]}if(c.pitT<=0&&!relOK(c))c.pitT=.25;if(c.pitT<=0){const prev=c.tyre;c.meat=null;c.tyre=c.next||(c.tyre==='M'?'H':'M');c.used.add(c.tyre);c.wear=0;c.temp=BLANKET;c.dmg=0;try{repairCar(c)}catch(e){}c.stops++;c.pit='out';if(c===car)banner('Pit stop done',TY[c.tyre].n+'s on · they need a lap to warm up');else rc(nm(c)+': pit stop · '+TY[prev].n+' → '+TY[c.tyre].n)}return[0,1,0]}
+  const into=((c.idx-PIT_IN+N)%N)*DS,rem=(PIT_OUT-c.idx+N)%N;const FAST=WALL+2.2,BOXL=WALL+5.4,toB=(((c.boxAt??PIT_BOX)-c.idx+N)%N)*DS;let lane=FAST;if(c.pit==='in'&&toB<10)lane=FAST+(BOXL-FAST)*(1-toB/10);// boxes are 12 m apart: turn in only at your ownif(c.pit==='in'&&into<40)lane=lane*into/40;if(c.pit==='out'&&rem<70)lane=FAST*rem/70;
   const la=Math.round((6+c.v*.5)/DS),j=(c.idx+la)%N,tx=PX[j]-Math.sin(HD[j])*lane*PS,tz=PZ[j]+Math.cos(HD[j])*lane*PS,st=clamp(angDiff(Math.atan2(tz-c.z,tx-c.x),c.h)*6,-1,1);
   let tv=PIT_V;if(c.pit==='in'){const toBox=(((c.boxAt??PIT_BOX)-c.idx+N)%N)*DS;tv=Math.min(PIT_V,Math.sqrt(Math.max(0,2*9*toBox))+1)}
+  for(const o of[car,...ai]){if(o===c||!o.pit||o.pit==='stop')continue;const d=((o.idx-c.idx+N)%N)*DS;if(d>0&&d<25)tv=Math.min(tv,Math.max(0,o.v+(d-12)*.4))}
   return[c.v<tv*.98?1:0,c.v>tv*1.02?clamp((c.v-tv)/5,.3,1):0,st]}
 function step(dt){
   SIMT+=dt;
@@ -1276,23 +1292,27 @@ function finishRace(){if(raceState==='done')return;raceState='done';const rows=[
 function aiDrive(c,dt){
   if(raceState==='race'&&!c.box&&!c.pit){const left=RL-c.lap;if((c.stopLap&&!c.stops&&c.lap>=c.stopLap)||(c.wear>.62&&left>1)||(c.pen>0&&c.wear>.4&&left>3)||((vscT>4||scMode==='out')&&!c.stops&&SET.rule2!==false&&SET.laps>=3&&left>2&&c.wear>.15)||(left>1&&dmgLoss(c)*(left-1)>20)){c.box=true;let n=left>7?'H':left>3?'M':'S';if(!c.stops&&n===c.tyre)n=c.tyre==='M'?(left>5?'H':'S'):'M';c.next=n}}
   if(c.pit){const [t,b,s2]=pitControls(c,dt);phys(c,t,b,s2,dt,false);return}
-  let tgt=c.pref,cap=Infinity;const LEN_=N*DS;let chase=false,yieldTo=false;
+  const rl=RLO[c.idx];let tgt=rl+c.pref*.25,cap=Infinity;const LEN_=N*DS;let chase=false,yieldTo=false,busy=false,moved=false;
   for(const o of[car,...ai]){if(o===c)continue;let d=((o.idx-c.idx+N)%N)*DS;if(d>LEN_/2)d-=LEN_;const dl=o.lat-c.lat;
+    if(Math.abs(d)<25&&Math.abs(dl)<5)busy=true;
     if(d>0&&d<40&&Math.abs(dl)<2.8&&o.v<c.v+1.5){const l=o.lat-3.8,r=o.lat+3.8,okL=l>-6,okR=r<6;
-      if(okL||okR){tgt=okL&&okR?(Math.abs(l-c.lat)<Math.abs(r-c.lat)?l:r):okL?l:r}if(d<14)cap=Math.min(cap,o.v-(okL||okR?0:1.5)+d*.05)}
-    if(Math.abs(d)<6&&Math.abs(dl)<2.6)tgt=c.lat-Math.sign(dl||1)*1.2;
+      if(okL||okR){moved=true;tgt=okL&&okR?(Math.abs(l-c.lat)<Math.abs(r-c.lat)?l:r):okL?l:r}if(d<14)cap=Math.min(cap,o.v-(okL||okR?0:1.5)+d*.05)}
+    if(d>0&&d<60&&Math.abs(dl)<2.3&&c.v>o.v)cap=Math.min(cap,o.v+Math.max(0,(d-8)*.35));// time to contact: settle in behind before reaching it
+    if(Math.abs(d)<6&&Math.abs(dl)<2.6){tgt=o.lat-Math.sign(dl||1)*2.6;moved=true}// side by side: hold a full car width
     if(d>0&&d<c.v*1.3)chase=true;if(d<0&&d>-55&&prog(o)-prog(c)>N*.5&&!o.pit)yieldTo=true}
+  if(busy&&!moved)tgt=c.lat;
   if(yieldTo){tgt=c.lat>0?5.5:-5.5;cap=Math.min(cap,c.v*.97)}if(neutral()||raceState==='form')tgt=c.lat;
-  c.lane+=(clamp(tgt,-6,6)-c.lane)*Math.min(1,dt*1.4);
-  const la=Math.round((8+c.v*.5)/DS),j=(c.idx+la)%N,tx=PX[j]-Math.sin(HD[j])*c.lane,tz=PZ[j]+Math.cos(HD[j])*c.lane;
+  const to=clamp(tgt,-(HW-1.2),HW-1.2)-rl;c.lane+=(to-c.lane)*Math.min(1,dt*(Math.abs(to-c.lane)>2?3:1.4));
+  const la=Math.round((5+c.v*.3)/DS),j=(c.idx+la)%N,aim=clamp(RLO[j]+c.lane,-(HW-1),HW-1),tx=PX[j]-Math.sin(HD[j])*aim,tz=PZ[j]+Math.cos(HD[j])*aim;
   const st=clamp(angDiff(Math.atan2(tz-c.z,tx-c.x),c.h)*6,-1,1);
-  const li=(c.idx+Math.round((c.v*.35+4)/DS))%N;let base=vscT>0?vscRef(li):VP[li]*c.skill*Math.sqrt(gripOf(c))*dmgSpeed(c);
+  const li=(c.idx+Math.round((c.v*.35+4)/DS))%N;const vl=busy||Math.abs(c.lat-RLO[c.idx])>2?Math.min(VPR[li],VP[li]*1.03):VPR[li];let base=vscT>0?vscRef(li):(vl<VMAX-.5?vl*c.skill:VMAX*1.2)*Math.sqrt(gripOf(c))*dmgSpeed(c);// skill only slows corners; straights are power-limited
   if(vscT>0)cap=Math.min(cap,vscFollow(c).cap);
   {const sc=scCap(c);if(sc!=null){base=Math.min(base,.8*VP[li]);cap=Math.min(cap,sc)}if(redMode)cap=Math.min(cap,.45*VP[li]);if(raceState==='form')cap=Math.min(cap,formCap(c));const yC=raceState==='race'&&yAt(li);if(yC){base*=yC.dbl?.86:.96;for(const o of[car,...ai]){if(o===c||!isRunning(o))continue;const d=((o.idx-c.idx+N)%N)*DS;if(d>0&&d<30)cap=Math.min(cap,o.v+.3)}}}
   if(c.giveBack){const o=c.giveBack.o;if(prog(c)<prog(o)||o.out){if(!o.out)rc('Position returned · '+nm(c)+' let '+nm(o)+' back through','ok');c.giveBack=null}else{cap=Math.min(cap,o.v*.75);tgt=c.lat>0?5.5:-5.5;c.giveBack.t-=dt;if(c.giveBack.t<=0){givePen(c,'T',5,scMode?'Overtaking under the Safety Car':'Overtaking under the VSC');c.vscAhead.delete(o);c.giveBack=null}}}
   const ahead=Math.min(base,Math.max(4,cap));
-  phys(c,c.v<ahead*.985?1:0,c.v>ahead*1.02?clamp((c.v-ahead)/6,.3,1):0,st,dt,(c.bat>.25&&c.sm)||(c.ovt&&c.bat>.05)||(chase&&c.bat>.5));
-  if(c.v<2&&raceState!=='lights'){c.stuck+=dt;if(c.stuck>3.5){const i=c.idx,l=c.lat*.5,rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]);c.x=PX[i]+rx*l;c.z=PZ[i]+rz*l;c.h=HD[i];c.sv=0;c.yaw=0;c.stuck=0}}else c.stuck=0;
+  phys(c,c.v<ahead*.985?1:0,c.v>ahead*1.01?clamp((c.v-ahead)/2,.4,1):0,st,dt,(c.bat>.25&&c.sm)||(c.ovt&&c.bat>.05)||(chase&&c.bat>.5));
+  if(c.wall&&c.v<15&&!c.pit&&raceState!=='lights'){c.wallT=(c.wallT||0)+dt}else c.wallT=0;
+  if((c.v<2||c.wallT>1.5)&&raceState!=='lights'){c.stuck+=c.wallT>1.5?99:dt;if(c.stuck>3.5){c.wallT=0;const i=c.idx,l=c.lat*.5,rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]);c.x=PX[i]+rx*l;c.z=PZ[i]+rz*l;c.h=HD[i];c.sv=0;c.yaw=0;c.stuck=0}}else c.stuck=0;
 }
 function push(c,dx,dz,off){const fx=Math.cos(c.h),fz=Math.sin(c.h),lat=dx*-fz+dz*fx;c.v=Math.max(0,c.v+dx*fx+dz*fz);c.sv+=lat;c.yaw+=off*lat*.22}
 function collide(){const all=[car,...ai];
