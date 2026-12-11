@@ -2545,7 +2545,9 @@ for(let i=0;i<N;i++){const a=(i+1)%N,b=(i-1+N)%N;HD[i]=Math.atan2(PZ[a]-PZ[b],PX
 {const raw=new Float32Array(N);for(let i=0;i<N;i++)raw[i]=angDiff(HD[(i+1)%N],HD[(i-1+N)%N])/(2*DS);for(let i=0;i<N;i++){let s=0;for(let k=-3;k<=3;k++)s+=raw[(i+k+N)%N];KA[i]=s/7}}
 const aLatF=v=>9.81*(1.9+.00034*v*v),aBrkF=v=>9.81*(2.2+.00035*v*v),aEngF=v=>Math.min(13,937/Math.max(v,5))-.00109*v*v-.15;
 const VMAX=95;
+const KS=new Float32Array(N);
 for(let i=0;i<N;i++){const k=Math.abs(KA[i]);VL[i]=k>.0034?Math.min(VMAX,Math.sqrt(18.64/(k-.003335))):VMAX}
+{for(let i=0;i<N;i++){let t=0;for(let k=-7;k<=7;k++)t+=KA[(i+k+N)%N];KS[i]=Math.abs(t/15)}}
 VP.set(VL);for(let r=0;r<2;r++)for(let i=N-1;i>=0;i--){const n=VP[(i+1)%N];VP[i]=Math.min(VP[i],Math.sqrt(n*n+2*aBrkF(n)*.85*DS))}
 const VF=new Float32Array(VP);for(let r=0;r<2;r++)for(let i=0;i<N;i++){const p=VF[(i-1+N)%N];VF[i]=Math.min(VF[i],Math.sqrt(p*p+2*Math.max(.5,aEngF(p))*DS))}
 const nearest=(x,z)=>{let bi=0,bd=1e18;for(let i=0;i<N;i+=2){const d=(PX[i]-x)**2+(PZ[i]-z)**2;if(d<bd){bd=d;bi=i}}return bi};
@@ -3249,6 +3251,16 @@ function dmgFx(c){const b=c.broken||{},bt=c.bent||{},s=k=>b[k]?1:bt[k]?.4:0;cons
   const pull=(fwP-fwN)*.03+(c.punct?(c.punct[2]==='P'?1:-1)*.09:0)+(c.susp||0)*.05;
   return{front,rear,aero,drag,pull,pwr:1-(c.pwrLoss||0),bal:front/((front+rear)/2),rbal:rear/((front+rear)/2)}}
 const aLatD=(v,a)=>9.81*(1.9+.00034*v*v*a),aBrkD=(v,a)=>9.81*(2.2+.00035*v*v*a);
+// ---------- braking assist: brake only when the speed you carry cannot be scrubbed off in time for a corner ahead ----------
+// Uses this car's grip right now (tyres, temperature, wear, damage, downforce) and the real distance to each corner.
+function assistBrake(c,v){const D=dmgFx(c),g=gripOf(c),a=D.aero,m=.965;
+  const vlim=j=>{const k=KS[j],den=k-.0033354*a*g;return den<=1e-6?VMAX*1.2:Math.min(VMAX*1.2,Math.sqrt(18.639*g/den))};
+  const aB=u=>aBrkD(u,a)*g*.86*(.85+.15*Math.min(1,D.bal));
+  const vNow=vlim(c.idx)*m;let need=v>vNow?1:0,limit=vNow;
+  const H=Math.min(N>>1,Math.ceil((v*v/(2*aB(0))+60)/DS));
+  for(let j=1;j<=H;j++){const i=(c.idx+j)%N,vt=vlim(i)*m;if(v<=vt)continue;const d=j*DS,r=(v*v-vt*vt)/(2*d)/aB((v+vt)/2);if(r>need){need=r;limit=vt}}
+  return{brk:need>.9?Math.min(1,need):0,lift:need>.78,limit}}
+
 // how much slower the damaged car can take corners (used by the AI and the driving assists)
 function dmgSpeed(c){if(!c.broken&&!c.bent&&!c.punct&&!c.susp)return 1;const D=dmgFx(c);return Math.sqrt(Math.min(D.front,D.rear)*(.55+.45*D.aero))*(c.punct?.8:1)*(c.susp?.97:1)}
 // estimated lap time lost to the damage, for the engineer and the stewards' advice
@@ -3300,8 +3312,12 @@ function step(dt){
   const v=car.v;let ahead=vscT>0?vscRef((car.idx+Math.round((v*.35+4)/DS))%N):VP[(car.idx+Math.round((v*.35+4)/DS))%N]*Math.sqrt(gripOf(car))*dmgSpeed(car);if(vscT>0){const f=vscFollow(car);ahead=Math.max(4,Math.min(ahead,f.cap));car.vscHold=f.who&&f.cap<vscRef(car.idx)*.97?f.who:null}else car.vscHold=null;
   {const sc=scCap(car);if(sc!=null){ahead=Math.min(ahead,sc);car.vscHold=car.scWho||null}if(redMode)ahead=Math.min(ahead,.45*VP[car.idx]);if(raceState==='form')ahead=Math.min(ahead,formCap(car)*1.15);const yy=raceState==='race'&&!car.pit&&yAt(car.idx);if(yy&&yy.dbl)ahead=Math.min(ahead,.85*VP[car.idx])}
   const aheadC=VP[(car.idx+Math.round((v*.35+4)/DS))%N]*Math.sqrt(gripOf(car))*dmgSpeed(car);
-  if(SET.assist==='full'){const aA=ahead*.975;thr=v<aA*.985?1:0;brk=v>aA*1.02?clamp((v-aA)/6,.3,1):0}
-  else if(SET.assist==='brake'&&v>(vscT>0?aheadC:ahead)*1.03){ahead=vscT>0?aheadC:ahead;brk=Math.max(brk,clamp((v-ahead)/6,.3,1));thr=0}
+  // race-control speed caps (VSC, Safety Car, red flag, formation lap, double yellow) still use their target speed
+  const ruleCap=vscT>0||scCap(car)!=null||redMode||raceState==='form'||(raceState==='race'&&!car.pit&&(yAt(car.idx)||{}).dbl);
+  if(SET.assist!=='off'&&!car.pit){const AB=assistBrake(car,v);
+    if(SET.assist==='full'){thr=AB.lift?0:1;brk=AB.brk;if(ruleCap){const aA=ahead*.975;if(v>aA*1.02)brk=Math.max(brk,clamp((v-aA)/6,.3,1));if(v>aA*.985)thr=0}}
+    else if(SET.assist==='brake'){if(AB.brk>0){brk=Math.max(brk,AB.brk);thr=0}if(ruleCap&&v>(vscT>0?aheadC:ahead)*1.03){ahead=vscT>0?aheadC:ahead;brk=Math.max(brk,clamp((v-ahead)/6,.3,1));thr=0}}}
+  else if(SET.assist==='full'){const aA=ahead*.975;thr=v<aA*.985?1:0;brk=v>aA*1.02?clamp((v-aA)/6,.3,1):0}
   if(raceState==='lights'){lightsT+=dt;thrK=rawThr;
     if(lightsT>=goAt){raceState='race';if(!redRestart)raceT=0;redRestart=false;banner('Lights out!',RL+' lap'+(RL>1?'s':'')+' · '+TY[car.tyre].n+' tyres'+(RL>=3?' · one stop needed':''))}
     car.v=0;brakeK=0;car.stShow=st;for(const c of ai)c.v=0;return}
