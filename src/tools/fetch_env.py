@@ -1,12 +1,13 @@
 """Fetch each circuit's surroundings from OpenStreetMap (Overpass) and elevation (OpenTopoData),
 and write compact environment data in the same local frame as tracks.js (metres, x east, y north from the outline centroid).
-Usage: python3 fetch_env.py [id,id,...]    Raw downloads are cached in /home/claude/osm/."""
+Usage: python3 fetch_env.py [id,id,...]    Downloads are cached in src/cache/ (elevation for every circuit is already there)."""
 import json,math,os,sys,time,urllib.request,urllib.parse
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # folder that holds vegas-f1.html, tracks.js, vend/, fnt/, dist/
 from shapely.geometry import Polygon,LineString,MultiPolygon,box,Point
 from shapely.ops import unary_union,linemerge,split
 from shapely.validation import make_valid
-RAW='/home/claude/osm';OUT='/home/claude/env';os.makedirs(RAW,exist_ok=True);os.makedirs(OUT,exist_ok=True)
-T={t['id']:t for t in json.loads(open('/home/claude/tracks.js').read().split('=',1)[1].rstrip().rstrip(';'))}
+RAW=R+'/cache';OUT=R+'/cache/env';os.makedirs(RAW,exist_ok=True);os.makedirs(OUT,exist_ok=True)
+T={t['id']:t for t in json.loads(open(R+'/tracks.js').read().split('=',1)[1].rstrip().rstrip(';'))}
 PAD=900  # metres of surroundings beyond the circuit
 def get(url,data=None,tries=4):
     for k in range(tries):

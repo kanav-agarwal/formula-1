@@ -1,0 +1,5 @@
+vend/
+fnt/
+dist/
+__pycache__/
+*.tgz
