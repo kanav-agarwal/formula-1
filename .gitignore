@@ -7,5 +7,6 @@ dbg3.html
 shots/
 src/cache/*.osm.json
 dbg_*.html
-src/tests/agent_*/
+src/tests/agent_*/*
+!src/tests/agent_*/*.py
 src/cache/env/

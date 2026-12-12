@@ -88,7 +88,7 @@ Headless Chrome with SwiftShader:
 4. **More F1 26-style visuals:** cockpit camera with halo, sun glare, tyre smoke, heat haze, rain and spray, marshals.
 5. **Pit side per circuit:** verify `PS` against real pit lanes, especially Monaco and Montreal.
 6. **Madring corners:** no official corner data has been published yet; replace `autoTurns()` there when it is.
-7. **Lap-1 traffic:** AI cars still pile up in some first corners (Silverstone Village/Loop). The AI holds its line when another car is within 25 m, keeps a time-to-contact gap and a car width alongside; tune `aiDrive` further with `src/tests/agent_drive/race.py` (written by a test agent; git-ignored, so recreate if missing).
+7. **Lap-1 traffic:** AI cars still pile up in some first corners (Silverstone Village/Loop). The AI holds its line when another car is within 25 m, keeps a time-to-contact gap and a car width alongside; tune `aiDrive` further with `src/tests/agent_drive/race.py` (with `lap.py` for one assisted lap per circuit; `src/tests/agent_vis/shot2.py` takes scenery screenshots and stats).
 8. **AI difficulty:** the new brake assist makes assisted laps faster, so the default AI level may need raising.
 
 ## Conventions
