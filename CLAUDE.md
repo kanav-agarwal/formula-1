@@ -77,17 +77,19 @@ Headless Chrome with SwiftShader:
 - Elevation: SRTM via OpenTopoData.
 
 ## Open work (most wanted first)
-1. **Real surroundings for every circuit.** The owner wants each circuit to look like the real place / the EA F1 games: buildings, grandstands, water, forests and hills in their real positions. Everything is built except the OpenStreetMap download, which was blocked in the old cloud workspace.
-   - Run `python3 src/tools/fetch_env.py` (all circuits except Las Vegas, about 15 minutes), then `python3 src/tools/pack_env.py`, then build.
-   - Check every circuit with screenshots: buildings on or overhanging the track, pit-lane clashes, water height, tree density.
-   - If `envdata.js` gets large (several MB), load per-circuit files on GitHub Pages instead of inlining them all.
-   - Las Vegas has hand-made Strip scenery; extending it to map data is optional.
+1. **Surroundings polish.** Real OpenStreetMap surroundings are live for 23 circuits (Las Vegas keeps its hand-made Strip). Left to do, from the visual audit:
+   - Map grandstands (building type 6) are solid boxes; build stepped tiers facing the track with a roof.
+   - Split building geometry into tiles so frustum culling works (Monaco/Baku/Singapore are ~550k triangles on Performance).
+   - Water shader with Fresnel sky reflection; a distant skyline/hill ring to hide the edge of the map area.
+   - Catch fencing, tyre/Tecpro barriers, painted run-off, pitched roofs and OSM building colours.
+   - Spa, Austria and Monaco hills are flattened within ~300 m of the track because the track itself is flat (see item 3).
 2. **Car model.** It's the weakest visual next to F1 26. It's a hand-built loft model whose part names are used by the damage system (`breakPart`/`bendPart` ranges), so keep part names when rebuilding.
 3. **Track elevation.** The tracks are flat, so there's no Eau Rouge climb. Idea: a height field from the cached elevation, displacing geometry in the vertex shader, plus a slope term in `phys`.
 4. **More F1 26-style visuals:** cockpit camera with halo, sun glare, tyre smoke, heat haze, rain and spray, marshals.
 5. **Pit side per circuit:** verify `PS` against real pit lanes, especially Monaco and Montreal.
 6. **Madring corners:** no official corner data has been published yet; replace `autoTurns()` there when it is.
-7. **AI difficulty:** the new brake assist makes assisted laps faster, so the default AI level may need raising.
+7. **Lap-1 traffic:** AI cars still pile up in some first corners (Silverstone Village/Loop). The AI holds its line when another car is within 25 m, keeps a time-to-contact gap and a car width alongside; tune `aiDrive` further with `src/tests/agent_drive/race.py` (written by a test agent; git-ignored, so recreate if missing).
+8. **AI difficulty:** the new brake assist makes assisted laps faster, so the default AI level may need raising.
 
 ## Conventions
 - The owner wants every change deployed: build, then push to formula-1 (and the flappy-bird copy if still used).
