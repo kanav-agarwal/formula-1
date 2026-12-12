@@ -3,7 +3,7 @@
 A single-page three.js (r128) F1 game with every circuit on the 2026 calendar, plus Bahrain and Jeddah as bonus circuits. It has AI races, race rules, a race engineer, damage and offline play. It's played on desktop and phones (tilt or touch steering).
 
 - Live: https://kanav-agarwal.github.io/formula-1/ (GitHub Pages from `main`, repo root).
-- Older copy: kanav-agarwal/flappy-bird under `vegas-f1/`. It's still updated with each deploy; the owner hasn't decided whether to retire it.
+- The old copy in kanav-agarwal/flappy-bird (`vegas-f1/`) was removed in December 2026. Don't deploy there.
 - Also published as a claude.ai artifact (slug `90d52897-c2e2-41bc-a623-2204a6f2a5f0`). That can only be republished from claude.ai, not from Claude Code.
 
 ## Layout
@@ -92,7 +92,7 @@ Headless Chrome with SwiftShader:
 8. **AI difficulty:** the new brake assist makes assisted laps faster, so the default AI level may need raising.
 
 ## Conventions
-- The owner wants every change deployed: build, then push to formula-1 (and the flappy-bird copy if still used).
+- The owner wants every change deployed: build, then push to formula-1.
 - Test across **all circuits**, not just Las Vegas.
 - Keep the game a single self-contained HTML file that works offline.
 - No real team logos or sponsor marks. Team colours and driver names are fine.
