@@ -58,7 +58,23 @@ body.touchsteer #wheelpad{display:grid}
 #topBtns button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 body.playing #topBtns{display:flex}
 @media(max-height:520px){.panel{gap:10px}.sub{display:none}h1{font-size:34px}.facts{font-size:14px;gap:12px}.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.opt{padding:8px 10px;gap:4px}.seg button{min-height:40px;font-size:14px;padding:0 6px}.note{font-size:13px}}
-table.res{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}table.res th{text-align:left;color:#b9b5dd;font-weight:700;font-size:13px;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.15)}table.res td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.07)}table.res td:nth-child(n+3),table.res th:nth-child(n+3){text-align:right;white-space:nowrap}table.res tr.me td{background:rgba(255,46,136,.18);font-weight:900}.sw{display:inline-block;width:4px;height:14px;margin-right:8px;vertical-align:-2px;border-radius:2px}
+table.res{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}table.res th{text-align:left;color:#b9b5dd;font-weight:700;font-size:13px;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.15)}table.res td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.07)}table.res td:nth-child(n+3),table.res th:nth-child(n+3){text-align:right;white-space:nowrap}table.res tr.you td{background:rgba(255,46,136,.18);font-weight:900}
+table.res{table-layout:auto}table.res td:first-child,table.res th:first-child{width:44px;white-space:nowrap}
+table.res td:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0;width:100%}table.res .tm{color:#9d99c4;font-weight:600}
+table.res tbody tr{animation:rowIn .45s ease-out both}@keyframes rowIn{from{opacity:0;transform:translateX(-28px)}}
+/* finish animation: big position, podium with the top three, confetti for the podium */
+#resHero{position:relative;height:clamp(118px,27vh,200px);display:flex;align-items:flex-end;justify-content:center;gap:clamp(18px,5vw,56px);overflow:hidden;flex:none}
+#resFx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#resBig{--tc:#fff;position:relative;display:flex;flex-direction:column;align-items:center;align-self:center;font:italic 900 clamp(54px,13vh,108px)/1 "Titillium Web",sans-serif;color:var(--tc);text-shadow:0 0 34px var(--tc);transform:skewX(-10deg)}
+#resTag{font:800 13px/1.2 "Titillium Web",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#e9e6ff;text-shadow:none;margin-top:6px;white-space:nowrap}
+#results.on #resBig{animation:posIn 1s cubic-bezier(.2,1.5,.4,1) both}@keyframes posIn{0%{transform:scale(2.8) skewX(-10deg);opacity:0;filter:blur(10px)}100%{transform:scale(1) skewX(-10deg);opacity:1;filter:none}}
+#results[data-tier=win].on #resBig{animation:posIn 1s cubic-bezier(.2,1.5,.4,1) both,glow 1.6s 1s ease-in-out infinite alternate}@keyframes glow{to{text-shadow:0 0 60px var(--tc),0 0 12px #fff}}
+#resPod{position:relative;display:flex;align-items:flex-end;gap:5px;height:100%}
+#resPod div{--c:#888;width:clamp(54px,9vw,86px);background:linear-gradient(180deg,#3a3d52,#181a26);border-top:4px solid var(--c);display:flex;flex-direction:column;align-items:center;font:italic 900 14px/1.15 "Titillium Web",sans-serif;color:#fff;padding-top:6px;transform-origin:bottom}
+#resPod div b{font-size:26px;color:var(--c)}#resPod div.you{background:linear-gradient(180deg,rgba(255,46,136,.55),#181a26);box-shadow:0 0 26px rgba(255,46,136,.6)}
+#results.on #resPod div{animation:podUp .8s cubic-bezier(.2,1.25,.4,1) both}@keyframes podUp{from{transform:scaleY(0);opacity:0}}
+#results[data-tier=dnf] #resPod{opacity:.45}
+@media(max-height:420px){#resHero{height:96px}#resPod div{font-size:12px}#resPod div b{font-size:18px}}.sw{display:inline-block;width:4px;height:14px;margin-right:8px;vertical-align:-2px;border-radius:2px}
 #stage{position:fixed;inset:0}
 #boxPad{right:calc(max(12px,env(safe-area-inset-right)) + min(24vw,170px) + 10px);bottom:calc(12px + min(42vh,260px) - 44px);width:min(18vw,110px);height:44px;font-size:15px;border-radius:14px;display:none}
 body.racing #boxPad{display:grid}body.touchsteer #boxPad{right:calc(max(12px,env(safe-area-inset-right)) + min(26vw,170px) + 10px);bottom:calc(12px + min(42vh,260px) + 8px)}#boxPad.armed{background:rgba(255,46,136,.55);border-color:#ff2e88}
@@ -230,6 +246,7 @@ body.racing #boxPad{display:grid}body.touchsteer #boxPad{right:calc(max(12px,env
   </div>
 </div>
 <div id="results" class="ov gm"><div class="panel">
+  <div id="resHero"><canvas id="resFx"></canvas><div id="resPod"></div><div id="resBig"><span id="resPos">P1</span><small id="resTag"></small></div></div>
   <h2 id="resHead">Results</h2><p class="note" id="resSub" style="font-size:15px;color:#e9e6ff"></p>
   <div class="row"><button class="go" id="again" type="button">Race again</button><button class="small" id="resMenu" type="button">Main menu</button><button class="small" id="freeDrive" type="button">Keep driving</button></div>
   <table class="res"><thead><tr><th>Pos</th><th>Driver</th><th>Time / gap</th><th>Pen</th><th>Stops</th><th>Pts</th></tr></thead><tbody id="resRows"></tbody></table>
@@ -1274,6 +1291,15 @@ function onCross(c){if((raceState!=='race'&&raceState!=='done')||c.out)return;if
   if(c.lap>=1&&c.lastX>0){const lt=raceT-c.lastX;if(lt<c.best)c.best=lt}if(c.lap>=0&&!c.lastX)c.lastX=raceT||1e-3;else if(c.lap>=1)c.lastX=raceT;
   if(!c.finish&&(c.lap>=RL||(flagOut&&c.lap>=1))){c.finish=raceT;c.lapsAt=c.lap;if(!flagOut){flagOut=true;if(c!==car)banner('Chequered flag',c.name+' wins on the road')}if(c===car)finishRace();return}
   if(c===car&&c.lap===RL-1&&RL>1)banner('Final lap','Bring it home')}
+function resFx(){const RS=$('results'),cv=$('resFx'),fx=RS._fx;if(!fx||!cv)return;const g=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1);
+  const n=fx.tier==='win'?190:fx.tier==='podium'?120:fx.tier==='points'?36:0,COL=fx.tier==='win'?['#ffd23f','#fff3b0','#ff2e88','#ffffff','#2fe3d0']:[fx.col,'#ffffff','#ff2e88','#b26bff'],P=[];
+  const t0=performance.now();let W2=0,H2=0;const size=()=>{W2=cv.clientWidth;H2=cv.clientHeight;cv.width=W2*dpr;cv.height=H2*dpr};size();
+  const spawn=(top)=>({x:Math.random()*W2,y:top?-10-Math.random()*H2:H2*.9,vx:(Math.random()-.5)*(top?40:260),vy:top?30+Math.random()*60:-(220+Math.random()*260),r:Math.random()*6.28,vr:(Math.random()-.5)*12,w:4+Math.random()*5,h:7+Math.random()*7,c:COL[(Math.random()*COL.length)|0]});
+  for(let k=0;k<n;k++)P.push(spawn(fx.tier!=='points'&&k%3!==0));let last=t0;
+  const step=now=>{if(!RS.classList.contains('on'))return;const dt=Math.min(.05,(now-last)/1000),el=(now-t0)/1000;last=now;if(cv.clientWidth!==W2)size();g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W2,H2);
+    for(const p of P){p.vy+=160*dt;p.vx*=.99;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;if(p.y>H2+20&&(fx.tier==='win'||el<5))Object.assign(p,spawn(true));g.save();g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;g.fillRect(-p.w/2,-p.h/2*Math.abs(Math.cos(p.r*1.3)),p.w,p.h*Math.abs(Math.cos(p.r*1.3))+1);g.restore()}
+    if(fx.pts){const k=Math.min(1,Math.max(0,(el-.9)/1.1));$('resTag').textContent='+'+Math.round(fx.pts*k)+' point'+(fx.pts===1?'':'s')}
+    if(n||el<2.5)requestAnimationFrame(step)};requestAnimationFrame(step)}
 function finishRace(){if(raceState==='done')return;raceState='done';const rows=[],PTS=[25,18,15,12,10,8,6,4,2,1];
   for(const c of[car,...ai]){let t=c.finish,lapsDone=c.lapsAt,status='';
     if(c.out){status=c.dsq?'DSQ':'DNF';lapsDone=Math.max(0,c.lap);t=Infinity}
@@ -1287,8 +1313,14 @@ function finishRace(){if(raceState==='done')return;raceState='done';const rows=[
   $('resHead').textContent=mine.status==='DNF'?'Retired: did not finish':mine.status==='DSQ'?'Disqualified':myPos===1?'You win in '+TRK.n+'!':'You finished P'+myPos;
   $('resSub').textContent=RL+' lap'+(RL>1?'s':'')+' · started P'+(car.myGrid||'?')+' · '+myPts+' point'+(myPts===1?'':'s')+((car.pen+(car.post||0))?' · +'+(car.pen+(car.post||0))+' s added for unserved penalties':'')+(car.served?' · '+car.served+' s served in the pits':'')+(!car.pen&&!car.post&&!car.served?' · no penalties':'')+(mine.status==='DSQ'?' · two dry tyre compounds are required':'')+(isFinite(fl.best)?' · fastest lap '+fl.code+' '+fmt(fl.best):'');
   $('resRows').innerHTML=rows.map((r,i)=>{const pos=r.status||(i+1),pts=!r.status&&i<10?PTS[i]:0,gap=r.status?(r.status==='DNF'?'Lap '+r.laps:'—'):i===0?fmt(r.tot):r.laps<w.laps?'+'+(w.laps-r.laps)+' lap'+(w.laps-r.laps>1?'s':''):'+'+(r.tot-w.tot).toFixed(3);
-    return'<tr class="'+(r.me?'me':'')+'"><td>'+pos+'</td><td><span class="sw" style="background:'+r.col+'"></span>'+esc(r.name)+(r.me?' (you)':'')+'</td><td>'+gap+'</td><td>'+[r.served?r.served+' s served':'',r.pen?'+'+r.pen+' s':''].filter(Boolean).join(', ')+'</td><td>'+r.stops+'</td><td>'+(pts||'')+'</td></tr>'}).join('');
-  setTimeout(()=>{if(raceState==='done'){state='results';$('results').classList.add('on');if(audio.ac)audio.ac.suspend()}},2500);banner(mine.status||'Chequered flag',mine.status?'':'P'+myPos+((car.pen+(car.post||0))?' after penalties':''))}
+    const nm2=r.name.split(' · ');return'<tr class="'+(r.me?'you':'')+'" style="animation-delay:'+(.9+i*.045).toFixed(2)+'s"><td>'+pos+'</td><td><span class="sw" style="background:'+r.col+'"></span>'+esc(nm2[0])+(r.me?' (you)':'')+' <span class="tm">'+esc(nm2[1]||'')+'</span></td><td>'+gap+'</td><td>'+[r.served?r.served+' s served':'',r.pen?'+'+r.pen+' s':''].filter(Boolean).join(', ')+'</td><td>'+r.stops+'</td><td>'+(pts||'')+'</td></tr>'}).join('');
+  {const tier=mine.status?'dnf':myPos===1?'win':myPos<=3?'podium':myPos<=10?'points':'out',RS=$('results'),TC={win:'#ffd23f',podium:myPos===2?'#dfe3ec':'#e0954f',points:'#2fe38a',out:'#c9c6e8',dnf:'#ff3b4f'}[tier];
+    RS.dataset.tier=tier;$('resBig').style.setProperty('--tc',TC);$('resPos').textContent=mine.status||'P'+myPos;
+    $('resTag').textContent=tier==='win'?'Race winner':tier==='podium'?'On the podium':tier==='points'?'+0 points':tier==='out'?'of '+rows.length+' · no points':mine.status==='DNF'?'Did not finish':'Disqualified';
+    const fin=rows.filter(r=>!r.status),PC=['#ffd23f','#dfe3ec','#e0954f'],H=[78,100,62],D=[.55,.8,.35];
+    $('resPod').innerHTML=[1,0,2].filter(k=>fin[k]).map(k=>{const r=fin[k];return'<div class="'+(r.me?'you':'')+'" style="--c:'+PC[k]+';height:'+H[[1,0,2].indexOf(k)]+'%;animation-delay:'+D[[1,0,2].indexOf(k)]+'s"><b>'+(k+1)+'</b>'+esc(r.code)+'</div>'}).join('');
+    RS._fx={tier,col:TC,pts:tier==='points'?myPts:0}}
+  setTimeout(()=>{if(raceState==='done'){state='results';$('results').classList.add('on');if(audio.ac)audio.ac.suspend();resFx()}},2500);banner(mine.status||'Chequered flag',mine.status?'':'P'+myPos+((car.pen+(car.post||0))?' after penalties':''))}
 function aiDrive(c,dt){
   if(raceState==='race'&&!c.box&&!c.pit){const left=RL-c.lap;if((c.stopLap&&!c.stops&&c.lap>=c.stopLap)||(c.wear>.62&&left>1)||(c.pen>0&&c.wear>.4&&left>3)||((vscT>4||scMode==='out')&&!c.stops&&SET.rule2!==false&&SET.laps>=3&&left>2&&c.wear>.15)||(left>1&&dmgLoss(c)*(left-1)>20)){c.box=true;let n=left>7?'H':left>3?'M':'S';if(!c.stops&&n===c.tyre)n=c.tyre==='M'?(left>5?'H':'S'):'M';c.next=n}}
   if(c.pit){const [t,b,s2]=pitControls(c,dt);phys(c,t,b,s2,dt,false);return}
