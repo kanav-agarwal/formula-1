@@ -54,7 +54,8 @@ Headless Chrome with SwiftShader:
   - `tgap.py`: gap stability.
   - `thome.py` / `ttravel.py`: home screen and circuit switching.
   - `tspot.py id:corner[:r|:lit]`: cockpit shot 90 m before a named corner (`@-30` = metres from the start line).
-  - `tpit.py`: frames of a player pit stop. `tresults.py [pos]`: the race-finish screen.
+  - `tpit.py [track]`: slow-motion frames of a player pit stop. `tpitdelta.py`: delta and ghost through a stop. `tpitai.py ids`: many cars pitting at once with crews rendering. `tmarsh.py track [lap] [wallV]`: marshals and crane clearing a crash.
+  - `agent_drive/tsc2.py ids laps`: AI races logging Safety Car / VSC / red flag time; `tsc.py`: one Safety Car period from deploy to green. `tresults.py [pos]`: the race-finish screen.
 
 ## How the code is organised (search these comments in `src/vegas-f1.html`)
 - `// ---------- track:`: track selection (`SET.track`, or `#trk=` in the URL), outline into `PX/PZ/HD/KA` samples (N ≈ length/2, 2 m apart), speed profiles `VL/VP/VF`.
@@ -64,7 +65,17 @@ Headless Chrome with SwiftShader:
 - `PS`: pit side (+1 right, −1 left) by the "inside of the lap" rule, with Suzuka overridden to the right. Not verified against every real circuit.
 - `real surroundings from OpenStreetMap`: renderer for `envdata.js`. It makes the terrain mesh with a land-cover texture, extruded buildings with real heights, water, mapped forests and trees. Generic random scenery switches off when data exists.
 - `TEAMS`, `TEAM_ORDER`, `DRIVERS`, `LEVEL`: 2026 grid and pace. The player is `car` (Red Bull, VER). Each team also has `ls`/`hs` (slow/fast-corner grip), `trac`, `brk`, `tw` (tyre wear), `heat` (tyre heating), `ers` (energy recovery) and text strengths `s` / weaknesses `w`, shown by `carCard()` in the Grand Prix menu.
-- `pit crew`: `makeCrew`/`updateCrews` animate a 16-person crew at each car's box (jacks lift the car via `c.lift`, wheels come off with `wheelsShow`, release light). Timing comes from `arriveBox` (`pitT0`, `pitHold`, `slowStop`).
+- `pit crew`: `makeCrew`/`animCrew` build and animate a 21-person crew at each car's box. Per wheel there is a kneeling gunner, a tyre-off man and a tyre-on man, plus front and rear jack, two stabilisers, two front-wing men and the chief mechanic. The box also has a painted floor box, the team's open garage (`garageTex`) and overhead release lights.
+  - Figures are jointed (`crewFig`, poses in `PO`, `setP`). The hands are placed with two-bone IK (`reach`/`grip`) onto wheel guns, tyres and jack handles.
+  - The timeline from the stop is in `PC`. `crewLift(c)` sets how high the car sits on the jacks. Lights go green only when release is allowed (`c.held` marks an unsafe-release hold).
+  - The crew runs out of the garage as the car approaches (new tyres in blankets) and walks back in afterwards; then `dropCrew` removes it.
+  - `PITCAM`: a TV shot from the pit wall during the player's stop. The HUD shows the stationary time instead of the lap delta. `pitLap` marks in-laps and out-laps: the delta reads IN LAP / PIT LANE / OUT LAP and the ghost is hidden.
+  - `window.TSC` slows the game down for tests.
+- `marshals and recovery`: every stopped car (and, under a VSC or Safety Car, every field of debris) is an incident in `INCS` (`addInc`, `incTick`).
+  - Marshals in orange sweep up debris; a crane behind the barrier lifts the car over it (`marshalsTick`, built only near the camera). The car is recovered when the incident ends, then race control announces "Track clear".
+  - `incidentCall` is the race director: a car stopped in a wide run-off gets a VSC; a car stuck at the track edge, heavy debris or a lap-1 crash gets the Safety Car; multiple cars or barrier damage get a red flag.
+  - The VSC lasts until the track is clear (then its 4 s warning). "Safety Car in this lap" needs a clear track and a bunched field, and is never called with the Safety Car already at the pit entry. Fallbacks: 90 s if clear, 200 s otherwise.
+  - Not modelled yet: lapped cars unlapping themselves behind the Safety Car.
 - `trackside detail`: ad boards (made-up brands), fence posts, start-light gantry (`GANTRY`, lit from `lightsT`), paddock marquees (avoid `ENVB` map buildings), and `HILLS`, the distant hill ring.
 - `function phys(`: 120 Hz car physics shared by player and AI. `gripOf`, `dmgFx`/`dmgSpeed` (damage effects), `aLatD`/`aBrkD` (grip and braking limits).
 - `braking assist`: `assistBrake()` brakes only when the speed can't be shed in time for a corner ahead. It uses current grip and smoothed curvature `KS`. Race-control caps (VSC, SC, red flag, formation, double yellow) still use target speeds.
