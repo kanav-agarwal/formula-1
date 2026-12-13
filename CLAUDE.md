@@ -53,14 +53,19 @@ Headless Chrome with SwiftShader:
   - `tbrake.py`: brake-assist comparison.
   - `tgap.py`: gap stability.
   - `thome.py` / `ttravel.py`: home screen and circuit switching.
+  - `tspot.py id:corner[:r|:lit]`: cockpit shot 90 m before a named corner (`@-30` = metres from the start line).
+  - `tpit.py`: frames of a player pit stop. `tresults.py [pos]`: the race-finish screen.
 
 ## How the code is organised (search these comments in `src/vegas-f1.html`)
 - `// ---------- track:`: track selection (`SET.track`, or `#trk=` in the URL), outline into `PX/PZ/HD/KA` samples (N ≈ length/2, 2 m apart), speed profiles `VL/VP/VF`.
   - `turnIdx`/`TLAB` hold the official corners; `autoTurns()` is the fallback, used only for Madring.
+- `real track width`: `TWID` holds each circuit's real full width in metres plus narrower/wider sections by official corner. `HWI[i]` is the half-width at every point (the car model is 2.0 m wide, so ratios match real life); `HW` is only the mean. Walls sit `RUNO` beyond the edge. `BARR`/`WHI`/`FHI`: wall and fence heights per point, with real tall walls (Baku castle, Mexico stadium, Interlagos straight). Widths are approximate published figures; adjust `TWID` if better data turns up.
 - `each point gets its own wall distance`: `WL_/WR_` per-point walls (halfway to a neighbouring section), `XING` (Suzuka crossover), `nearTrack`, `surfAt` (grass/gravel run-off).
 - `PS`: pit side (+1 right, −1 left) by the "inside of the lap" rule, with Suzuka overridden to the right. Not verified against every real circuit.
 - `real surroundings from OpenStreetMap`: renderer for `envdata.js`. It makes the terrain mesh with a land-cover texture, extruded buildings with real heights, water, mapped forests and trees. Generic random scenery switches off when data exists.
-- `TEAMS`, `TEAM_ORDER`, `DRIVERS`, `LEVEL`: 2026 grid and pace. The player is `car` (Red Bull, VER).
+- `TEAMS`, `TEAM_ORDER`, `DRIVERS`, `LEVEL`: 2026 grid and pace. The player is `car` (Red Bull, VER). Each team also has `ls`/`hs` (slow/fast-corner grip), `trac`, `brk`, `tw` (tyre wear), `heat` (tyre heating), `ers` (energy recovery) and text strengths `s` / weaknesses `w`, shown by `carCard()` in the Grand Prix menu.
+- `pit crew`: `makeCrew`/`updateCrews` animate a 16-person crew at each car's box (jacks lift the car via `c.lift`, wheels come off with `wheelsShow`, release light). Timing comes from `arriveBox` (`pitT0`, `pitHold`, `slowStop`).
+- `trackside detail`: ad boards (made-up brands), fence posts, start-light gantry (`GANTRY`, lit from `lightsT`), paddock marquees (avoid `ENVB` map buildings), and `HILLS`, the distant hill ring.
 - `function phys(`: 120 Hz car physics shared by player and AI. `gripOf`, `dmgFx`/`dmgSpeed` (damage effects), `aLatD`/`aBrkD` (grip and braking limits).
 - `braking assist`: `assistBrake()` brakes only when the speed can't be shed in time for a corner ahead. It uses current grip and smoothed curvature `KS`. Race-control caps (VSC, SC, red flag, formation, double yellow) still use target speeds.
 - `timing:`: `stampPass`, `passTime`, `timeGap`. Each car stores the time it passed every 2 m point. Gap = how long ago the car ahead was where this car is now. Used by the HUD gaps, the engineer and the 1-second Overtake Mode check.
