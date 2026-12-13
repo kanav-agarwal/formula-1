@@ -119,7 +119,7 @@ body.racing #boxPad{display:grid}body.touchsteer #boxPad{right:calc(max(12px,env
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}.tabs button{min-height:38px;padding:0 14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);color:var(--paper);font:700 14px "Titillium Web",sans-serif;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;transform:skewX(-10deg)}
 .tabs button.on{background:var(--pink);border-color:var(--pink)}
 .help{margin:0;font-size:13.5px;line-height:1.4;color:#c9c6e8;min-height:2.8em}
-.plan{font:700 15px/1.4 "Titillium Web",sans-serif}.plan b{color:#ffd23f}.plan .tyr{display:inline-block;width:12px;height:12px;border-radius:50%;border:3px solid;vertical-align:-1px;margin-right:4px}
+.plan{font:700 15px/1.4 "Titillium Web",sans-serif}.plan b{color:#ffd23f}.carc{margin-top:10px;font:600 13px/1.35 "Titillium Web",sans-serif}.carc .lbl{margin-bottom:3px}.carc .pro{color:#2fe38a}.carc .con{color:#ff7a8a}.carc summary{cursor:pointer;color:#b9b5dd;margin-top:6px}.carc .rv{margin-top:3px}.carc .rv i{display:inline-block;width:4px;height:11px;margin-right:5px;vertical-align:-1px}.carc .rv span{display:block;padding-left:9px;font-size:12px}.plan .tyr{display:inline-block;width:12px;height:12px;border-radius:50%;border:3px solid;vertical-align:-1px;margin-right:4px}
 .scard .go,.gm .go{transform:skewX(-10deg);border-radius:4px;font-style:italic;text-transform:uppercase;width:100%}
 .ptag{font:700 14px "Titillium Web",sans-serif;color:#ffd23f;text-transform:uppercase;letter-spacing:.04em}
 .pinfo{max-height:100%;overflow:auto}#pOrder{margin:0;padding:0;list-style:none;display:grid;gap:2px;font:600 14px "Titillium Web",sans-serif}#pOrder li{display:flex;justify-content:space-between;gap:8px;padding:2px 8px;background:rgba(255,255,255,.04)}#pOrder li.me{background:rgba(255,46,136,.3)}
@@ -363,17 +363,17 @@ const GROUNDT=STREET?null:(()=>{const t=cnv(256,256,(g,w,h)=>{g.fillStyle=DESERT
 // cool = brake cooling, stop = extra pit-stop time. Flaws follow the 2026 season: Aston Martin-Honda down on power, downforce and reliability
 // (vibrations, gearbox shift problems, overweight); Cadillac short on pace with brake fires, overheating and slow stops.
 const TEAMS={
- MER:{n:'Mercedes',main:'#c8ccd0',sec:'#151515',acc:'#00d2be',pw:1,aero:1,drag:.98,wt:1,rel:.03,cool:1,stop:0},
- FER:{n:'Ferrari',main:'#dc0000',sec:'#f4f4f4',acc:'#ffd200',pw:0.996,aero:0.99,drag:.99,wt:1,rel:.05,cool:1,stop:0},
- MCL:{n:'McLaren',main:'#ff8000',sec:'#111111',acc:'#4fc3f7',pw:0.997,aero:0.988,drag:.99,wt:1,rel:.05,cool:1,stop:0},
- RBR:{n:'Red Bull',main:'#1b2a6b',sec:'#ffcc00',acc:'#d1203b',pw:0.992,aero:0.986,drag:.99,wt:1,rel:.06,cool:1,stop:0},
- RB:{n:'Racing Bulls',main:'#f0f0f5',sec:'#2b4bd8',acc:'#d1203b',pw:0.99,aero:0.968,drag:1,wt:1,rel:.07,cool:1,stop:0},
- ALP:{n:'Alpine',main:'#ff87bc',sec:'#1e3c96',acc:'#f4f4f4',pw:0.996,aero:0.962,drag:1,wt:1,rel:.06,cool:1,stop:0},
- HAA:{n:'Haas',main:'#e8e8e8',sec:'#141414',acc:'#d0021b',pw:0.993,aero:0.954,drag:1,wt:1,rel:.07,cool:1,stop:0},
- AUD:{n:'Audi',main:'#a7adb3',sec:'#141414',acc:'#e1001a',pw:0.98,aero:0.953,drag:1,wt:1,rel:.09,cool:1,stop:0},
- WIL:{n:'Williams',main:'#1868db',sec:'#0a1f44',acc:'#f4f4f4',pw:0.996,aero:0.948,drag:1.01,wt:.995,rel:.07,cool:1,stop:0},
- AST:{n:'Aston Martin',main:'#0b6e4f',sec:'#cedc00',acc:'#111111',pw:0.945,aero:0.928,drag:1.04,wt:.97,rel:.35,cool:1,stop:0,flaws:['gearbox'],fails:['gearbox','power unit','battery damaged by vibrations']},
- CAD:{n:'Cadillac',main:'#1c1c1e',sec:'#e8e8e8',acc:'#9a9aa0',pw:0.992,aero:0.93,drag:1.02,wt:.99,rel:.25,cool:.45,stop:2,flaws:['brakes','stops'],fails:['brake fire','overheating','hydraulics']}};
+ MER:{n:'Mercedes',main:'#c8ccd0',sec:'#151515',acc:'#00d2be',pw:1,aero:1,drag:.98,wt:1,rel:.03,cool:1,stop:0,ls:.995,hs:1.01,trac:1,brk:1,tw:.97,heat:-6,ers:1.06,s:['Strongest power unit and energy recovery','Stable in fast corners','Gentle on tyres'],w:['Slow to warm its tyres: weak first laps and restarts']},
+ FER:{n:'Ferrari',main:'#dc0000',sec:'#f4f4f4',acc:'#ffd200',pw:0.996,aero:0.99,drag:.99,wt:1,rel:.05,cool:1,stop:0,ls:1.01,hs:.995,trac:1.05,brk:1,tw:1.08,heat:3,ers:1,s:['Best traction out of slow corners','Strong in slow corners'],w:['Wears its rear tyres quickly','Tyres run hot']},
+ MCL:{n:'McLaren',main:'#ff8000',sec:'#111111',acc:'#4fc3f7',pw:0.997,aero:0.988,drag:.99,wt:1,rel:.05,cool:1,stop:0,ls:1.02,hs:1.005,trac:1.02,brk:1.01,tw:.9,heat:0,ers:.99,s:['Best in slow and medium corners','Kindest car on its tyres'],w:['A little down on top speed']},
+ RBR:{n:'Red Bull',main:'#1b2a6b',sec:'#ffcc00',acc:'#d1203b',pw:0.992,aero:0.986,drag:.99,wt:1,rel:.06,cool:1,stop:0,ls:.98,hs:1.025,trac:.97,brk:1.02,tw:1,heat:0,ers:.97,s:['Best in fast corners','Late, stable braking'],w:['Snappy rear and wheelspin in slow corners','New power unit: harvests less energy']},
+ RB:{n:'Racing Bulls',main:'#f0f0f5',sec:'#2b4bd8',acc:'#d1203b',pw:0.99,aero:0.968,drag:1,wt:1,rel:.07,cool:1,stop:0,ls:1,hs:1,trac:1,brk:1,tw:1.02,heat:0,ers:.97,s:['Balanced, easy to drive'],w:['New power unit: harvests less energy']},
+ ALP:{n:'Alpine',main:'#ff87bc',sec:'#1e3c96',acc:'#f4f4f4',pw:0.996,aero:0.962,drag:1,wt:1,rel:.06,cool:1,stop:0,ls:.99,hs:.985,trac:1,brk:1,tw:1.06,heat:2,ers:1.04,s:['Strong customer power unit'],w:['Weak in fast corners','Hard on its tyres']},
+ HAA:{n:'Haas',main:'#e8e8e8',sec:'#141414',acc:'#d0021b',pw:0.993,aero:0.954,drag:1,wt:1,rel:.07,cool:1,stop:0,ls:.99,hs:.995,trac:1.02,brk:1.02,tw:1.1,heat:4,ers:1,s:['Good braking and traction'],w:['Heavy tyre wear over a stint']},
+ AUD:{n:'Audi',main:'#a7adb3',sec:'#141414',acc:'#e1001a',pw:0.98,aero:0.953,drag:1,wt:1,rel:.09,cool:1,stop:0,ls:1,hs:.99,trac:1,brk:1,tw:1,heat:0,ers:.94,s:['Decent chassis balance'],w:['New power unit: down on power and energy','Reliability not yet proven']},
+ WIL:{n:'Williams',main:'#1868db',sec:'#0a1f44',acc:'#f4f4f4',pw:0.996,aero:0.948,drag:1.01,wt:.995,rel:.07,cool:1,stop:0,ls:.97,hs:1,trac:.99,brk:1,tw:1.04,heat:2,ers:1.03,s:['Low drag: very quick on straights','Strong power unit'],w:['Weak in slow corners','Tyres fade in long stints']},
+ AST:{n:'Aston Martin',main:'#0b6e4f',sec:'#cedc00',acc:'#111111',pw:0.945,aero:0.928,drag:1.04,wt:.97,rel:.35,cool:1,stop:0,flaws:['gearbox'],fails:['gearbox','power unit','battery damaged by vibrations'],ls:.99,hs:.99,trac:.98,brk:1,tw:1.03,heat:0,ers:.92,s:['Good aero concept in fast corners'],w:['Vibrations damage the battery','Gearbox cuts power','Poor reliability']},
+ CAD:{n:'Cadillac',main:'#1c1c1e',sec:'#e8e8e8',acc:'#9a9aa0',pw:0.992,aero:0.93,drag:1.02,wt:.99,rel:.25,cool:.45,stop:2,flaws:['brakes','stops'],fails:['brake fire','overheating','hydraulics'],ls:.99,hs:.985,trac:1,brk:.97,tw:1.02,heat:2,ers:1,s:['Ferrari power unit'],w:['Brakes overheat','Slow pit stops','New team: least downforce']}};
 const TEAM_ORDER=['MCL','MER','RBR','FER','WIL','RB','AST','HAA','AUD','ALP','CAD'];
 const DRIVERS_COL=TEAM_ORDER.map(t=>TEAMS[t].main);
 
@@ -762,8 +762,11 @@ function bindRows(el){el.addEventListener('click',e=>{const b=e.target.closest('
 function buildTabs(tabEl,rowEl,names){const go=t=>{tabEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));renderRows(rowEl,TABS[t].k);const h=$(rowEl._help);if(h)h.textContent=''};
   tabEl.innerHTML=names.map(t=>'<button type="button" data-t="'+t+'">'+TABS[t].l+'</button>').join('');tabEl.addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)go(b.dataset.t)});go(names[0])}
 const LVN={easy:'Rookie',mid:'Pro',hard:'Elite',pro:'Legend'},TYC={S:'#e8202a',M:'#f2c400',H:'#f2f2f2'};
+function carCard(){const T=car.T||TEAMS.RBR,esc=x=>String(x).replace(/[&<>]/g,'');
+  return'<div class="carc"><div class="lbl">Your car · '+T.n+'</div>'+T.s.map(x=>'<div class="pro">+ '+esc(x)+'</div>').join('')+T.w.map(x=>'<div class="con">− '+esc(x)+'</div>').join('')+
+  '<details><summary>Rival cars</summary>'+TEAM_ORDER.filter(k=>TEAMS[k]!==T).map(k=>{const t=TEAMS[k];return'<div class="rv"><i style="background:'+t.main+'"></i><b>'+t.n+'</b> <span class="pro">+ '+esc(t.s[0])+'</span> <span class="con">− '+esc(t.w[0])+'</span></div>'}).join('')+'</details></div>'}
 function updSum(){try{const e=$('raceSum');if(e){const pl=planStrategy(SET.laps,1.15),ty=t=>'<span class="tyr" style="border-color:'+TYC[t]+'"></span>'+CN[t];
-    e.innerHTML=SET.eng?(pl.stops.length?ty(pl.a)+' → '+pl.stops.map(s=>ty(s[1])+' <small>(lap '+s[0]+')</small>').join(' → '):ty(pl.a)+', no stop')+'<br><small>'+SET.laps+' laps · '+(SET.gridN+1)+' cars · '+LVN[SET.aiLevel]+' rivals · '+SELS.rules.o.find(o=>o[0]===SET.rules)[1]+' realism</small>':'Engineer off: you choose your tyres with T and your stops with X.'}
+    e.innerHTML=SET.eng?(pl.stops.length?ty(pl.a)+' → '+pl.stops.map(s=>ty(s[1])+' <small>(lap '+s[0]+')</small>').join(' → '):ty(pl.a)+', no stop')+'<br><small>'+SET.laps+' laps · '+(SET.gridN+1)+' cars · '+LVN[SET.aiLevel]+' rivals · '+SELS.rules.o.find(o=>o[0]===SET.rules)[1]+' realism</small>':'Engineer off: you choose your tyres with T and your stops with X.';e.innerHTML+=carCard()}
   const f=$('pracSum');if(f)f.innerHTML='<b>'+(isFinite(best.t)?fmt(best.t):'No lap yet')+'</b><br><small>'+(best.sec&&best.sec.every(isFinite)?'Ideal lap '+fmt(best.sec[0]+best.sec[1]+best.sec[2]):'Set a lap to see your sectors')+'</small>';
   const c=$('condTrack');if(c)c.textContent='Track '+(SET.trackT==='warm'?'28':'18')+'°C'}catch(e){}}
 renderRows($('rowsRace'),['laps','aiLevel','gridN','slot','tod','rules'],'helpRace');renderRows($('rowsPrac'),['tyre','traffic','tod','ghost'],'helpPrac');
@@ -897,7 +900,7 @@ function engGaps(){const me=prog(car),vA=LEN/(isFinite(lastLap)?lastLap:100);let
 function engineerStart(){car.engOn=false;if(!SET.eng||!isRace())return;const pl=planStrategy(SET.laps,1.15);car.engOn=true;car.engPlan=pl;car.tyre=pl.a;car.used=new Set([pl.a]);try{setBand(car)}catch(e){}
   car.next=pl.stops.length?pl.stops[0][1]:(pl.a==='S'?'M':'S');car.engTarget=pl.stops.length?pl.stops[0][0]:0;car.engArmed=false;car.engSkip=-99;car.engLap=-99;car.engEval=-99;car.engSaid={};car.engTyreOverride=false;
   car.engF=1.15;car.engW0=null;car.engDmg=0;car.engPen=0;car.engPos=car.myGrid||0;car.engVsc=false;car.engDone=false;radioQ=[];RADIO=null;
-  setTimeout(()=>{radio('Radio check. Plan A is '+planText(pl)+'. I’ll call you in.',1);if(SET.form)radio('Formation lap. Weave and brake hard to get heat in the tyres. No overtaking.',0)},900)}
+  setTimeout(()=>{radio('Radio check. Plan A is '+planText(pl)+'. I’ll call you in. Remember: '+((car.T||TEAMS.RBR).w[0]||'').toLowerCase()+'.',1);if(SET.form)radio('Formation lap. Weave and brake hard to get heat in the tyres. No overtaking.',0)},900)}
 function engineer(dt){if(!car.engOn||!SET.eng||!isRace())return;const said=car.engSaid,once=(k,t,p)=>{if(said[k])return;said[k]=1;radio(t,p)};
   if(raceState==='done'){if(!car.engDone){car.engDone=true;const g=engGaps();radio(car.out?'Unlucky. Box, box, we’ll look at the car.':car.dsq?'We’ve been disqualified. Sorry mate.':'Chequered flag! '+(g.p===1?'You win the '+TRK.gp+'! Get in there!':'P'+g.p+'. '+(g.p<=3?'Podium! Great job.':g.p<=10?'Points today, good work.':'We’ll go again.')),2)}return}
   if(raceState!=='race'||car.out)return;
@@ -1057,7 +1060,7 @@ function timeGap(a,b,race){if(!a||!b)return NaN;if(race){const dl=Math.floor((pr
 const fmtGap=g=>g&&g.laps?'+'+g.laps+' lap'+(g.laps>1?'s':''):isFinite(g)?g.toFixed(1)+' s':'–';
 
 const tempF=c=>{const t=TY[c.tyre]||TY.M,T=c.temp??90;return Math.max(.72,1-.0055*Math.max(0,t.lo-T)-.004*Math.max(0,T-t.hi))};
-const gripOf=c=>{const t=TY[c.tyre]||TY.M,w=c.wear||0;return (c.T?c.T.aero:1)*t.g*tempF(c)*(1-.16*w-Math.max(0,w-.75)*1.6)*(1-.12*(c.dmg||0))*(c.punct?.7:1)};
+const gripOf=c=>{const t=TY[c.tyre]||TY.M,w=c.wear||0,T=c.T,f=clamp((c.v-30)/35,0,1);return (T?T.aero*((T.ls||1)*(1-f)+(T.hs||1)*f):1)*t.g*tempF(c)*(1-.16*w-Math.max(0,w-.75)*1.6)*(1-.12*(c.dmg||0))*(c.punct?.7:1)};
 // ---------- how damage changes the way a car drives (player and AI share this) ----------
 // front wing / nose: less front downforce -> understeer and longer braking; rear wing: less rear grip -> snap oversteer, wheelspin,
 // nervous braking, but less drag on the straights; puncture or bent suspension: the car pulls to one side; power unit damage: less shove
@@ -1085,18 +1088,18 @@ const posOf=c=>{let p=1;for(const o of[car,...ai])if(o!==c&&!o.out&&prog(o)>prog
 function phys(c,thr,brk,st,dt,boost){
   const D=dmgFx(c);st=clamp(st+D.pull*Math.min(1,c.v/30)*(c.pit?0:1),-1,1);const v=c.v,spin=Math.abs(c.yaw)>1.1,sf=surfAt(c),g=gripOf(c)*[1,.62,.45][sf],sm=!c.pit&&!neutral()&&raceState!=='form'&&inZone(c.idx);c.sm=sm;
   let extra=0;if(boost&&c.bat>0&&thr>.5&&!neutral()&&!c.pit){extra=c.ovt?3.4:2.3;c.bat=Math.max(0,c.bat-(c.ovt?.1:.13)*dt);c.boosting=true}else c.boosting=false;
-  if(raceState==='race'||raceState==='done')c.bat=Math.min(1,c.bat+(brk*.16+(thr<.1?.02:0))*dt);
+  if(raceState==='race'||raceState==='done')c.bat=Math.min(1,c.bat+(brk*.16+(thr<.1?.02:0))*((c.T&&c.T.ers)||1)*dt);
   const TT=c.T||TEAMS.RBR;if(c.cut>0)c.cut-=dt;else if(TT.flaws&&TT.flaws.includes('gearbox')&&thr>.5&&c.v>15&&Math.random()<dt*.05)c.cut=.35;
-  const fade=c.bt>1000?Math.max(.7,1-(c.bt-1000)*.0015):1,pow=(c.cut>0||c.failing>0?0:(Math.min(13,937/Math.max(v,5))+extra)*TT.pw*TT.wt*D.pwr),trac=9.81*1.45*g*(.7+.3*D.rear)+(v>45+30*(1-D.rear)?99:0);c.spin=thr>.5&&pow>trac&&!c.pit;
-  let a=thr*(spin?.25:1)*Math.min(pow,trac)-.00109*(sm?.82:1)*TT.drag*D.drag*v*v*(c.punct?2.6:1)-.15-brk*aBrkD(v,D.aero)*g*fade*(.85+.15*Math.min(1,D.bal));c.bt=(c.bt??300)+(brk*aBrkF(v)*v*.032-1.5*TT.cool*((c.bt??300)-120)*(.25+v/110)*.01)*dt;if(Math.abs(c.lat)>HW&&!c.pit)a-=sf===2?(v>12?10:1.2):sf===1?(v>8?4:.8):1.5;
+  const fade=c.bt>1000?Math.max(.7,1-(c.bt-1000)*.0015):1,pow=(c.cut>0||c.failing>0?0:(Math.min(13,937/Math.max(v,5))+extra)*TT.pw*TT.wt*D.pwr),trac=9.81*1.45*g*(TT.trac||1)*(.7+.3*D.rear)+(v>45+30*(1-D.rear)?99:0);c.spin=thr>.5&&pow>trac&&!c.pit;
+  let a=thr*(spin?.25:1)*Math.min(pow,trac)-.00109*(sm?.82:1)*TT.drag*D.drag*v*v*(c.punct?2.6:1)-.15-brk*aBrkD(v,D.aero)*g*(TT.brk||1)*fade*(.85+.15*Math.min(1,D.bal));c.bt=(c.bt??300)+(brk*aBrkF(v)*v*.032-1.5*TT.cool*((c.bt??300)-120)*(.25+v/110)*.01)*dt;if(Math.abs(c.lat)>HW&&!c.pit)a-=sf===2?(v>12?10:1.2):sf===1?(v>8?4:.8):1.5;
   c.v=Math.max(0,v+a*dt);
   const aLat=aLatD(c.v,D.aero)*g*(1-.3*brk),vv=Math.max(c.v*c.v,1),kG=aLat/vv,kCmd=st*Math.min(.12,kG*1.15*Math.min(1,D.bal));let k=kCmd;c.slide=0;
   if(Math.abs(kCmd)*vv>aLat){c.slide=clamp((Math.abs(kCmd)*vv-aLat)/aLat,0,1);k=Math.sign(kCmd)*kG;c.v=Math.max(0,c.v-c.slide*9*dt)}
   if(D.rbal<.999&&c.v>14&&!c.pit){const lat=Math.abs(k)*vv/aLat,lim=D.rbal*.9;if(lat>lim){const ex=Math.min(1,lat-lim);c.yaw+=Math.sign(k)*ex*3.4*dt*Math.min(1,c.v/35);c.slide=Math.max(c.slide,ex*.8)}
     if(brk>.5&&c.v>40)c.yaw+=(Math.random()-.5)*(1-D.rbal)*5*dt}
   if(spin){k*=.3;c.v=Math.max(0,c.v-6*dt)}
-  {const t=TY[c.tyre]||TY.M,lg=Math.min(4.5,Math.abs(k)*c.v*c.v/9.81),tgt=60+(SET.trackT==='warm'?10:0)+t.heat+14*lg+26*(brk>.2?1:0)+40*c.slide+(c.spin?25:0)-(c.pit?25:0);c.temp=(c.temp??BLANKET)+(tgt-(c.temp??BLANKET))*Math.min(1,.1*dt);
-   if(raceState==='race'||raceState==='done')c.wear=Math.min(1,(c.wear||0)+(SET.wearX==='off'?0:SET.wearX==='high'?1.8:1)*t.w*c.v*dt/LEN*(1+c.slide*2+(c.spin?1:0))*(1+.04*Math.max(0,c.temp-t.hi)))}
+  {const t=TY[c.tyre]||TY.M,lg=Math.min(4.5,Math.abs(k)*c.v*c.v/9.81),tgt=60+(SET.trackT==='warm'?10:0)+t.heat+((c.T&&c.T.heat)||0)+14*lg+26*(brk>.2?1:0)+40*c.slide+(c.spin?25:0)-(c.pit?25:0);c.temp=(c.temp??BLANKET)+(tgt-(c.temp??BLANKET))*Math.min(1,.1*dt);
+   if(raceState==='race'||raceState==='done')c.wear=Math.min(1,(c.wear||0)+(SET.wearX==='off'?0:SET.wearX==='high'?1.8:1)*t.w*((c.T&&c.T.tw)||1)*c.v*dt/LEN*(1+c.slide*2+(c.spin?1:0))*(1+.04*Math.max(0,c.temp-t.hi)))}
   c.h+=k*c.v*dt+c.yaw*dt;c.yaw*=Math.exp(-2.2*dt);
   const fx=Math.cos(c.h),fz=Math.sin(c.h);c.x+=(fx*c.v-fz*c.sv)*dt;c.z+=(fz*c.v+fx*c.sv)*dt;c.sv*=Math.exp(-4*dt);
   let bi=c.idx,bd=1e18;for(let o=-25;o<=25;o++){const i=(c.idx+o+N)%N,d=(PX[i]-c.x)**2+(PZ[i]-c.z)**2;if(d<bd){bd=d;bi=i}}c.idx=bi;stampPass(c,bi,dt);
