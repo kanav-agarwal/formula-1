@@ -405,7 +405,7 @@ const nearTrack=(x,z,d,skip)=>{const cx=Math.floor(x/TGC),cz=Math.floor(z/TGC),r
       const half=Math.max(HWI[i]+1.3,Math.abs(lat)/2-.2);if(lat>0)WR_[i]=Math.min(WR_[i],half);else WL_[i]=Math.min(WL_[i],half)}}}
   const X0=XING.slice();for(let i=0;i<N;i++)if(X0[i])for(let k=-16;k<=16;k++)XING[(i+k+N)%N]=1;
   for(const A of[WL_,WR_]){const m=A.slice();for(let i=0;i<N;i++){let v=1e9;for(let k=-8;k<=8;k++)v=Math.min(v,m[(i+k+N)%N]);A[i]=v}const q=A.slice();for(let i=0;i<N;i++){let t=0;for(let k=-6;k<=6;k++)t+=q[(i+k+N)%N];A[i]=t/13}}}
-const noWall=i=>XING[i]===1;const STANDS=[];
+const noWall=i=>XING[i]===1;const STANDS=[],ENVB=[],LITADS=[];// ENVB: [x,z,radius] of every kept map building; LITADS: ad boards lit at night
 // run-off surfaces on permanent circuits: a paved strip, then grass, with gravel on the outside of slow corners
 const GRV=new Int8Array(N);if(GRASS){for(let i=0;i<N;i++){if(Math.abs(KA[i])<1/140)continue;const s=KA[i]>0?-1:1;for(let k=-25;k<=45;k++){const j=(i+k+N)%N;GRV[j]=s}}}
 const surfAt=c=>{if(!GRASS||c.pit||XING[c.idx])return 0;const a=Math.abs(c.lat),h=HWI[c.idx];if(a<h+2.4)return 0;return GRV[c.idx]===Math.sign(c.lat)&&a>h+3.2?2:1};
@@ -465,7 +465,37 @@ const wH=s=>i=>(s===PS&&inPitRange(i))?1.1:WHI[i],fB=s=>i=>(s===PS&&inPitRange(i
   const fm=new THREE.MeshStandardMaterial({color:0x2e333b,metalness:.55,roughness:.55,envMapIntensity:.45,alphaMap:wire,transparent:true,alphaTest:.35,side:THREE.DoubleSide});ribbon(RW,RW,fB(1),fT(1),2,fm,null,i=>(PS<0||gap(i))&&nx(i));
   const pitIn=i=>inPitRange(i)&&!(i>PIT_OUT+4&&i<PIT_IN);ribbon(PS*WALL,PS*(WALL+7),.015,.015,2,new THREE.MeshLambertMaterial({color:0x34363f,side:THREE.DoubleSide}),null,pitIn);ribbon(PS*(WALL+6.6),PS*(WALL+7),.03,.03,2,new THREE.MeshBasicMaterial({color:0xf4f4f4,side:THREE.DoubleSide}),null,pitIn);
   ribbon(PS*(WALL+7.4),PS*(WALL+7.4),0,1,2,wm,poolC,i=>i>=PIT_IN+30||i<=PIT_OUT-10);
-  for(let k=0;k<11;k++){const i=(PIT_BOX-6*k+N)%N,m=new THREE.Mesh(new THREE.PlaneGeometry(5,3),new THREE.MeshBasicMaterial({color:new THREE.Color(DRIVERS_COL[k]),transparent:true,opacity:.5}));m.rotation.x=-Math.PI/2;m.rotation.z=-HD[i];m.position.set(PX[i]-Math.sin(HD[i])*PS*(WALL+5.4),.04,PZ[i]+Math.cos(HD[i])*PS*(WALL+5.4));scene.add(m)}ribbon(LW,LW,fB(-1),fT(-1),2,fm,null,i=>(PS>0||gap(i))&&nx(i))}
+  for(let k=0;k<11;k++){const i=(PIT_BOX-6*k+N)%N,m=new THREE.Mesh(new THREE.PlaneGeometry(5,3),new THREE.MeshBasicMaterial({color:new THREE.Color(DRIVERS_COL[k]),transparent:true,opacity:.5}));m.rotation.x=-Math.PI/2;m.rotation.z=-HD[i];m.position.set(PX[i]-Math.sin(HD[i])*PS*(WALL+5.4),.04,PZ[i]+Math.cos(HD[i])*PS*(WALL+5.4));scene.add(m)}ribbon(LW,LW,fB(-1),fT(-1),2,fm,null,i=>(PS>0||gap(i))&&nx(i));
+  // ---------- trackside detail in the style of a modern GP venue: advertising boards on the barriers (made-up brands only), fence posts,
+  // a start-light gantry over the grid, and white hospitality marquees behind the pits
+  {const BR=[['VELTRO','#e8202a','#fff'],['KORVANA','#0b2a5b','#ffd23f'],['SOLRIX','#ffd23f','#101010'],['BRAXEL','#111','#2fe3d0'],['NIMBARO','#f4f4f4','#d0102a'],['QUENTIS','#2a7d3a','#fff'],
+     ['GRAND PRIX 26','#ff2e88','#fff'],['ORVALE','#1e1e24','#ff8a1a'],['TAVRIK','#2b4bd8','#fff'],['LUMORA','#f4f4f4','#1b2a6b']];
+   const mk=flip=>{const t=cnv(1024,64,(g,w,h)=>{const pw=w/8;for(let k=0;k<8;k++){const b=BR[(k*3+(flip?5:0))%BR.length];g.fillStyle=b[1];g.fillRect(k*pw,0,pw,h);g.fillStyle='rgba(0,0,0,.25)';g.fillRect(k*pw,0,2,h);
+       g.fillStyle=b[2];g.font='italic 900 '+(b[0].length>9?28:38)+'px "Titillium Web",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(b[0],k*pw+pw/2,h/2+2)}});
+     t.wrapS=t.wrapT=THREE.RepeatWrapping;t.center.set(.5,.5);t.rotation=-Math.PI/2;t.repeat.set(flip?.5:-.5,1);t.anisotropy=4;
+     const m=new THREE.MeshStandardMaterial({map:t,roughness:.6,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1});LITADS.push(m);return m};
+   const adR=mk(true),adL=mk(false),by=i=>WHI[i]>3?.2:Math.max(.12,WHI[i]-.84),ty=i=>by(i)+.72;
+   ribbon(i=>WR_[i]-.04,i=>WR_[i]-.04,by,ty,2,adR,null,i=>(PS<0||gap(i))&&nx(i));ribbon(i=>-WL_[i]+.04,i=>-WL_[i]+.04,by,ty,2,adL,null,i=>(PS>0||gap(i))&&nx(i));
+   // fence posts every 6 m
+   const PG=new THREE.BoxGeometry(.09,1,.09),PM=new THREE.MeshStandardMaterial({color:0x3a3f47,metalness:.6,roughness:.5}),pl=[],mm=new THREE.Matrix4();
+   for(let i=0;i<N;i+=3){if(!nx(i))continue;for(const sd of[1,-1]){if(!((sd>0?PS<0:PS>0)||gap(i)))continue;const pit=sd===PS&&inPitRange(i),lo=pit?1.1:WHI[i],hi=pit?4.4:FHI[i];if(hi-lo<.3)continue;const o=sd>0?WR_[i]+.06:-WL_[i]-.06;pl.push([PX[i]-Math.sin(HD[i])*o,PZ[i]+Math.cos(HD[i])*o,lo,hi])}}
+   const PI_=new THREE.InstancedMesh(PG,PM,pl.length);pl.forEach(([x,z,lo,hi],k)=>{mm.makeScale(1,hi-lo,1);mm.setPosition(x,(lo+hi)/2,z);PI_.setMatrixAt(k,mm)});scene.add(PI_);
+   // start-light gantry over the start line: posts, a beam with a banner, five pods whose red lights come on one by one and go out at the start
+   {const h=HD[0],dk=new THREE.MeshStandardMaterial({color:0x14151a,roughness:.5,metalness:.5}),g=new THREE.Group(),wl=WL_[0]-.4,wr=WR_[0]-.4,span=wl+wr,zc=(wr-wl)/2;
+    for(const o of[-wl,wr]){const p=new THREE.Mesh(new THREE.BoxGeometry(.45,7.4,.45),dk);p.position.set(0,3.7,o);g.add(p)}
+    const beam=new THREE.Mesh(new THREE.BoxGeometry(.7,1.1,span),dk);beam.position.set(0,6.9,zc);g.add(beam);
+    const ban=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(span*.6,10),.8),new THREE.MeshBasicMaterial({map:cnv(512,64,(q,w,hh)=>{q.fillStyle='#ff2e88';q.fillRect(0,0,w,hh);q.fillStyle='#fff';q.font='italic 900 42px "Titillium Web",sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('GRAND PRIX 26',w/2,hh/2+2)})}));
+    ban.position.set(-.36,7.05,zc);ban.rotation.y=-Math.PI/2;g.add(ban);
+    const LM=[];for(let k=0;k<5;k++){const pod=new THREE.Mesh(new THREE.BoxGeometry(.5,1.5,.55),dk),z=zc+(k-2)*.75;pod.position.set(-.45,5.75,z);g.add(pod);
+      for(const y of[5.4,6.05]){const l=new THREE.Mesh(new THREE.CircleGeometry(.2,14),new THREE.MeshBasicMaterial({color:0x2a0606}));l.position.set(-.71,y,z);l.rotation.y=-Math.PI/2;g.add(l);LM.push([l,k])}}
+    g.position.set(PX[0],0,PZ[0]);g.rotation.y=-h;scene.add(g);window.GANTRY=LM}
+   // hospitality marquees behind the pit building (the paddock), clear of map buildings and other parts of the circuit
+   {const TWM=new THREE.MeshStandardMaterial({color:0xf4f4f2,roughness:.85}),TT2=[],q=new THREE.Quaternion(),e3=new THREE.Euler(),sc=new THREE.Vector3(),p=new THREE.Vector3();
+    for(let k=-80;k<30;k+=9)for(const row of[0,1]){const i=(k+N)%N,h=HD[i],o=PS*(WALL+40+row*15),x=PX[i]-Math.sin(h)*o,z=PZ[i]+Math.cos(h)*o,w=8+((k+80)*7+row*3)%5;
+      if(nearTrack(x,z,WALL+14)||ENVB.some(b=>Math.hypot(b[0]-x,b[1]-z)<b[2]+w))continue;TT2.push([x,z,h,w])}
+    const BI=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),TWM,TT2.length),RI=new THREE.InstancedMesh(new THREE.ConeGeometry(.75,1,4,1),TWM,TT2.length);
+    TT2.forEach(([x,z,h,w],k)=>{q.setFromEuler(e3.set(0,-h,0));BI.setMatrixAt(k,mm.compose(p.set(x,1.5,z),q,sc.set(w,3,w)));q.setFromEuler(e3.set(0,-h+Math.PI/4,0));RI.setMatrixAt(k,mm.compose(p.set(x,4,z),q,sc.set(w*.94,2,w*.94)))});
+    BI.castShadow=RI.castShadow=true;scene.add(BI,RI)}}}
 {const t=cnv(128,32,(g)=>{for(let y=0;y<4;y++)for(let x=0;x<16;x++){g.fillStyle=(x+y)%2?'#111':'#f4f4f4';g.fillRect(x*8,y*8,8,8)}});const m=new THREE.Mesh(new THREE.PlaneGeometry(HWI[0]*2,2),new THREE.MeshBasicMaterial({map:t}));m.rotation.x=-Math.PI/2;m.rotation.z=-HD[0]-Math.PI/2;m.position.set(PX[0],.05,PZ[0]);scene.add(m)}
 for(let s=1;s<=10;s++){const i=(N-Math.round(s*8/DS))%N,o=(s%2?-1:1)*3.5;const m=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.25),new THREE.MeshBasicMaterial({color:0xf4f4f4}));m.rotation.x=-Math.PI/2;m.rotation.z=-HD[i]-Math.PI/2;m.position.set(PX[i]-Math.sin(HD[i])*o,.05,PZ[i]+Math.cos(HD[i])*o);scene.add(m)}
 function label(txt,bg,fg,w,h){return cnv(256,128*h/w*2,(g,cw,ch)=>{g.fillStyle=bg;g.fillRect(0,0,cw,ch);g.fillStyle=fg;g.font='900 '+Math.round(ch*.62)+'px "Titillium Web", Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,cw/2,ch*.55)})}
@@ -485,7 +515,7 @@ const SPH=(()=>{const w=geoW(36.12077,-115.16217);return{x:w[0],z:w[1],r:52}})()
 const STRIP=VEGAS?[turnIdx[11],turnIdx[13]]:[0,0],onStrip=i=>((i-STRIP[0]+N)%N)<=((STRIP[1]-STRIP[0]+N)%N);
 // ---------- real surroundings from OpenStreetMap + elevation (envdata.js); falls back to generic scenery when missing ----------
 if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
-  const e=E.e,B0x=gx(e.x0),B1x=gx(e.x1),B0z=gz(e.y1),B1z=gz(e.y0),BW=B1x-B0x,BD=B1z-B0z;
+  const e=E.e,B0x=gx(e.x0),B1x=gx(e.x1),B0z=gz(e.y1),B1z=gz(e.y0),BW=B1x-B0x,BD=B1z-B0z;window.ENVEXT=[B0x,B1x,B0z,B1z];
   // distance from the circuit on a raster (chamfer transform), used to keep the ground flat beside the track
   const RN=256,dist=new Float32Array(RN*RN).fill(1e9),cw=BW/RN,ch=BD/RN;
   for(let i=0;i<N;i++){const cx=Math.floor((PX[i]-B0x)/cw),cz=Math.floor((PZ[i]-B0z)/ch);if(cx>=0&&cz>=0&&cx<RN&&cz<RN)dist[cz*RN+cx]=0}
@@ -525,7 +555,7 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
       gm.material.map=null;gm.material.side=THREE.DoubleSide;gm.material.needsUpdate=true;
       // coastal: most of the area's border is water, so the world beyond it is sea
       let wet=0,n=0;for(let k=0;k<200;k++){const t=k/200,P=[[e.x0+(e.x1-e.x0)*t,e.y0+2],[e.x0+(e.x1-e.x0)*t,e.y1-2],[e.x0+2,e.y0+(e.y1-e.y0)*t],[e.x1-2,e.y0+(e.y1-e.y0)*t]];for(const p of P){n++;if(inWater(p[0],p[1]))wet++}}
-      gm.userData.sea=wet/n>.25;gm.material.color.set(gm.userData.sea?'#163a52':base).multiplyScalar(gm.userData.sea?1:.9);if(gm.userData.sea)gm.position.y=-.4}}
+      gm.userData.sea=wet/n>.25;window.ENVSEA=gm.userData.sea;gm.material.color.set(gm.userData.sea?'#163a52':base).multiplyScalar(gm.userData.sea?1:.9);if(gm.userData.sea)gm.position.y=-.4}}
   // water surfaces: lakes, rivers, harbours and the sea
   if(E.w.length){const wc=cnv(256,256,(q,w,h)=>{const im=q.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=Math.sin(x*.19+Math.sin(y*.07)*2)*.5+Math.sin(y*.23+x*.05)*.5,k=(y*w+x)*4;im.data[k]=128+a*30;im.data[k+1]=128+Math.cos(x*.11+y*.17)*30;im.data[k+2]=255;im.data[k+3]=255}q.putImageData(im,0,0)});wc.wrapS=wc.wrapT=THREE.RepeatWrapping;wc.repeat.set(1/40,1/40);
     const wm=new THREE.MeshStandardMaterial({color:0x0e2f45,roughness:.2,metalness:0,envMapIntensity:.6,normalMap:wc,normalScale:new THREE.Vector2(.35,.35)});const pos=[],uv=[];
@@ -555,7 +585,7 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
     let cx=0,cz=0;for(const p of pts){cx+=p[0]/pts.length;cz+=p[1]/pts.length}
     // every edge is checked every 4 m, so a long wall can't cross the track between its corners
     let bad=blocked(cx,cz,k,mh);for(let q=0;q<pts.length&&!bad;q++){const a=pts[q],c2=pts[(q+1)%pts.length],ns=Math.max(1,Math.ceil(Math.hypot(c2[0]-a[0],c2[1]-a[1])/4));for(let s=0;s<ns&&!bad;s++){const t=s/ns;if(blocked(a[0]+(c2[0]-a[0])*t,a[1]+(c2[1]-a[1])*t,k,mh))bad=true}}if(bad)continue;
-    fillR(r,'rgba(40,40,40,.55)');// footprint darkens the ground (contact shadow)
+    fillR(r,'rgba(40,40,40,.55)');{let rr=0;for(const p of pts)rr=Math.max(rr,Math.hypot(p[0]-cx,p[1]-cz));ENVB.push([cx,cz,rr])}// footprint darkens the ground (contact shadow)
     let yl=1e9;for(const p of pts)yl=Math.min(yl,terrH(p[0],p[1]));const y0=Math.min(yl,terrH(cx,cz))-.5,h=h0*S,tall=h>38&&(k===3||k===0||k===2),mi=k===6?4:k===4||k===5?2:tall?1:0,G1=GEO[mi],R=GEO[3];
     if(k===6)nS++;
     col.set(mi===4?'#ffffff':mi===1?'#ffffff':mi===2?(rnd()<.5?'#c9ccd0':'#a9b4bd'):pal[(rnd()*pal.length)|0]).multiplyScalar(.85+rnd()*.25);
@@ -608,6 +638,12 @@ if(VEGAS){const c=document.createElement('canvas');c.width=512;c.height=256;sphe
   const s=new THREE.Mesh(new THREE.SphereGeometry(SPH.r,48,32),new THREE.MeshBasicMaterial({map:sphereTex}));s.position.set(SPH.x,SPH.r*.92,SPH.z);scene.add(s)}
 function paintSphere(t){const g=sphereCtx;if(!g)return;for(let i=0;i<16;i++){g.fillStyle='hsl('+((t*40+i*22)%360)+',90%,'+(45+10*Math.sin(t+i))+'%)';g.fillRect(0,i*16,512,16)}g.fillStyle='rgba(255,255,255,.85)';for(let i=0;i<40;i++){const x=(i*61+t*80)%512,y=60+((i*37)%140);g.beginPath();g.arc(x,y,5,0,6.3);g.fill()}sphereTex.needsUpdate=true}
 if(VEGAS)for(const [x,y,t,c] of[[-30,1500,'CASINO','#ff2e88'],[30,1200,'HOTEL','#2fe3d0'],[-32,800,'SHOWS','#ffd23f'],[30,420,'BUFFET','#b26bff'],[-30,200,'POKER','#ff7a2e'],[34,1700,'SLOTS','#4d7cff']]){const tex=label(t,'#07081a',c,24,6);const m=new THREE.Mesh(new THREE.PlaneGeometry(24,6),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));const w=VW(x,y),wx=w[0],wz=-w[1],i=nearest(wx,wz),sd=Math.sign((wx-PX[i])*-Math.sin(HD[i])+(wz-PZ[i])*Math.cos(HD[i]))||1;m.position.set(wx,22,wz);m.rotation.y=-HD[i]+Math.PI/2*(sd<0?1:-1)+Math.PI/2;scene.add(m)}
+// distant hills: a ring of soft, hazy rolling hills just outside the mapped area so the horizon is not a flat edge (not at desert, coastal or street venues)
+let HILLS=null;if(!DESERT&&!STREET&&!window.ENVSEA){let R0=0;if(window.ENVEXT){const [a,b,c,d]=ENVEXT;R0=Math.max(Math.hypot(a,c),Math.hypot(a,d),Math.hypot(b,c),Math.hypot(b,d))+60}else{for(let i=0;i<N;i+=8)R0=Math.max(R0,Math.hypot(PX[i],PZ[i]));R0+=700}
+  if(R0<3300){const SEG=160,pos=[],idx=[],h=k=>{const t=k/SEG*Math.PI*2;return 80+55*Math.sin(t*3+1.3)+34*Math.sin(t*7+.4)+18*Math.sin(t*13+2.1)+9*Math.sin(t*29)};
+    for(let k=0;k<=SEG;k++){const t=k/SEG*Math.PI*2,c=Math.cos(t),sn=Math.sin(t),hh=Math.max(10,h(k%SEG));pos.push(c*R0,-2,sn*R0,c*(R0+220),hh,sn*(R0+220),c*(R0+520),hh*.7,sn*(R0+520));if(k<SEG){const a=k*3;idx.push(a,a+3,a+1,a+1,a+3,a+4,a+1,a+4,a+2,a+2,a+4,a+5)}}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);
+    HILLS=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x6f8a78,fog:false,side:THREE.DoubleSide}));HILLS.renderOrder=1;scene.add(HILLS)}}
 // grandstands (left) and pit building (right), built from short pieces that follow the track so nothing cuts across it
 {const seg=(from,to,side,off,dep,ht,mat,cap)=>{for(let k=from;k<to;k+=5){const i=(k+N)%N,j=(k+5+N)%N,rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]),len=Math.hypot(PX[j]-PX[i],PZ[j]-PZ[i])+.6,mx=(PX[i]+PX[j])/2+rx*side*(off+dep/2),mz=(PZ[i]+PZ[j])/2+rz*side*(off+dep/2);
     const m=new THREE.Mesh(new THREE.BoxGeometry(len*(1+(off+dep/2)*Math.abs(KA[i])),ht,dep),mat);m.position.set(mx,ht/2,mz);m.rotation.y=-HD[i];scene.add(m);if(cap){const c=new THREE.Mesh(new THREE.BoxGeometry(len*(1+(off+dep)*Math.abs(KA[i])),.6,dep+1),cap);c.position.set(mx,ht+.3,mz);c.rotation.y=-HD[i];scene.add(c)}}};
@@ -1506,6 +1542,8 @@ function applyTOD(){const t=SET.tod||'night',shadows=t!=='night'&&SET.gfx!=='per
     if(t==='day'){scene.fog.color.set(0xb4c4d6);scene.fog.near=450;scene.fog.far=3200;hemi.color.set(0xd6e6ff);hemi.groundColor.set(0x6a5e50);hemi.intensity=.45;dl.color.set(0xfff2de);dl.intensity=2.6;R3.toneMappingExposure=.62}
     else{scene.fog.color.set(0x8a6a78);scene.fog.near=300;scene.fog.far=2400;hemi.color.set(0xb0a8ff);hemi.groundColor.set(0x504048);hemi.intensity=.6;dl.color.set(0xffa868);dl.intensity=2.2;R3.toneMappingExposure=1}}
   if(STARS)STARS.visible=t==='night';
+  for(const m of LITADS)m.emissiveIntensity=t==='night'?.35:0;
+  if(HILLS)HILLS.material.color.set(t==='night'?0x0c0b18:t==='sunset'?0x4e4a52:0x4f7356).lerp(new THREE.Color(t==='night'?0x0e0d1c:t==='sunset'?0x8a6a78:0x9fb3c4),.3);
   // floodlit look at night: the track surface, run-off and walls give off a little light of their own so the circuit reads clearly
   for(const [m,k] of[[ROADM,.2],[RUNM,.12],[WALLM,.16]])if(m){if(!m.emissiveMap){m.emissiveMap=m.map;m.needsUpdate=true}m.emissive.setRGB(t==='night'?k:0,t==='night'?k:0,t==='night'?k*1.06:0)}
   const f=t==='night'?1:t==='sunset'?.5:0;for(const [m,k,v] of GLOW){if(k==='e')m.emissiveIntensity=v*f;else m.color.copy(v).multiplyScalar(t==='day'?.45/Math.max(v.r,v.g,v.b):t==='sunset'?.7:1)}
@@ -1636,7 +1674,7 @@ function debrisTick(dt){try{debrisHits()}catch(e){}try{smokeTick(dt)}catch(e){}f
 // ---------- camera & sync ----------
 const camPos=new THREE.Vector3(),look=new THREE.Vector3();let camInit=false;
 function sync(dt,time){
-  carM.position.set(car.x,car.lift||0,car.z);carM.rotation.y=-car.h;setBand(car);for(const c of ai)setBand(c);try{updateCrews(dt)}catch(e){console.error(e)}
+  carM.position.set(car.x,car.lift||0,car.z);carM.rotation.y=-car.h;setBand(car);for(const c of ai)setBand(c);try{updateCrews(dt)}catch(e){console.error(e)}if(window.GANTRY){const n=raceState==='lights'?Math.min(5,Math.floor(lightsT)):0;if(n!==sync.gl){sync.gl=n;for(const [l,k] of GANTRY)l.material.color.setHex(k<n?0xff1a1a:0x2a0606)}}
   for(const c of ai){const dd=Math.hypot(c.x-camera.position.x,c.z-camera.position.z),vis=dd<700&&!c.gone;c.m.visible=vis;if(vis){c.m.position.set(c.x,c.lift||0,c.z);c.m.rotation.y=-c.h;if(c.tag)c.tag.visible=dd>16&&dd<160&&!c.out}}
   if(state==='start'){carM.children.forEach(o=>o.visible=true);const shot=Math.floor(time/9)%3,tt=time%9,fx=Math.cos(car.h),fz=Math.sin(car.h),rx=-fz,rz=fx;
     if(shot===0){const a=time*.18,r=7.5;camera.position.set(car.x+Math.cos(a)*r,1.9+Math.sin(time*.3)*.4,car.z+Math.sin(a)*r);camera.lookAt(car.x,.6,car.z)}
