@@ -391,9 +391,33 @@ const TEAM_ORDER=['MCL','MER','RBR','FER','WIL','RB','AST','HAA','AUD','ALP','CA
 const DRIVERS_COL=TEAM_ORDER.map(t=>TEAMS[t].main);
 
 const HW=HWI.reduce((a,b)=>a+b,0)/N,WALL=STREET?9.4:TRK.type==='park'?12:15,RUNO=WALL-7.2;// HW: mean half-width; RUNO: edge-to-wall distance
-const PIT_IN=N-Math.round(330/DS),PIT_BOX=N-Math.round(50/DS),PIT_OUT=Math.round(170/DS),PIT_LAT=WALL+4,PIT_V=22.2;
+const PIT_IN=N-Math.round(330/DS),PIT_OUT=Math.round(170/DS),PIT_LAT=WALL+4,PIT_V=22.2;
 const PS=TRK.id==='jp-1962'?1:(()=>{let a=0;for(let i=0;i<N;i+=4){const j=(i+4)%N;a+=PX[i]*-PZ[j]-PX[j]*-PZ[i]}return a>0?-1:1})();
-const inPitRange=i=>i>=PIT_IN-10||i<=PIT_OUT+10;
+// ---------- pit lane: an entry road that peels off the track edge (pit entry line, nose barrier), the pit lane behind the pit wall
+// (fast lane, working lane with the boxes, garages), and an exit road that runs beside the track behind the pit exit line to a merge.
+// All lateral offsets are on the pit side (multiply by PS). PRC: road centre, PRW: road half width, PWI: pit wall (0 = none), PWO: outer wall.
+// Placed per circuit: the entry and exit roads slide (and shorten) to where the track is straight enough that an offset lane cannot fold over itself.
+const PKP=new Float32Array(N);for(let i=0;i<N;i++){const j=(i+1)%N;let d=HD[j]-HD[i];while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;PKP[i]=PS*d/DS}// curvature toward the pit side
+const pSafe=i=>{let m=0;for(let k=-3;k<=3;k++)m=Math.max(m,PKP[(i+k+N)%N]);return m>0?.7/m:1e9};// the widest offset that still runs forward
+const pOK=(a,b,f)=>{const W=WALL+8.1;for(let k=a;k<=b;k++){const i=(k+N*4)%N,h=HWI[i];if(h+1.4+(W-h-1.4)*f((k-a)/Math.max(1,b-a))>pSafe(i))return false}return true};
+// the row of boxes (and the pit building) slides along to the straight part of the pit straight; PB0 is the first box, signed from the start line
+const PB0=[-25,-20,-30,-15,-35,-10,-5,0,5,10,15,20].find(b=>pOK(b-70,b+10,()=>1))??-25,PIT_BOX=(PB0+N)%N;
+const [PE0,PEa,PE1,PX0,PXa,PX2]=(()=>{const I=k=>(k+N*4)%N,ok=pOK,B=PB0+25;
+  let E=null,X=null;for(const L of[80,70,60,50,45]){for(const d of[-135,-130,-125,-120,-115,-110,-105,-100,-95,-140,-145,-150]){const e1=d+B;if(ok(e1-L,e1,t=>t)&&ok(e1,B-90,()=>1)){E=[e1-L,e1];break}}if(E)break}
+  for(const L of[95,85,75,65,55,45]){for(const d of[30,35,40,45,50,55,60]){const x0=d+B;if(ok(B+35,x0,()=>1)&&ok(x0,x0+L,t=>1-t)){X=[x0,x0+L];break}}if(X)break}
+  E=E||[B-140,B-95];X=X||[B+30,B+75];return[I(E[0]),I(E[0]+Math.round((E[1]-E[0]>=70?.375:.18)*(E[1]-E[0]))),I(E[1]),I(X[0]),I(X[0]+Math.round(.63*(X[1]-X[0]))),I(X[1])]})();// PE1/PX0: pit speed limit lines
+const pOff=i=>(i-PE0+N)%N,pRegion=i=>pOff(i)<=pOff(PX2),inPitRange=pRegion;
+const PRC=new Float32Array(N),PRW=new Float32Array(N),PWI=new Float32Array(N),PWO=new Float32Array(N),PLF=WALL+2.2,PLB=WALL+5.4,PLO=WALL+7.6;
+let PNOSE=[-1,-1];const PVM=new Float32Array(N).fill(99);const PEXL={};// pit exit light lamps
+{const sm=t=>t<=0?0:t>=1?1:t*t*(3-2*t),L=(a,b,t)=>a+(b-a)*t,sg=(i,a,b)=>(pOff(i)-pOff(a))/(pOff(b)-pOff(a));
+ for(let i=0;i<N;i++){if(!pRegion(i))continue;const o=pOff(i),h=HWI[i],w0=h+RUNO,hw=2.6;let c,wide;
+  if(o<=pOff(PEa))c=L(h-1.6,h+2.6,sm(sg(i,PE0,PEa)));else if(o<=pOff(PE1))c=L(h+2.6,PLF,sm(sg(i,PEa,PE1)));else if(o<=pOff(PX0))c=PLF;else if(o<=pOff(PXa))c=L(PLF,h+2.6,sm(sg(i,PX0,PXa)));else c=L(h+2.6,h-1.6,sm(sg(i,PXa,PX2)));
+  wide=o<=pOff(PE1)?sm((sg(i,PEa,PE1)-.55)/.45):o<=pOff(PX0)?1:sm((.45-sg(i,PX0,PXa))/.45);
+  const sf=pSafe(i);c=Math.min(c,Math.max(h-1.6,sf-hw-.4));
+  PRC[i]=c;PRW[i]=hw;PWO[i]=Math.min(Math.max(L(c+hw+.35,PLO,wide),w0),Math.max(sf,c+hw+.35));
+  const inner=o>pOff(PE1)&&o<=pOff(PX0)?Math.min(WALL,c<PLF-.01?c-1.85:WALL):Math.min(WALL,c-2.95+1.1*wide);PWI[i]=inner>=h+1.4?inner:0}
+ for(let o=0;o<=pOff(PX2);o++){const i=(PE0+o)%N;if(PWI[i]>0){if(PNOSE[0]<0)PNOSE[0]=i;PNOSE[1]=i}}
+ for(let o=1;o<pOff(PX2);o++){const i=(PE0+o)%N,a=PRC[(i-2+N)%N],b=PRC[i],c=PRC[(i+2)%N],k=Math.abs(a-2*b+c)/(4*DS*DS)+Math.abs(PKP[i]);PVM[i]=Math.sqrt(12/Math.max(k,1e-4))}}// the speed the road's own bends allow (12 m/s² sideways)
 // each point gets its own wall distance on each side: halfway to any other part of the circuit running alongside, and none where the circuit crosses itself
 const WL_=new Float32Array(N),WR_=new Float32Array(N),XING=new Uint8Array(N);for(let i=0;i<N;i++){const w=HWI[i]+RUNO,pw=inPitRange(i)?Math.max(w,WALL):w;WL_[i]=PS<0?pw:w;WR_[i]=PS>0?pw:w}
 const TG=new Map(),TGC=40,tgk=(x,z)=>Math.floor(x/TGC)+','+Math.floor(z/TGC);for(let i=0;i<N;i+=2){const k=tgk(PX[i],PZ[i]);if(!TG.has(k))TG.set(k,[]);TG.get(k).push(i)}
@@ -405,10 +429,11 @@ const nearTrack=(x,z,d,skip)=>{const cx=Math.floor(x/TGC),cz=Math.floor(z/TGC),r
       const half=Math.max(HWI[i]+1.3,Math.abs(lat)/2-.2);if(lat>0)WR_[i]=Math.min(WR_[i],half);else WL_[i]=Math.min(WL_[i],half)}}}
   const X0=XING.slice();for(let i=0;i<N;i++)if(X0[i])for(let k=-16;k<=16;k++)XING[(i+k+N)%N]=1;
   for(const A of[WL_,WR_]){const m=A.slice();for(let i=0;i<N;i++){let v=1e9;for(let k=-8;k<=8;k++)v=Math.min(v,m[(i+k+N)%N]);A[i]=v}const q=A.slice();for(let i=0;i<N;i++){let t=0;for(let k=-6;k<=6;k++)t+=q[(i+k+N)%N];A[i]=t/13}}}
+for(let i=0;i<N;i++){if(!pRegion(i))continue;const v=PWI[i]>0?PWI[i]:PWO[i];if(PS>0)WR_[i]=v;else WL_[i]=v}
 const noWall=i=>XING[i]===1;const STANDS=[],ENVB=[],LITADS=[];// ENVB: [x,z,radius] of every kept map building; LITADS: ad boards lit at night
 // run-off surfaces on permanent circuits: a paved strip, then grass, with gravel on the outside of slow corners
 const GRV=new Int8Array(N);if(GRASS){for(let i=0;i<N;i++){if(Math.abs(KA[i])<1/140)continue;const s=KA[i]>0?-1:1;for(let k=-25;k<=45;k++){const j=(i+k+N)%N;GRV[j]=s}}}
-const surfAt=c=>{if(!GRASS||c.pit||XING[c.idx])return 0;const a=Math.abs(c.lat),h=HWI[c.idx];if(a<h+2.4)return 0;return GRV[c.idx]===Math.sign(c.lat)&&a>h+3.2?2:1};
+const surfAt=c=>{if(!GRASS||c.pit||XING[c.idx])return 0;const a=Math.abs(c.lat),h=HWI[c.idx];if(a<h+2.4)return 0;return GRV[c.idx]===Math.sign(c.lat)&&a>h+3.2&&!(Math.sign(c.lat)===PS&&pRegion(c.idx))?2:1};
 
 // lights stand every 16 samples (32 m) on alternating sides: brighter pools under each, dimmer between
 let ROADM=null,RUNM=null,WALLM=null;const POOL=new Float32Array(N);for(let i=0;i<N;i++){const d=i%16,a=Math.exp(-d*d/32)+Math.exp(-(16-d)*(16-d)/32);POOL[i]=NIGHTGP?.94+.06*a:1}
@@ -438,12 +463,12 @@ ribbon(i=>-HWI[i],i=>HWI[i],.02,.02,1,ROADM=new THREE.MeshStandardMaterial({map:
     const grassT=cnv(128,512,(g,w,h)=>{g.fillStyle='#4d6e33';g.fillRect(0,0,w,h);for(let i=0;i<7000;i++){const c=rnd();g.fillStyle='rgba('+(50+c*50|0)+','+(80+c*60|0)+','+(30+c*30|0)+',.45)';g.fillRect(rnd()*w,rnd()*h,1.5,3)}for(let y=0;y<h;y+=64){g.fillStyle='rgba(255,255,255,.04)';g.fillRect(0,y,w,32)}});grassT.wrapS=grassT.wrapT=THREE.RepeatWrapping;
     const grassM=new THREE.MeshStandardMaterial({map:grassT,roughness:1,side:THREE.DoubleSide});ribbon(i=>HWI[i]+2.4,RW,.008,.008,2,grassM,null,nx);ribbon(LW,i=>-HWI[i]-2.4,.008,.008,2,grassM,null,nx);
     const gravT=cnv(128,256,(g,w,h)=>{g.fillStyle='#b9a582';g.fillRect(0,0,w,h);for(let i=0;i<9000;i++){const c=rnd();g.fillStyle='rgba('+(140+c*80|0)+','+(120+c*70|0)+','+(90+c*60|0)+',.6)';g.fillRect(rnd()*w,rnd()*h,1.5,1.5)}});gravT.wrapS=gravT.wrapT=THREE.RepeatWrapping;
-    const gravM=new THREE.MeshStandardMaterial({map:gravT,roughness:1,side:THREE.DoubleSide});ribbon(i=>HWI[i]+3.2,i=>WR_[i]-.8,.02,.02,2,gravM,null,i=>GRV[i]===1&&nx(i));ribbon(i=>-WL_[i]+.8,i=>-HWI[i]-3.2,.02,.02,2,gravM,null,i=>GRV[i]===-1&&nx(i))}
+    const gravM=new THREE.MeshStandardMaterial({map:gravT,roughness:1,side:THREE.DoubleSide});ribbon(i=>HWI[i]+3.2,i=>WR_[i]-.8,.02,.02,2,gravM,null,i=>GRV[i]===1&&nx(i)&&!(PS>0&&pRegion(i)));ribbon(i=>-WL_[i]+.8,i=>-HWI[i]-3.2,.02,.02,2,gravM,null,i=>GRV[i]===-1&&nx(i)&&!(PS<0&&pRegion(i)))}
   const conc=cnv(128,512,(g,w,h)=>{g.fillStyle='#c9c6be';g.fillRect(0,0,w,h);for(let i=0;i<9000;i++){const c=150+rnd()*70|0;g.fillStyle='rgba('+c+','+c+','+(c-6)+',.35)';g.fillRect(rnd()*w,rnd()*h,1.5,1.5)}
     for(let k=0;k<=5;k++){g.fillStyle='rgba(60,58,54,.7)';g.fillRect(0,k*h/5-1,w,3)}g.fillStyle='#1a2a6c';g.fillRect(w*.72,0,w*.2,h);g.fillStyle='#f4f4f4';g.fillRect(w*.92,0,w*.04,h);
     for(let i=0;i<14;i++){g.fillStyle='rgba(20,20,22,'+(.15+rnd()*.35)+')';const y=rnd()*h;g.fillRect(w*(.05+rnd()*.25),y,w*(.1+rnd()*.3),10+rnd()*40)}
     for(let i=0;i<40;i++){g.fillStyle='rgba(90,84,76,.25)';g.fillRect(rnd()*w*.6,rnd()*h,2,4+rnd()*14)}});conc.wrapS=conc.wrapT=THREE.RepeatWrapping;
-  const wm=WALLM=new THREE.MeshStandardMaterial({map:conc,bumpMap:conc,bumpScale:.02,roughness:.9,vertexColors:true,side:THREE.DoubleSide});const gap=i=>!((i>=PIT_IN&&i<=PIT_IN+30)||(i>=PIT_OUT-75&&i<=PIT_OUT+4));{// track wear: the rubbered racing line (in to the apex, out on exit), dark braking marks before corners, and patched asphalt
+  const wm=WALLM=new THREE.MeshStandardMaterial({map:conc,bumpMap:conc,bumpScale:.02,roughness:.9,vertexColors:true,side:THREE.DoubleSide});const gap=i=>!(pRegion(i)&&PWI[i]===0);{// track wear: the rubbered racing line (in to the apex, out on exit), dark braking marks before corners, and patched asphalt
   const sm=(A,r)=>{const o=new Float32Array(N);for(let i=0;i<N;i++){let t=0;for(let k=-r;k<=r;k++)t+=A[(i+k+N)%N];o[i]=t/(2*r+1)}return o};
   const k1=sm(KA,12),k2=sm(KA,45),LN=new Float32Array(N);for(let i=0;i<N;i++)LN[i]=Math.max(-1,Math.min(1,k1[i]*520-k2[i]*260));const L2=sm(LN,22);for(let i=0;i<N;i++)LN[i]=L2[i]*(HWI[i]-2);
   const streak=cnv(64,512,(g,w,h)=>{g.clearRect(0,0,w,h);for(let k=0;k<420;k++){const x=rnd()*w,y=rnd()*h,l=20+rnd()*140;g.fillStyle='rgba(0,0,0,'+(.08+rnd()*.25)+')';g.fillRect(x,y,1+rnd()*3,l)}const gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.5,'rgba(0,0,0,.35)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)});
@@ -463,9 +488,53 @@ const wH=s=>i=>(s===PS&&inPitRange(i))?1.1:WHI[i],fB=s=>i=>(s===PS&&inPitRange(i
   ribbon(RW,RW,0,wH(1),2,wm,poolC,i=>(PS<0||gap(i))&&nx(i));ribbon(LW,LW,0,wH(-1),2,wm,poolC,i=>(PS>0||gap(i))&&nx(i));
   const wire=cnv(64,64,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(0,0);g.lineTo(w,h);g.moveTo(w,0);g.lineTo(0,h);g.stroke();g.fillRect(0,0,w,4)});wire.wrapS=wire.wrapT=THREE.RepeatWrapping;wire.repeat.set(9,60);
   const fm=new THREE.MeshStandardMaterial({color:0x2e333b,metalness:.55,roughness:.55,envMapIntensity:.45,alphaMap:wire,transparent:true,alphaTest:.35,side:THREE.DoubleSide});ribbon(RW,RW,fB(1),fT(1),2,fm,null,i=>(PS<0||gap(i))&&nx(i));
-  const pitIn=i=>inPitRange(i)&&!(i>PIT_OUT+4&&i<PIT_IN);ribbon(PS*WALL,PS*(WALL+7),.015,.015,2,new THREE.MeshLambertMaterial({color:0x34363f,side:THREE.DoubleSide}),null,pitIn);ribbon(PS*(WALL+6.6),PS*(WALL+7),.03,.03,2,new THREE.MeshBasicMaterial({color:0xf4f4f4,side:THREE.DoubleSide}),null,pitIn);
-  ribbon(PS*(WALL+7.4),PS*(WALL+7.4),0,1,2,wm,poolC,i=>i>=PIT_IN+30||i<=PIT_OUT-10);
-  for(let k=0;k<11;k++){const i=(PIT_BOX-6*k+N)%N,m=new THREE.Mesh(new THREE.PlaneGeometry(5,3),new THREE.MeshBasicMaterial({color:new THREE.Color(DRIVERS_COL[k]),transparent:true,opacity:.5}));m.rotation.x=-Math.PI/2;m.rotation.z=-HD[i];m.position.set(PX[i]-Math.sin(HD[i])*PS*(WALL+5.4),.04,PZ[i]+Math.cos(HD[i])*PS*(WALL+5.4));scene.add(m)}ribbon(LW,LW,fB(-1),fT(-1),2,fm,null,i=>(PS>0||gap(i))&&nx(i));
+  {// pit lane surfaces, markings and walls
+   const P=f=>i=>PS*f(i),bld=i=>((i-PB0+65+N)%N)<125,inner=i=>PWI[i]>0?PWI[i]:Math.max(HWI[i]+.05,PRC[i]-PRW[i]-.3),outer=i=>PWO[i]+(bld(i)?.45:0);
+   const pa=cnv(128,512,(g,w,h)=>{g.fillStyle='#3a3c43';g.fillRect(0,0,w,h);for(let i=0;i<6000;i++){const c=40+rnd()*50|0;g.fillStyle='rgba('+c+','+c+','+(c+4)+',.5)';g.fillRect(rnd()*w,rnd()*h,1.5,1.5)}for(let i=0;i<10;i++){g.fillStyle='rgba(0,0,0,.12)';g.fillRect(rnd()*w,rnd()*h,20+rnd()*50,40+rnd()*90)}});pa.wrapS=pa.wrapT=THREE.RepeatWrapping;
+   ribbon(P(inner),P(outer),.022,.022,2,new THREE.MeshStandardMaterial({map:pa,roughness:.75,side:THREE.DoubleSide}),null,pRegion);
+   const wl=new THREE.MeshBasicMaterial({color:0xf2f2f2,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}),yl=new THREE.MeshBasicMaterial({color:0xf5c400,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
+   // pit entry and pit exit lines: solid white along the road's track-side edge, and white hatching in the gore between it and the track
+   const edgeL=i=>Math.max(HWI[i]+.1,PRC[i]-PRW[i]);
+   ribbon(P(edgeL),P(i=>edgeL(i)+.3),.036,.036,1,wl,null,i=>pRegion(i)&&PWI[i]===0);
+   const hatch=cnv(64,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='#f2f2f2';g.lineWidth=7;for(let y=-64;y<h+64;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(w,y+40);g.stroke()}});hatch.wrapS=hatch.wrapT=THREE.RepeatWrapping;hatch.repeat.set(1,4);
+   ribbon(P(i=>HWI[i]+.5),P(i=>edgeL(i)-.1),.034,.034,1,new THREE.MeshBasicMaterial({map:hatch,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}),null,i=>pRegion(i)&&(PWI[i]>0?PWI[i]-.2:edgeL(i))-HWI[i]>1.2&&PRC[i]<PLF+.1);
+   // fast lane / working lane divider and a yellow line at the garage line
+   ribbon(P(()=>PLF+1.7),P(()=>PLF+1.82),.036,.036,2,wl,null,i=>bld(i)&&PWI[i]>0);ribbon(P(()=>PLO-.15),P(()=>PLO),.036,.036,2,yl,null,i=>bld(i));
+   // pit speed limit lines across the lane
+   for(const i of[PE1,PX0]){const a=inner(i),b=outer(i),m=new THREE.Mesh(new THREE.PlaneGeometry(.6,b-a),wl),l=PS*(a+b)/2;m.rotation.x=-Math.PI/2;
+     const g=new THREE.Group();g.add(m);g.position.set(PX[i]-Math.sin(HD[i])*l,.04,PZ[i]+Math.cos(HD[i])*l);g.rotation.y=-HD[i];scene.add(g)}
+   // outer walls of the entry and exit roads (with debris fence) and of the pit lane where there are no garages
+   const ow=i=>pRegion(i)&&!bld(i),hasF=i=>ow(i)&&(PWI[i]===0||PRC[i]<PLF-.1);
+   ribbon(P(i=>PWO[i]),P(i=>PWO[i]),0,1.1,2,wm,poolC,ow);ribbon(P(i=>PWO[i]),P(i=>PWO[i]),1.1,3.4,2,fm,null,hasF);
+   // painted boxes: team-colour outline, the stop marks for the four wheels and the front-jack line
+   for(let k=0;k<11;k++){const T=TEAMS[TEAM_ORDER[k]],i=(PIT_BOX-6*k+N)%N,bt=cnv(512,224,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='rgba(255,255,255,.06)';g.fillRect(8,8,w-16,h-16);g.strokeStyle=T.main==='#1c1c1e'?'#9a9aa2':T.main;g.lineWidth=10;g.strokeRect(8,8,w-16,h-16);g.strokeStyle='#f2f2f2';g.lineWidth=4;g.strokeRect(20,20,w-40,h-40);
+       g.fillStyle='#f2f2f2';const X=x=>w/2+x/8.4*w,Z=z=>h/2-z/3.6*h;for(const [x,z] of[[1.72,1],[1.72,-1],[-1.65,1],[-1.65,-1]]){g.fillRect(X(x)-14,Z(z*.85)-3,28,6);g.fillRect(X(x)-3,Z(z*.85)-14,6,28)}g.fillRect(X(3.05)-3,Z(.6),6,Z(-.6)-Z(.6));g.fillStyle=T.sec||'#fff';g.fillRect(X(3.05)-12,h/2-4,24,8)});
+     const m=new THREE.Mesh(new THREE.PlaneGeometry(8.4,3.6),new THREE.MeshBasicMaterial({map:bt,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}));m.rotation.x=-Math.PI/2;const g=new THREE.Group();g.add(m);g.position.set(PX[i]-Math.sin(HD[i])*PS*PLB,.04,PZ[i]+Math.cos(HD[i])*PS*PLB);g.rotation.y=-HD[i];scene.add(g)}
+   // in the frame of track point i: +x along the track, +z toward the pit side
+   const at=(i,obj)=>{const g=new THREE.Group();g.add(obj);g.position.set(PX[i],0,PZ[i]);g.rotation.y=-HD[i];scene.add(g);return g},Z=v=>PS*v;
+   const std=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o||{})),box=(w,h,d,m,x,y,z)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);return b};
+   // nose barriers where the pit wall starts and ends: energy-absorbing blocks in yellow and black chevrons
+   const chev=cnv(128,64,(g,w,h)=>{g.fillStyle='#f5c400';g.fillRect(0,0,w,h);g.fillStyle='#111';for(let x=-64;x<w+64;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x+16,0);g.lineTo(x+32,h/2);g.lineTo(x+16,h);g.lineTo(x,h);g.lineTo(x+16,h/2);g.fill()}});
+   const chM=new THREE.MeshStandardMaterial({map:chev,roughness:.6});
+   for(const [n,dir] of[[0,-1],[1,1]]){const i=PNOSE[n];if(i<0)continue;const G=new THREE.Group();const b=box(3.4,1.15,1.1,chM,dir*1.5,.58,Z(PWI[i]));b.rotation.y=dir*PS*.06;G.add(b);for(let k=0;k<3;k++)G.add(box(.9,1.2,1.15,std(0x1d1e22),dir*(2.6+k*.95),.6,Z(PWI[i])));at(i,G)}
+   // team pit-wall stands on the lane side of the pit wall, opposite each box: desk, screens facing the track, canopy in team colours
+   {const desk=std(0x2a2c33),scr=new THREE.MeshStandardMaterial({color:0x0c1830,emissive:0x2a4f8a,emissiveIntensity:.6,roughness:.3}),post=std(0x3a3c44,{metalness:.6});
+    for(let k=0;k<11;k++){const T=TEAMS[TEAM_ORDER[k]],i=(PIT_BOX-6*k+N)%N;if(PWI[i]<=0)continue;const G=new THREE.Group(),w=PWI[i],tm=std(T.main==='#1c1c1e'?0x2a2a2e:new THREE.Color(T.main).getHex(),{roughness:.5,metalness:.3});
+      G.add(box(4.4,1.05,.9,desk,0,.53,Z(w+.5)));G.add(box(4.0,.55,.05,scr,0,1.38,Z(w+.12)));G.add(box(4.0,.08,.5,desk,0,1.1,Z(w+.3)));
+      for(const x of[-2.1,2.1])G.add(box(.08,2.2,.08,post,x,1.6,Z(w+.95)));G.add(box(4.8,.12,1.7,tm,0,2.75,Z(w+.45)));G.add(box(4.8,.22,.05,std(new THREE.Color(T.sec||'#ffffff').getHex()),0,2.6,Z(w+1.3)));
+      for(let q=-1.5;q<=1.5;q+=1)G.add(box(.4,.5,.4,std(0x15161a),q,.95,Z(w+1.15)));at(i,G)}}
+   // signs: speed limit at the entry line, end of limit at the exit line, and a PIT board before the entry
+   const disc=(end)=>cnv(128,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#fff';g.beginPath();g.arc(64,64,62,0,6.3);g.fill();if(!end){g.strokeStyle='#d0102a';g.lineWidth=13;g.beginPath();g.arc(64,64,54,0,6.3);g.stroke()}else{g.strokeStyle='#333';g.lineWidth=3;g.beginPath();g.arc(64,64,58,0,6.3);g.stroke()}
+     g.fillStyle='#111';g.font='900 54px "Titillium Web",Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('80',64,68);if(end){g.save();g.beginPath();g.arc(64,64,58,0,6.3);g.clip();g.strokeStyle='rgba(40,40,40,.85)';g.lineWidth=5;for(let k=-3;k<=3;k++){g.beginPath();g.moveTo(10+k*12,118+k*0);g.lineTo(118+k*12,10);g.stroke()}g.restore()}});
+   const sign=(i,tex,lat,y,w,h)=>{const G=new THREE.Group(),m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));m.rotation.y=-Math.PI/2;m.position.set(0,y,Z(lat));G.add(m);G.add(box(.1,y-h/2,.1,std(0x8a8c92,{metalness:.6}),.08,(y-h/2)/2,Z(lat)));at(i,G)};
+   sign(PE1,disc(false),PWO[PE1]-.6,2.1,1.1,1.1);sign(PX0,disc(true),PWO[PX0]-.6,2.1,1.1,1.1);
+   {const i=(PE0-45+N)%N,pb=cnv(256,128,(g,w,h)=>{g.fillStyle='#1b3fa8';g.fillRect(0,0,w,h);g.strokeStyle='#fff';g.lineWidth=6;g.strokeRect(6,6,w-12,h-12);g.fillStyle='#fff';g.font='900 64px "Titillium Web",Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('PIT',PS>0?100:156,68);
+      g.beginPath();const ax=PS>0?200:56,d=PS>0?1:-1;g.moveTo(ax-d*26,40);g.lineTo(ax+d*14,64);g.lineTo(ax-d*26,88);g.lineTo(ax-d*26,74);g.lineTo(ax-d*50,74);g.lineTo(ax-d*50,54);g.lineTo(ax-d*26,54);g.fill()});
+     sign(i,pb,(PS>0?WR_[i]:WL_[i])+.8,2.8,2.6,1.3)}
+   // pit exit light at the end of the pit lane: green, red when the exit is closed, blue flashing when cars are coming on the track
+   {const i=PX0,G=new THREE.Group(),l=PWO[i]-.5;G.add(box(.14,3.4,.14,std(0x2a2c33,{metalness:.5}),.3,1.7,Z(l)));G.add(box(.3,1.45,.6,std(0x111216),0,3.5,Z(l)));
+    for(const [k,c] of[['r',0xff2030],['g',0x20ff60],['b',0x3a7bff]]){const m=new THREE.MeshBasicMaterial({color:c}),y=3.95-({r:0,g:.45,b:.9})[k];const L=new THREE.Mesh(new THREE.CircleGeometry(.17,16),m);L.rotation.y=-Math.PI/2;L.position.set(-.16,y,Z(l));G.add(L);PEXL[k]=m;PEXL[k+'c']=new THREE.Color(c)}at(i,G)}}
+  ribbon(LW,LW,fB(-1),fT(-1),2,fm,null,i=>(PS>0||gap(i))&&nx(i));
   // ---------- trackside detail in the style of a modern GP venue: advertising boards on the barriers (made-up brands only), fence posts,
   // a start-light gantry over the grid, and white hospitality marquees behind the pits
   {const BR=[['VELTRO','#e8202a','#fff'],['KORVANA','#0b2a5b','#ffd23f'],['SOLRIX','#ffd23f','#101010'],['BRAXEL','#111','#2fe3d0'],['NIMBARO','#f4f4f4','#d0102a'],['QUENTIS','#2a7d3a','#fff'],
@@ -667,7 +736,7 @@ const pitT=cnv(256,128,(g,w,h)=>{g.fillStyle='#6d6b78';g.fillRect(0,0,w,h);g.fil
     ribbon(o(off+dep),o(off+dep),0,ht+3,2,backM,null,f);ribbon(o(off+dep+1),o(off-1),ht+3.2,ht+3,2,roofM,null,f);ribbon(o(off-1),o(off-1),ht+2.7,ht+3,2,edgeM,null,f)};
   stand2(-150,-110,-PS,WALL+5,22,14);stand2(-95,-55,-PS,WALL+5,22,14);stand2(-40,0,-PS,WALL+5,22,14);
   if(!VEGAS&&!ENV){const slow=corners.filter(c=>c.i>60&&c.i<N-200).sort((a,b)=>a.v-b.v).slice(0,STREET?2:4);for(const c of slow){const sd=KA[c.i]>0?-1:1;stand2(c.i-50,c.i+15,sd,(sd>0?WR_[c.i]:WL_[c.i])+4+(GRASS?4:0),18,11)}}
-  seg(-90,35,PS,WALL+8,24,12,pitM,null)}
+  seg(PB0-65,PB0+60,PS,WALL+8,24,12,pitM,null)}
 
 // ---------- car ----------
 // ---------- car model: 2026-style F1 car built from simple parts, merged per material ----------
@@ -1155,13 +1224,15 @@ function phys(c,thr,brk,st,dt,boost){
   const fx=Math.cos(c.h),fz=Math.sin(c.h);c.x+=(fx*c.v-fz*c.sv)*dt;c.z+=(fz*c.v+fx*c.sv)*dt;c.sv*=Math.exp(-4*dt);
   let bi=c.idx,bd=1e18;for(let o=-25;o<=25;o++){const i=(c.idx+o+N)%N,d=(PX[i]-c.x)**2+(PZ[i]-c.z)**2;if(d<bd){bd=d;bi=i}}c.idx=bi;stampPass(c,bi,dt);
   const rx=-Math.sin(HD[bi]),rz=Math.cos(HD[bi]),pl=c.lat;c.lat=(c.x-PX[bi])*rx+(c.z-PZ[bi])*rz;c.wall=false;c.wallV=0;if(dt>0&&Math.abs(c.lat-pl)<3)c.latV=c.latV*.85+.15*(c.lat-pl)/dt;
-  const onP=c.pit&&(c.lat>=0?1:-1)===PS,wS=(c.lat>=0?WR_[bi]:WL_[bi])-1.1,lim=onP?PIT_LAT+2.6:wS;
-  if(Math.abs(c.lat)>lim){const s=Math.sign(c.lat),rel=angDiff(c.h,HD[bi]),L2=onP?PIT_LAT+2.65:(s>0?WR_[bi]:WL_[bi])-1.15;c.x-=rx*(Math.abs(c.lat)-L2)*s;c.z-=rz*(Math.abs(c.lat)-L2)*s;c.wallV=c.v*Math.abs(Math.sin(rel));
+  const onP=c.pit&&(c.lat>=0?1:-1)===PS&&PRC[bi]>0,wS=(c.lat>=0?WR_[bi]:WL_[bi])-1.1,lim=onP?PWO[bi]-1.1:wS;
+  if(Math.abs(c.lat)>lim){const s=Math.sign(c.lat),rel=angDiff(c.h,HD[bi]),L2=onP?PWO[bi]-1.15:(s>0?WR_[bi]:WL_[bi])-1.15;c.x-=rx*(Math.abs(c.lat)-L2)*s;c.z-=rz*(Math.abs(c.lat)-L2)*s;c.wallV=c.v*Math.abs(Math.sin(rel));
     if(rel*s>0){c.v*=Math.max(.3,1-1.6*Math.abs(Math.sin(rel)));c.h=HD[bi]-rel*.3}else c.v*=.995;if(c.sv*s>0)c.sv=0;c.yaw*=.6;c.wall=true}
+  else if(onP&&PWI[bi]>0){const a=c.lat*PS,lo=PWI[bi]+1.1;if(a<lo&&a>PWI[bi]-.2){const d=(lo-a)*PS;c.x+=rx*d;c.z+=rz*d;if(c.sv*PS<0)c.sv=0;c.wall=true}}// the pit wall, from the pit lane side
   if(c.prev<DET&&bi>=DET&&bi-c.prev<40)atDetection(c);
-  if(c.prev<PIT_IN&&bi>=PIT_IN&&bi-c.prev<40&&c.box&&!c.pit&&(raceState==='race'||raceState==='done')){c.pit='in';if(c===car)banner('Pit lane','Limiter on · 80 km/h')}
+  if(!c.pit&&!c.out&&!c.failing&&raceState!=='lights'&&raceState!=='form'){const d2=(bi-c.prev+N)%N,d1=(PE0-c.prev+N)%N,cross=c.box&&d2<40&&d1>0&&d1<=d2&&(raceState==='race'||raceState==='done'),drove=c===car&&PRC[bi]>0&&pOff(bi)<=pOff(PE1)&&PRC[bi]>HWI[bi]-1&&((c.lat*PS>HWI[bi]+1.8&&(c.latV||0)*PS>-1)||(PWI[bi]>0&&c.lat*PS>PWI[bi]-.6));// over the pit entry line: committed
+    if(cross||drove){c.pit='in';c.box=true;c.plim=0;if(c===car)banner('Pit entry','Speed limit 80 km/h from the line')}}
   {const bx=c.boxAt??PIT_BOX;if(c.pit==='in'&&c.prev<bx&&bi>=bx&&bi-c.prev<40)arriveBox(c)}
-  if(c.pit==='out'&&bi>PIT_OUT&&bi<PIT_OUT+200){c.pit=null;c.box=false;if(c===car)banner('Pit exit','Back to racing')}
+  if(c.pit==='out'){const o=pOff(bi);if(o>=pOff(PX2)-2&&o<pOff(PX2)+150&&Math.abs(c.lat)<HWI[bi]){c.pit=null;c.box=false;c.lane=c.lat-RLO[bi]}}// back on the track only once merged
   if(c.prev>N-60&&bi<60){c.lap++;onCross(c)}else if(c.prev<60&&bi>N-60)c.lap--;c.prev=bi;
 }
 function atDetection(c){if(raceState!=='race'||neutral()){c.ovt=false;return}let best=1e9,who=null;for(const o of[car,...ai]){if(o===c||o.out||o.pit)continue;const d=(prog(o)-prog(c))*DS;if(d>0&&d<best){best=d;who=o}}
@@ -1232,7 +1303,7 @@ function makeCrew(c,bx){const T=c.T||TEAMS.RBR,code=[car,...ai].filter(o=>(o.tea
   // static: garage front, painted box, release-light gantry (all in the box's frame: x along the lane, z toward the garage is +PS)
   const GT=garageTex(T,code),gar=new THREE.Mesh(new THREE.PlaneGeometry(10.6,4.6),new THREE.MeshStandardMaterial({map:GT.tex,emissive:0xffffff,emissiveMap:GT.tex,emissiveIntensity:.4,roughness:.8}));
   gar.position.set(0,2.3,PS*2.56);gar.rotation.y=PS>0?Math.PI:0;s.add(gar);
-  const fl=new THREE.Mesh(new THREE.PlaneGeometry(8.4,3.6),new THREE.MeshBasicMaterial({map:GT.box,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));fl.rotation.x=-Math.PI/2;fl.position.y=.03;s.add(fl);
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(8.4,3.6),new THREE.MeshBasicMaterial({map:GT.box,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));fl.rotation.x=-Math.PI/2;fl.position.y=.03;
   const dk=crewMat('#2a2b31'),post=new THREE.Mesh(CREWG.post,dk);post.position.set(4,1.62,PS*2.2);const beam=new THREE.Mesh(CREWG.beam,dk);beam.scale.z=2.3;beam.position.set(4,3.2,PS*1.1);
   const lb=new THREE.Mesh(CREWG.lbox,crewMat('#121318')),red=new THREE.Mesh(CREWG.lamp,new THREE.MeshBasicMaterial({color:0xff2030})),grn=new THREE.Mesh(CREWG.lamp,new THREE.MeshBasicMaterial({color:0x0b2a14}));
   lb.position.set(4,2.85,0);red.position.set(3.885,2.98,0);grn.position.set(3.885,2.74,0);red.rotation.y=grn.rotation.y=-Math.PI/2;s.add(post,beam,lb,red,grn);
@@ -1313,10 +1384,19 @@ function animCrew(c,C,dt,toB,coming,stop){C.clk+=dt;if(!stop||!C.nx)crewTyres(c,
   put(F.ch,4.55,PS*1.75,-1,0,PO.stand,[4.55,PS*2.1]);if(green){const u=F.ch.userData;u.rs.rotation.set(.3,0,2.6)}}
 function pitControls(c,dt){
   if(c.pit==='stop'){c.v=0;c.pitT-=dt;c.pitE=(c.pitE||0)+dt;{const tl=(WALL+5.4)*PS,dl=(tl-c.lat)*Math.min(1,dt*5),i=c.idx;c.x+=-Math.sin(HD[i])*dl;c.z+=Math.cos(HD[i])*dl;c.h+=angDiff(HD[i],c.h)*Math.min(1,dt*3)}// settle into the box, clear of the fast lane
-if(c.pitT<=0&&c.sg){c.sg=false;c.pdt=null;c.pit='out';note(c,'10 s stop-and-go served');return[0,1,0]}if(c.pitT<=0&&!relOK(c)){c.pitT=.25;c.held=true}if(c.pitT<=0){const prev=c.tyre;c.held=false;c.lastStop=c.pitE;c.lastStopAt=SIMT;c.meat=null;c.tyre=c.next||(c.tyre==='M'?'H':'M');c.used.add(c.tyre);c.wear=0;c.temp=BLANKET;c.dmg=0;try{repairCar(c)}catch(e){}c.stops++;c.pit='out';if(c===car)banner('Pit stop done',TY[c.tyre].n+'s on · they need a lap to warm up');else rc(nm(c)+': pit stop · '+TY[prev].n+' → '+TY[c.tyre].n)}return[0,1,0]}
-  const into=((c.idx-PIT_IN+N)%N)*DS,rem=(PIT_OUT-c.idx+N)%N;const FAST=WALL+2.2,BOXL=WALL+5.4,toB=(((c.boxAt??PIT_BOX)-c.idx+N)%N)*DS,stack=c.pit==='in'&&[car,...ai].some(o=>o!==c&&o.pit==='stop'&&(o.boxAt??PIT_BOX)===(c.boxAt??PIT_BOX)),tB=stack?toB-9:toB;let lane=FAST;if(c.pit==='in'&&tB<22)lane=FAST+(BOXL-FAST)*ease(1-tB/22);// boxes are 12 m apart: turn in only at your ownif(c.pit==='in'&&into<40)lane=lane*into/40;if(c.pit==='out'&&rem<70)lane=FAST*rem/70;
-  const la=Math.round((6+c.v*.5)/DS),j=(c.idx+la)%N,tx=PX[j]-Math.sin(HD[j])*lane*PS,tz=PZ[j]+Math.cos(HD[j])*lane*PS,st=clamp(angDiff(Math.atan2(tz-c.z,tx-c.x),c.h)*6,-1,1);
-  let tv=PIT_V;if(c.pit==='in'){const toBox=(((c.boxAt??PIT_BOX)-c.idx+N)%N)*DS;tv=Math.min(PIT_V,Math.sqrt(Math.max(0,2*9*toBox))+1);const bx=c.boxAt??PIT_BOX;if([car,...ai].some(o=>o!==c&&o.pit==='stop'&&(o.boxAt??PIT_BOX)===bx)){const q=toBox-9;tv=Math.min(tv,q<.4?0:Math.sqrt(2*9*q)+.4)}}
+if(c.pitT<=0&&c.sg){c.sg=false;c.pdt=null;c.pit='out';c.outBox=true;note(c,'10 s stop-and-go served');return[0,1,0]}if(c.pitT<=0&&!relOK(c)){c.pitT=.25;c.held=true}if(c.pitT<=0){const prev=c.tyre;c.held=false;c.lastStop=c.pitE;c.lastStopAt=SIMT;c.meat=null;c.tyre=c.next||(c.tyre==='M'?'H':'M');c.used.add(c.tyre);c.wear=0;c.temp=BLANKET;c.dmg=0;try{repairCar(c)}catch(e){}c.stops++;c.pit='out';c.outBox=true;if(c===car)banner('Pit stop done',TY[c.tyre].n+'s on · they need a lap to warm up');else rc(nm(c)+': pit stop · '+TY[prev].n+' → '+TY[c.tyre].n)}return[0,1,0]}
+  const FAST=PLF,BOXL=PLB,bx=c.boxAt??PIT_BOX,toB=((bx-c.idx+N)%N)*DS,stack=c.pit==='in'&&[car,...ai].some(o=>o!==c&&o.pit==='stop'&&(o.boxAt??PIT_BOX)===bx),tB=stack?toB-9:toB,po=pOff(c.idx);
+  const la=Math.round((4+c.v*.3)/DS),j=(c.idx+la)%N;let lane=PRC[j]>0?PRC[j]:Math.max(0,c.lat*PS);
+  if(c.pit==='in'&&tB<22&&po>pOff(PE1))lane=FAST+(BOXL-FAST)*ease(1-tB/22);// boxes are 12 m apart: turn in only at your own
+  if(c.pit==='out'&&c.outBox){const fb=((c.idx-bx+N)%N)*DS;if(fb<10)lane=BOXL+(lane-BOXL)*ease(.25+fb/10*.75)}
+  if(PRC[c.idx]>0&&!(c.pit==='in'&&tB<22)&&!(c.pit==='out'&&c.outBox&&((c.idx-bx+N)%N)*DS<10))lane+=clamp(PRC[c.idx]-c.lat*PS,-2,2)*1.3;// lean the aim point against any lag behind the road's curve
+  const tx=PX[j]-Math.sin(HD[j])*lane*PS,tz=PZ[j]+Math.cos(HD[j])*lane*PS,st=clamp(angDiff(Math.atan2(tz-c.z,tx-c.x),c.h)*6,-1,1);
+  const li=(c.idx+Math.round((c.v*.35+4)/DS))%N;let free=Math.max(PIT_V,VP[li]*.97);for(let q=0;q<40;q+=2){const k=(c.idx+q)%N;free=Math.min(free,Math.sqrt(PVM[k]*PVM[k]+2*14*q*DS))}let tv=PIT_V;
+  if(c.pit==='in'){if(po<pOff(PE1))tv=Math.min(free,Math.sqrt(PIT_V*PIT_V+2*12*Math.max(0,(pOff(PE1)-po)*DS-6)));tv=Math.min(tv,Math.sqrt(Math.max(0,2*9*toB))+1);if(stack){const q=toB-9;tv=Math.min(tv,q<.4?0:Math.sqrt(2*9*q)+.4)}}
+  if(c.pit==='out'&&po>pOff(PXa)-15){const LN=N*DS;for(const o of[car,...ai]){if(o===c||!isRunning(o))continue;let d=((o.idx-c.idx+N)%N)*DS;if(d>LN/2)d-=LN;if(Math.abs(o.lat-c.lat)>3.2)continue;
+    if(d>-30&&d<8)tv=Math.min(tv,Math.max(0,Math.min(o.v,c.v)-3));else if(d>=8&&d<40)tv=Math.min(tv,o.v+(d-10)*.4)}}// the exit merge: traffic on the track has priority
+  if(c.pit==='out'){if(po>pOff(PX0))tv=Math.min(tv===PIT_V?free:tv,free);else if(pitExitRed())tv=Math.min(tv,Math.sqrt(2*8*Math.max(0,(pOff(PX0)-po)*DS-5)));}
+  if(c===car){const lim=c.pit==='stop'||(c.pit==='in'&&po>=pOff(PE1))||(c.pit==='out'&&po<=pOff(PX0))?1:0;if(lim!==c.plim){if(lim)banner('Pit limiter on','80 km/h in the pit lane');else if(c.pit==='out')banner('Pit limiter off','Stay '+(PS>0?'right':'left')+' of the pit exit line');c.plim=lim}}
   for(const o of[car,...ai]){if(o===c||!o.pit||o.pit==='stop')continue;const d=((o.idx-c.idx+N)%N)*DS;if(d>0&&d<25)tv=Math.min(tv,Math.max(0,o.v+(d-12)*.4))}
   return[c.v<tv*.98?1:0,c.v>tv*1.02?clamp((c.v-tv)/5,.3,1):0,st]}
 function step(dt){
@@ -1344,7 +1424,7 @@ function step(dt){
   if(car.pit){[thr,brk,st]=pitControls(car,dt)}
   thrK=thr;brakeK=brk;car.stShow=st;
   phys(car,thr,brk,st,dt,!!(K.ShiftLeft||K.ShiftRight||K.KeyE||P.boost));
-  if(car.wall){if(wallT<=0&&car.v>3){shake=Math.min(1,car.v/40);const forced=time-(car.hitT??-99)<2.5;if(lapOn&&lapValid&&!forced){lapValid=false;banner('Wall contact','Lap invalidated')}else if(forced&&!car.hitMine&&raceState==='race')banner('Pushed into the wall by '+car.hitBy,'Not your fault')}wallT=.4;if(car.wallV>20)hitDamage(car,(car.wallV-18)*.03)}
+  if(car.wall){if(wallT<=0&&car.v>3){shake=Math.min(1,car.v/40);const forced=time-(car.hitT??-99)<2.5;if(lapOn&&lapValid&&!forced&&!car.pit){lapValid=false;banner('Wall contact','Lap invalidated')}else if(forced&&!car.hitMine&&raceState==='race')banner('Pushed into the wall by '+car.hitBy,'Not your fault')}wallT=.4;if(car.wallV>20)hitDamage(car,(car.wallV-18)*.03)}
   if(wallT>0)wallT-=dt;if(contactT>0)contactT-=dt;
   trackLimits(dt);
   for(const c of ai)if(!c.out)aiDrive(c,dt);else{c.v*=Math.pow(.2,dt)}
@@ -1365,7 +1445,7 @@ function vscFollow(c){let cap=Infinity,who=null;for(const o of[car,...ai]){if(o=
 // race director: a car stopped in a wide run-off is recovered under a VSC; one stuck at the track edge, heavy debris or a lap-1 crash needs the Safety Car
 function incidentCall(c,why,crash){const i=c.idx,run=(c.lat>=0?WR_[i]:WL_[i])-HWI[i],lap1=(c.lap||0)<1;if(run>=4.5&&!(crash&&((c.wallV||0)>38||lap1)))callVSC(why);else callSC(why)}
 function callVSC(why){if(SET.vsc===false||scMode||redMode||vscT>0||vscCool>raceT||raceState!=='race')return;vscT=120;vscStart=raceT;vscCool=raceT+40;vscDelta=0;vscWarned=false;giveBack=null;vscAhead=new Set(ai.filter(o=>!o.out&&!o.pit&&prog(o)>prog(car)));for(const c of ai){c.vscAhead=new Set([car,...ai].filter(o=>o!==c&&!o.out&&!o.pit&&prog(o)>prog(c)));c.giveBack=null}banner('Virtual Safety Car','Incident: '+why+' · slow down, no overtaking');rc('Virtual Safety Car deployed · '+why,'flag')}
-function trackLimits(dt){if(car.pit||car.out||raceState==='lights'||raceState==='form'||STREET)return;const had=lapOn&&lapValid;const off=Math.abs(car.lat)>HWI[car.idx]+1;
+function trackLimits(dt){if(car.pit||car.out||raceState==='lights'||raceState==='form'||STREET)return;if(car.lat*PS>0&&pRegion(car.idx)&&pOff(car.idx)<=pOff(PE1)&&PRC[car.idx]>HWI[car.idx]-1)return;/* the mouth of the pit entry is not run-off: go in, or come back */const had=lapOn&&lapValid;const off=Math.abs(car.lat)>HWI[car.idx]+1;
   if(off&&!car.offTL){car.offTL=true;if(time-(car.hitT??-99)<2.5){if(car.tlT<=time){car.tlT=time+3;if(!car.hitMine)banner('Forced off by '+car.hitBy,'No track limits strike')}return}if(car.tlT>time)return;car.tlT=time+3;if(lapOn&&lapValid){lapValid=false}
     if(raceState==='race'&&SET.stewards){car.strikes=(car.strikes||0)+1;if(car.strikes<3){banner('Track limits','Strike '+car.strikes+' · lap time deleted');rc('Track limits · '+ME.code+' · strike '+car.strikes+', lap time deleted','warn')}else if(car.strikes===3){banner('Black and white flag','Track limits · one more and it’s a penalty');rc('Black and white flag · '+ME.code+' · track limits','warn')}else givePen(car,'T',5,'Repeated track limits')}
     else if(had)banner('Track limits','Lap time deleted')}
@@ -1380,7 +1460,7 @@ function givePen(c,kind,secs,why){if(!SET.stewards||raceState!=='race'||c.out)re
   c.log.push(txt+' · '+why);
   if(c===car)banner(kind==='T'?'Penalty: '+secs+' s':txt,why+(kind==='T'?' · served at your next stop':c.pdt?' · box within 2 laps':''));rc('Penalty · '+nm(c)+' · '+txt+' · '+why,'pen')}
 function arriveBox(c){
-  if(c.pdt&&c.pdt.k==='DT'){c.pdt=null;c.pit='out';note(c,'Drive-through served');return}
+  if(c.pdt&&c.pdt.k==='DT'){c.pdt=null;c.pit='out';c.outBox=false;note(c,'Drive-through served');return}
   c.pit='stop';c.v=0;c.relRoll=Math.random()<.05;
   if(c.pdt&&c.pdt.k==='SG'){c.sg=true;c.pitT=10;return}
   const hold=c.pen;const slow=(c.T&&c.T.stop?c.T.stop*(.5+Math.random()):0)+(Math.random()<.06?1.5+Math.random()*2:0);c.slowStop=slow;if(c!==car)rc(nm(c)+' pits'+(hold?' · serving '+hold+' s penalty first':''));c.served+=hold;c.pen=0;c.pitT=hold+2.4+slow+((c.dmg||0)>.05?3:0)+Math.random()*.6;c.pitT0=c.pitT;c.pitHold=hold;c.pitE=0;if(slow>1.2)rc('Slow stop · '+nm(c)+' · '+(2.4+slow).toFixed(1)+' s','warn');if(hold)note(c,'Serving '+hold+' s penalty before the crew can work')}
@@ -1459,6 +1539,9 @@ function addYellow(i,dbl,secs,slip,why,who){if(raceState!=='race')return;const e
 function yAt(i){for(const y of yellows){const d=((y.i-i+N)%N)*DS;if(d<=220||d>=N*DS-40)return y}return null}
 function slipAt(i){for(const y of yellows){if(!y.slipUntil||raceT>y.slipUntil)continue;const d=((y.i-i+N)%N)*DS;if(d<70||d>N*DS-90)return true}return false}
 const isRunning=o=>!o.out&&!o.pit&&!o.failing;
+function pitLights(){if(!PEXL.r)return;const red=pitExitRed(),blue=!red&&[car,...ai].some(o=>o.pit==='out'&&pOff(o.idx)>pOff(PX0)-20)&&[car,...ai].some(o=>isRunning(o)&&((PXa-o.idx+N)%N)*DS<180)&&(performance.now()%500<250);
+  PEXL.r.color.copy(PEXL.rc).multiplyScalar(red?1:.12);PEXL.g.color.copy(PEXL.gc).multiplyScalar(red?.1:1);PEXL.b.color.copy(PEXL.bc).multiplyScalar(blue?1:.1)}
+function pitExitRed(){if(redMode)return true;if(!scMode)return false;const near=i=>{const d=((PXa-i+N)%N)*DS;return d<160||d>N*DS-25};if(SCC&&SCC.m&&SCC.m.visible&&near(SCC.idx))return true;return[car,...ai].some(o=>isRunning(o)&&near(o.idx))}
 // ---- Safety Car
 function makeSC(){const g=new THREE.Group(),body=new THREE.MeshStandardMaterial({color:0xc9ccd4,metalness:.8,roughness:.3}),dark=new THREE.MeshStandardMaterial({color:0x111318,roughness:.4});
   const b1=new THREE.Mesh(new THREE.BoxGeometry(4.7,.7,1.95),body);b1.position.y=.55;g.add(b1);const b2=new THREE.Mesh(new THREE.BoxGeometry(2.3,.55,1.7),dark);b2.position.set(-.3,1.15,0);g.add(b2);
@@ -1471,18 +1554,20 @@ function snapshotNeutral(){giveBack=null;vscAhead=new Set(ai.filter(o=>isRunning
 function callSC(why){if(SET.vsc===false||raceState!=='race'||scMode||redMode)return;vscT=0;scMode='out';scT=0;const lead=[car,...ai].filter(isRunning).sort((a,b)=>prog(b)-prog(a))[0]||car;
   if(!SCC)SCC=makeSC();SCC.f=(lead.idx+Math.round(150/DS))%N;SCC.idx=Math.floor(SCC.f);SCC.v=scSpeedAt(SCC.idx);SCC.lat=0;SCC.m.visible=true;snapshotNeutral();
   banner('Safety Car','Queue up behind the leader · no overtaking');rc('Safety Car deployed · '+why,'flag')}
-function scFollow(c,noSC){let cap=Infinity,who=null;const lst=[car,...ai];if(SCC&&SCC.m.visible&&!noSC)lst.push(SCC);
-  for(const o of lst){if(o===c)continue;if(o!==SCC&&!isRunning(o))continue;let d=((o.idx-c.idx+N)%N)*DS;if(d>N*DS/2)continue;if(d>0&&d<280){const gap=o===SCC?40:18,t=o.v+(d-gap)*.3;if(t<cap){cap=t;who=o}}}return{cap,who}}
+function scFollow(c,noSC){let cap=Infinity,who=null;const lst=[car,...ai],sc=SCC&&SCC.m.visible&&!noSC;if(sc)lst.push(SCC);
+  // the queue is anchored at the Safety Car (or, at the restart, at the leader): nobody follows anything beyond it, or the queue closes into a loop round the lap with no pace setter and grinds to a halt
+  const L=scLeader(),fw=o=>((o.idx-c.idx+N)%N)*DS,bar=sc?fw(SCC):(L&&L!==c?fw(L):Infinity);
+  for(const o of lst){if(o===c)continue;if(o!==SCC&&!isRunning(o))continue;let d=fw(o);if(d>N*DS/2||d>bar+.5)continue;if(d>0&&d<280){const gap=o===SCC?40:18,t=o.v+(d-gap)*.3;if(t<cap){cap=t;who=o}}}return{cap,who}}
 const scLeader=()=>[car,...ai].filter(isRunning).sort((a,b)=>prog(b)-prog(a))[0];
 // speed cap for car c under the Safety Car (null = free to race)
 function scCap(c){if(!scMode)return null;if(c.scFree)return null;const lead=scLeader();
   if(scMode==='restart'&&c===lead){if(c===car||c.idx>=scGo||c.idx<PIT_OUT)return null;return scSpeedAt(c.idx)}
   const f=scFollow(c,scMode==='restart');c.scWho=f.who;return Math.max(4,Math.min(.8*VP[c.idx],f.cap))}
 function scTick(dt){if(!scMode)return;scT+=dt;
-  if(SCC&&SCC.m.visible){const goIn=scMode==='in'&&((SCC.idx>=PIT_IN-30&&SCC.idx<PIT_IN+60));const tv=goIn?Math.min(scSpeedAt(SCC.idx),22):scSpeedAt(SCC.idx);SCC.v+=(tv-SCC.v)*Math.min(1,dt*.8);SCC.f=(SCC.f+SCC.v*dt/DS)%N;SCC.idx=Math.floor(SCC.f)%N;
-    if(goIn)SCC.lat=PS*Math.max(Math.abs(SCC.lat),PIT_LAT*ease((SCC.idx-(PIT_IN-30))/62));const i=SCC.idx,rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]);SCC.x=PX[i]+rx*SCC.lat;SCC.z=PZ[i]+rz*SCC.lat;SCC.m.position.set(SCC.x,0,SCC.z);SCC.m.rotation.y=-HD[i];
+  if(SCC&&SCC.m.visible){const goIn=scMode==='in'&&pOff(SCC.idx)<pOff(PE1)+30;const tv=goIn?Math.min(scSpeedAt(SCC.idx),Math.sqrt(484+2*10*Math.max(0,(pOff(PE1)-pOff(SCC.idx))*DS))):scSpeedAt(SCC.idx);SCC.v+=(tv-SCC.v)*Math.min(1,dt*.8);SCC.f=(SCC.f+SCC.v*dt/DS)%N;SCC.idx=Math.floor(SCC.f)%N;
+    if(goIn&&PRC[SCC.idx]>0)SCC.lat+=(PS*PRC[SCC.idx]-SCC.lat)*Math.min(1,dt*2.5);const i=SCC.idx,rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]);SCC.x=PX[i]+rx*SCC.lat;SCC.z=PZ[i]+rz*SCC.lat;SCC.m.position.set(SCC.x,0,SCC.z);SCC.m.rotation.y=-HD[i];
     const on=scMode==='out'&&(time*4%2<1);SCC.lm1.color.setHex(scMode==='out'?(on?0xffa200:0x332200):0x221100);SCC.lm2.color.setHex(scMode==='out'?(on?0x332200:0xffa200):0x221100);
-    if(scMode==='in'&&SCC.lat*PS>=PIT_LAT-.1&&SCC.idx>=PIT_IN+40){SCC.m.visible=false;scMode='restart';scT=0;scGo=Math.min(N-25,PIT_IN+Math.round((60+Math.random()*200)/DS));rc('Safety Car in the pit lane · leader controls the restart','flag');if(scLeader()===car)banner('You control the restart','Go when you want before the line · no overtaking until the line')}}
+    if(scMode==='in'&&SCC.lat*PS>=WALL+1&&pOff(SCC.idx)>=pOff(PE1)+20&&pOff(SCC.idx)<pOff(PE1)+60){SCC.m.visible=false;scMode='restart';scT=0;scGo=Math.min(N-25,PIT_IN+Math.round((60+Math.random()*200)/DS));rc('Safety Car in the pit lane · leader controls the restart','flag');if(scLeader()===car)banner('You control the restart','Go when you want before the line · no overtaking until the line')}}
   const run=[car,...ai].filter(isRunning);
   if(scMode==='out'){const inQ=run.filter(o=>{const f=scFollow(o);return f.who&&((f.who.idx-o.idx+N)%N)*DS<90}).length,bunched=inQ>=Math.ceil(run.length*.85);// the queue has formed (a straggler or two does not hold it up)
     const clear=trackClear(),atEntry=SCC&&((SCC.idx-(PIT_IN-90)+N)%N)<160;if(!atEntry&&((scT>25&&bunched&&clear)||(scT>90&&clear)||scT>200||(RL-car.lap<=1&&scT>20))){scMode='in';rc('Safety Car in this lap','flag');banner('Safety Car in this lap','Get ready for the restart')}}
@@ -1599,7 +1684,7 @@ function aiDrive(c,dt){
     if(Math.abs(d)<6&&Math.abs(dl)<2.6){tgt=o.lat-Math.sign(dl||1)*2.6;moved=true}// side by side: hold a full car width
     if(d>0&&d<c.v*1.3)chase=true;if(d<0&&d>-55&&prog(o)-prog(c)>N*.5&&!o.pit)yieldTo=true}
   if(busy&&!moved)tgt=c.lat;
-  if(yieldTo){tgt=c.lat>0?5.5:-5.5;cap=Math.min(cap,c.v*.97)}if(neutral()||raceState==='form')tgt=c.lat;
+  if(yieldTo){tgt=c.lat>0?5.5:-5.5;cap=Math.min(cap,c.v*.97)}if(neutral()||raceState==='form')tgt=c.lat;if(c.box&&((PE0-c.idx+N)%N)*DS<260)tgt=PS*(HWI[c.idx]-1.4);
   const to=clamp(tgt,-(HWI[c.idx]-1.2),HWI[c.idx]-1.2)-rl;c.lane+=(to-c.lane)*Math.min(1,dt*(Math.abs(to-c.lane)>2?3:1.4));
   const la=Math.round((5+c.v*.3)/DS),j=(c.idx+la)%N,aim=clamp(RLO[j]+c.lane,-(HWI[j]-1),HWI[j]-1),tx=PX[j]-Math.sin(HD[j])*aim,tz=PZ[j]+Math.cos(HD[j])*aim;
   const st=clamp(angDiff(Math.atan2(tz-c.z,tx-c.x),c.h)*6,-1,1);
@@ -1843,7 +1928,7 @@ function debrisTick(dt){try{debrisHits()}catch(e){}try{smokeTick(dt)}catch(e){}f
 // ---------- camera & sync ----------
 const camPos=new THREE.Vector3(),look=new THREE.Vector3(),_pcv=new THREE.Vector3();let camInit=false,PITCAM=false;
 function sync(dt,time){
-  carM.position.set(car.x,car.lift||0,car.z);carM.rotation.y=-car.h;setBand(car);for(const c of ai)setBand(c);try{updateCrews(dt)}catch(e){console.error(e)}try{marshalsTick(dt)}catch(e){console.error(e)}if(window.GANTRY){const n=raceState==='lights'?Math.min(5,Math.floor(lightsT)):0;if(n!==sync.gl){sync.gl=n;for(const [l,k] of GANTRY)l.material.color.setHex(k<n?0xff1a1a:0x2a0606)}}
+  carM.position.set(car.x,car.lift||0,car.z);carM.rotation.y=-car.h;setBand(car);for(const c of ai)setBand(c);try{updateCrews(dt)}catch(e){console.error(e)}try{pitLights()}catch(e){}try{marshalsTick(dt)}catch(e){console.error(e)}if(window.GANTRY){const n=raceState==='lights'?Math.min(5,Math.floor(lightsT)):0;if(n!==sync.gl){sync.gl=n;for(const [l,k] of GANTRY)l.material.color.setHex(k<n?0xff1a1a:0x2a0606)}}
   for(const c of ai){const dd=Math.hypot(c.x-camera.position.x,c.z-camera.position.z),vis=dd<700&&!c.gone;c.m.visible=vis;if(vis){c.m.position.set(c.x,c.lift||0,c.z);c.m.rotation.y=-c.h;if(c.tag)c.tag.visible=dd>16&&dd<160&&!c.out}}
   if(state==='start'){carM.children.forEach(o=>o.visible=true);const shot=Math.floor(time/9)%3,tt=time%9,fx=Math.cos(car.h),fz=Math.sin(car.h),rx=-fz,rz=fx;
     if(shot===0){const a=time*.18,r=7.5;camera.position.set(car.x+Math.cos(a)*r,1.9+Math.sin(time*.3)*.4,car.z+Math.sin(a)*r);camera.lookAt(car.x,.6,car.z)}
@@ -1959,7 +2044,8 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000)*(window.TSC||1);// TS
 last=now;time+=dt;
   if(state==='play'){recentre(dt);try{engineer(dt)}catch(e){console.error(e)}radioTick(dt);const n=Math.ceil(dt/(1/120));for(let i=0;i<n;i++)step(dt/n);timing(dt);if(B){B.t-=dt;if(B.t<=0)B=null}}
   if(state==='susp'){radioTick(dt);suspT-=dt;const b=$('suspGo'),t='Restart now · auto in '+Math.max(0,Math.ceil(suspT))+' s';if(b.textContent!==t)b.textContent=t;if(suspT<=0)doRestart()}
-  sync(dt,time);if(gfxQ!==(SET.gfx||'bal'))applyGfx();try{debrisTick(Math.min(dt,.05))}catch(e){}try{todTick()}catch(e){console.warn(e)}try{sparkTick(Math.min(dt,.05))}catch(e){}try{gradeTick(Math.min(dt,.05))}catch(e){}if(composer)composer.render();else R3.render(scene,camera);hud();requestAnimationFrame(frame)}
+  sync(dt,time);if(window.CAMFIX){const f=window.CAMFIX;camera.position.set(f[0],f[1],f[2]);camera.lookAt(f[3],f[4],f[5])}// tests: a fixed camera
+  if(gfxQ!==(SET.gfx||'bal'))applyGfx();try{debrisTick(Math.min(dt,.05))}catch(e){}try{todTick()}catch(e){console.warn(e)}try{sparkTick(Math.min(dt,.05))}catch(e){}try{gradeTick(Math.min(dt,.05))}catch(e){}if(composer)composer.render();else R3.render(scene,camera);hud();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 requestAnimationFrame(()=>requestAnimationFrame(()=>{const b=$('boot');if(b)b.classList.remove('on')}));
 }

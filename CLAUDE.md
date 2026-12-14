@@ -54,8 +54,8 @@ Headless Chrome with SwiftShader:
   - `tgap.py`: gap stability.
   - `thome.py` / `ttravel.py`: home screen and circuit switching.
   - `tspot.py id:corner[:r|:lit]`: cockpit shot 90 m before a named corner (`@-30` = metres from the start line).
-  - `tpit.py [track]`: slow-motion frames of a player pit stop. `tpitdelta.py`: delta and ghost through a stop. `tpitai.py ids`: many cars pitting at once with crews rendering. `tmarsh.py track [lap] [wallV]`: marshals and crane clearing a crash.
-  - `agent_drive/tsc2.py ids laps`: AI races logging Safety Car / VSC / red flag time; `tsc.py`: one Safety Car period from deploy to green. `tresults.py [pos]`: the race-finish screen.
+  - `tpit.py [track]`: slow-motion frames of a player pit stop. `tpitdelta.py`: delta and ghost through a stop. `tpitai.py ids`: many cars pitting at once with crews rendering. `tmarsh.py track [lap] [wallV]`: marshals and crane clearing a crash. `tpitrun.py track [aerial]`: chase-cam or fixed views of the pit lane (`window.CAMFIX` fixes the camera).
+  - `agent_drive/tsc2.py ids laps`: AI races logging Safety Car / VSC / red flag time; `tsc.py`: one Safety Car period from deploy to green. `tscstop.py ids`: logs any time the field crawls under a Safety Car. `tpitlane.py ids|all`: the player through the pit lane (Box called, and steering in), counting wall touches and deleted laps. `tpitwall.py`, `tpitgeo.py`: where the pit autopilot touches walls; curvature round the start line. `tresults.py [pos]`: the race-finish screen.
 
 ## How the code is organised (search these comments in `src/vegas-f1.html`)
 - `// ---------- track:`: track selection (`SET.track`, or `#trk=` in the URL), outline into `PX/PZ/HD/KA` samples (N ≈ length/2, 2 m apart), speed profiles `VL/VP/VF`.
@@ -65,6 +65,11 @@ Headless Chrome with SwiftShader:
 - `PS`: pit side (+1 right, −1 left) by the "inside of the lap" rule, with Suzuka overridden to the right. Not verified against every real circuit.
 - `real surroundings from OpenStreetMap`: renderer for `envdata.js`. It makes the terrain mesh with a land-cover texture, extruded buildings with real heights, water, mapped forests and trees. Generic random scenery switches off when data exists.
 - `TEAMS`, `TEAM_ORDER`, `DRIVERS`, `LEVEL`: 2026 grid and pace. The player is `car` (Red Bull, VER). Each team also has `ls`/`hs` (slow/fast-corner grip), `trac`, `brk`, `tw` (tyre wear), `heat` (tyre heating), `ers` (energy recovery) and text strengths `s` / weaknesses `w`, shown by `carCard()` in the Grand Prix menu.
+- `pit lane:`: the pit complex is an entry road, the pit lane and an exit road, all on the pit side `PS`.
+  - Per point: `PRC` (road centre), `PRW` (half width), `PWI` (pit wall, 0 = none), `PWO` (outer wall). The pit-side `WR_`/`WL_` follow them inside the pit complex (`pRegion`, `pOff`).
+  - Placed per circuit: `PB0` slides the row of boxes and the pit building to the straight part of the pit straight, and `PE0..PE1` (entry, `PE1` = speed limit line) / `PX0..PX2` (`PX0` = end of the limit, `PX2` = merge) slide and shorten so the offset lane never folds in a bend (`pSafe`, curvature toward the pit side `PKP`). Bends that can't be avoided are clamped.
+  - A car is in the pits once it crosses into the entry road with Box called, or drives over the pit entry line itself (the mouth is not run-off for track limits). `pitControls` drives the road, brakes for the road's own bends (`PVM`) and to 80 km/h by the line, and hands back control only after the exit road has merged, so the lap is never deleted. Wall contact in the pit lane does not cost the lap.
+  - Scenery: pit-road surface, entry/exit lines and gore hatching, fast/working lane divider, painted boxes, nose barriers (`PNOSE`), team pit-wall stands, speed-limit and PIT signs, and the pit exit light (`pitLights`: red under a red flag or while the Safety Car train passes the exit (`pitExitRed`, cars wait at the line); blue flashing when traffic is coming).
 - `pit crew`: `makeCrew`/`animCrew` build and animate a 21-person crew at each car's box. Per wheel there is a kneeling gunner, a tyre-off man and a tyre-on man, plus front and rear jack, two stabilisers, two front-wing men and the chief mechanic. The box also has a painted floor box, the team's open garage (`garageTex`) and overhead release lights.
   - Figures are jointed (`crewFig`, poses in `PO`, `setP`). The hands are placed with two-bone IK (`reach`/`grip`) onto wheel guns, tyres and jack handles.
   - The timeline from the stop is in `PC`. `crewLift(c)` sets how high the car sits on the jacks. Lights go green only when release is allowed (`c.held` marks an unsafe-release hold).
@@ -75,6 +80,7 @@ Headless Chrome with SwiftShader:
   - Marshals in orange sweep up debris; a crane behind the barrier lifts the car over it (`marshalsTick`, built only near the camera). The car is recovered when the incident ends, then race control announces "Track clear".
   - `incidentCall` is the race director: a car stopped in a wide run-off gets a VSC; a car stuck at the track edge, heavy debris or a lap-1 crash gets the Safety Car; multiple cars or barrier damage get a red flag.
   - The VSC lasts until the track is clear (then its 4 s warning). "Safety Car in this lap" needs a clear track and a bunched field, and is never called with the Safety Car already at the pit entry. Fallbacks: 90 s if clear, 200 s otherwise.
+  - `scFollow`: the queue is anchored at the Safety Car (at the restart, at the leader); no car follows anything beyond it. Without that the queue closed into a loop round the lap and ground to a halt.
   - Not modelled yet: lapped cars unlapping themselves behind the Safety Car.
 - `trackside detail`: ad boards (made-up brands), fence posts, start-light gantry (`GANTRY`, lit from `lightsT`), paddock marquees (avoid `ENVB` map buildings), and `HILLS`, the distant hill ring.
 - `function phys(`: 120 Hz car physics shared by player and AI. `gripOf`, `dmgFx`/`dmgSpeed` (damage effects), `aLatD`/`aBrkD` (grip and braking limits).
@@ -102,7 +108,7 @@ Headless Chrome with SwiftShader:
 2. **Car model.** It's the weakest visual next to F1 26. It's a hand-built loft model whose part names are used by the damage system (`breakPart`/`bendPart` ranges), so keep part names when rebuilding.
 3. **Track elevation.** The tracks are flat, so there's no Eau Rouge climb. Idea: a height field from the cached elevation, displacing geometry in the vertex shader, plus a slope term in `phys`.
 4. **More F1 26-style visuals:** cockpit camera with halo, sun glare, tyre smoke, heat haze, rain and spray, marshals.
-5. **Pit side per circuit:** verify `PS` against real pit lanes, especially Monaco and Montreal.
+5. **Pit side per circuit:** verify `PS` against real pit lanes, especially Monaco and Montreal. The pit complex is still a generic shape placed round the start line, not each circuit's real pit lane.
 6. **Madring corners:** no official corner data has been published yet; replace `autoTurns()` there when it is.
 7. **Lap-1 traffic:** AI cars still pile up in some first corners (Silverstone Village/Loop). The AI holds its line when another car is within 25 m, keeps a time-to-contact gap and a car width alongside; tune `aiDrive` further with `src/tests/agent_drive/race.py` (with `lap.py` for one assisted lap per circuit; `src/tests/agent_vis/shot2.py` takes scenery screenshots and stats).
 8. **AI difficulty:** the new brake assist makes assisted laps faster, so the default AI level may need raising.
