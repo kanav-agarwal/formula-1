@@ -2783,7 +2783,7 @@ ribbon(i=>-HWI[i],i=>HWI[i],.02,.02,1,ROADM=new THREE.MeshStandardMaterial({map:
     for(let k=0;k<=5;k++){g.fillStyle='rgba(60,58,54,.7)';g.fillRect(0,k*h/5-1,w,3)}g.fillStyle='#1a2a6c';g.fillRect(w*.72,0,w*.2,h);g.fillStyle='#f4f4f4';g.fillRect(w*.92,0,w*.04,h);
     for(let i=0;i<14;i++){g.fillStyle='rgba(20,20,22,'+(.15+rnd()*.35)+')';const y=rnd()*h;g.fillRect(w*(.05+rnd()*.25),y,w*(.1+rnd()*.3),10+rnd()*40)}
     for(let i=0;i<40;i++){g.fillStyle='rgba(90,84,76,.25)';g.fillRect(rnd()*w*.6,rnd()*h,2,4+rnd()*14)}});conc.wrapS=conc.wrapT=THREE.RepeatWrapping;
-  const wm=WALLM=new THREE.MeshStandardMaterial({map:conc,bumpMap:conc,bumpScale:.02,roughness:.9,vertexColors:true,side:THREE.DoubleSide});const gap=i=>!(pRegion(i)&&PWI[i]===0);{// track wear: the rubbered racing line (in to the apex, out on exit), dark braking marks before corners, and patched asphalt
+  const wm=WALLM=new THREE.MeshStandardMaterial({map:conc,bumpMap:conc,bumpScale:.02,roughness:.9,vertexColors:true,side:THREE.DoubleSide});const gap=i=>{for(let k=0;k<3;k++){const j=(i+k)%N;if(pRegion(j)&&PWI[j]===0)return false}return true};/* strips reach two points ahead: one drawn from the end of the pit wall would swing across the exit road to the outer wall */{// track wear: the rubbered racing line (in to the apex, out on exit), dark braking marks before corners, and patched asphalt
   const sm=(A,r)=>{const o=new Float32Array(N);for(let i=0;i<N;i++){let t=0;for(let k=-r;k<=r;k++)t+=A[(i+k+N)%N];o[i]=t/(2*r+1)}return o};
   const k1=sm(KA,12),k2=sm(KA,45),LN=new Float32Array(N);for(let i=0;i<N;i++)LN[i]=Math.max(-1,Math.min(1,k1[i]*520-k2[i]*260));const L2=sm(LN,22);for(let i=0;i<N;i++)LN[i]=L2[i]*(HWI[i]-2);
   const streak=cnv(64,512,(g,w,h)=>{g.clearRect(0,0,w,h);for(let k=0;k<420;k++){const x=rnd()*w,y=rnd()*h,l=20+rnd()*140;g.fillStyle='rgba(0,0,0,'+(.08+rnd()*.25)+')';g.fillRect(x,y,1+rnd()*3,l)}const gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.5,'rgba(0,0,0,.35)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)});
@@ -3292,7 +3292,7 @@ const TTRIM={AST:1.025,CAD:1.016,AUD:1.008,WIL:1.007,RBR:1.003};
 const teamForm=t=>{const q=FIA.q&&FIA.q[t],m=(window.F1FIAMED||{})[t];return(TTRIM[t]||1)*(q!=null&&m!=null?1-clamp(q-m,-1,1)*.013:1)};
 function setupField(){clearCrews();for(const c of ai)scene.remove(c.m);ai.length=0;fieldSig=sig();if(!SET.ai)return;const L=LEVEL[SET.aiLevel]||LEVEL.mid;
   const seats=DRIVERS.filter(d=>d[0]!==ME.code),n=Math.min(SET.aiN,seats.length);for(let k=0;k<n;k++){const d=seats[k],T=TEAMS[d[2]];const c={x:0,z:0,h:0,v:0,idx:0,lat:0,sv:0,yaw:0,slide:0,lap:0,prev:0,stuck:0,code:d[0],name:d[1],team:d[2],T,col:T.main==='#1c1c1e'?'#8a8a90':T.main,skill:(LVL[SET.aiLevel]||LVL.mid)*d[3]*teamForm(d[2])*(.995+Math.random()*.01),pref:(Math.random()-.5)*2.4,lane:0,m:makeCar(d[2],false)};c.m.children.forEach(o=>o.visible=true);c.tag=tag(d[0],c.col);c.m.add(c.tag);ai.push(c)}}
-function putCar(c,i,lat,v){const rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]);c.idx=i;c.tp=null;c.x=PX[i]+rx*lat;c.z=PZ[i]+rz*lat;c.h=HD[i];c.v=v;c.sv=0;c.yaw=0;c.lat=lat;c.lane=lat-RLO[i];c.prev=i;c.lap=i>N/2?-1:0;c.stuck=0;c.pen=0;c.warn=0;c.finish=null;c.lastX=0;c.best=Infinity;c.incT=0;c.pre=null;c.struck=null;c.oddT=-9;c.touchT=-9;c.vw=v;c.dec=0;c.latV=0;c.lapsAt=0}
+function putCar(c,i,lat,v){const rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]);c.idx=i;c.tp=null;c.x=PX[i]+rx*lat;c.z=PZ[i]+rz*lat;c.h=HD[i];c.v=v;c.sv=0;c.yaw=0;c.lat=lat;c.lane=lat-RLO[i];c.prev=i;c.lap=i>N/2?-1:0;c.stuck=0;c.pen=0;c.warn=0;c.finish=null;c.lastX=0;c.best=Infinity;c.incT=0;c.pre=null;c.struck=null;c.lh=null;c.inc=null;c.puT=0;c.forcedT=-99;c.wallPk=0;c.oddT=-9;c.touchT=-9;c.vw=v;c.dec=0;c.latV=0;c.lapsAt=0}
 function initRace(c,tyre){c.inc=null;c.recLift=0;c.crashed=false;{const ti=Math.max(0,TEAM_ORDER.indexOf(c.team||'RBR'));c.boxAt=(PIT_BOX-6*ti+N)%N}c.bt=300;c.cut=0;c.failAt=0;c.failing=0;c.failWhy='';{const T=c.T||TEAMS.RBR,p=Math.min(.9,T.rel*(.4+SET.laps/25));if(SET.fails!==false&&Math.random()<p){c.failAt=SET.laps*95*(.15+Math.random()*.8);const f=T.fails||['power unit','hydraulics','gearbox','electrical'];c.failWhy=f[Math.floor(Math.random()*f.length)]}}c.temp=BLANKET;c.tyre=tyre;c.next=tyre==='S'?'M':tyre==='M'?'H':'M';c.used=new Set([tyre]);c.wear=0;c.dmg=0;c.stops=0;c.bat=1;c.ovt=false;c.box=false;c.pit=null;c.out=false;c.strikes=0;c.jumped=false;c.jumpT=0;c.offTL=false;c.tlT=0;c.blue=null;c.pen=0;c.warn=0;c.finish=null;c.lastX=0;c.best=Infinity;c.incT=0;c.lapsAt=0;c.stopLap=0;c.post=0;c.served=0;c.pdt=null;c.sg=false;c.dsq=false;c.log=[];c.meat=null;c.gone=false;c.scFree=false;c.unlap=false;c.ovtNext=false;c.outT=0}
 function arrangeField(){resetRules();try{clearDebris();for(const c of[car,...ai])repairCar(c)}catch(e){}if(!SET.ai||!ai.length){raceState='free';placeAt(START_I);putCar(car,START_I,0,0);initRace(car,SET.tyre||'M');vscT=0;return}
   if(SET.start==='grid'){const slots=ai.length+1;const at=k=>{const i=(N-Math.round((12+k*8)/DS))%N;const l=Math.min(3.2,HWI[i]-1.6);return[i,k%2?l:-l]};
@@ -3569,7 +3569,7 @@ function phys(c,thr,brk,st,dt,boost){
   let bi=c.idx,bd=1e18;for(let o=-25;o<=25;o++){const i=(c.idx+o+N)%N,d=(PX[i]-c.x)**2+(PZ[i]-c.z)**2;if(d<bd){bd=d;bi=i}}c.idx=bi;stampPass(c,bi,dt);
   const rx=-Math.sin(HD[bi]),rz=Math.cos(HD[bi]),pl=c.lat;c.lat=(c.x-PX[bi])*rx+(c.z-PZ[bi])*rz;c.wall=false;c.wallV=0;if(dt>0&&Math.abs(c.lat-pl)<3)c.latV=c.latV*.85+.15*(c.lat-pl)/dt;
   const onP=c.pit&&(c.lat>=0?1:-1)===PS&&PRC[bi]>0,wS=(c.lat>=0?WR_[bi]:WL_[bi])-1.1,lim=onP?PWO[bi]-1.1:wS;
-  if(Math.abs(c.lat)>lim){const s=Math.sign(c.lat),rel=angDiff(c.h,HD[bi]),L2=onP?PWO[bi]-1.15:(s>0?WR_[bi]:WL_[bi])-1.15;c.x-=rx*(Math.abs(c.lat)-L2)*s;c.z-=rz*(Math.abs(c.lat)-L2)*s;c.wallV=c.v*Math.abs(Math.sin(rel));
+  if(Math.abs(c.lat)>lim){const s=Math.sign(c.lat),rel=angDiff(c.h,HD[bi]),L2=onP?PWO[bi]-1.15:(s>0?WR_[bi]:WL_[bi])-1.15;c.x-=rx*(Math.abs(c.lat)-L2)*s;c.z-=rz*(Math.abs(c.lat)-L2)*s;c.wallV=Math.max(0,(c.v*Math.sin(rel)+c.sv*Math.cos(rel))*s);/* speed into the wall, a sideways shove included */
     if(rel*s>0){c.v*=Math.max(.3,1-1.6*Math.abs(Math.sin(rel)));c.h=HD[bi]-rel*.3}else c.v*=.995;if(c.sv*s>0)c.sv=0;c.yaw*=.6;c.wall=true}
   else if(onP&&PWI[bi]>0){const a=c.lat*PS,lo=PWI[bi]+1.1;if(a<lo&&a>PWI[bi]-.2){const d=(lo-a)*PS;c.x+=rx*d;c.z+=rz*d;if(c.sv*PS<0)c.sv=0;c.wall=true}}// the pit wall, from the pit lane side
   const ps_=(L)=>L>=0&&((bi-L+N)%N)<40&&((c.prev-L+N)%N)>N-60;if(ps_(DET))atDetection(c);if(ps_(ACT))atActivation(c);if(ps_(TRAP)&&!c.pit&&c.v*3.6>(c.trap||0))c.trap=c.v*3.6;
@@ -3770,12 +3770,12 @@ function step(dt){
   if(car.pit){[thr,brk,st]=pitControls(car,dt)}
   thrK=thr;brakeK=brk;car.stShow=st;
   phys(car,thr,brk,st,dt,!!(K.ShiftLeft||K.ShiftRight||K.KeyE||P.boost));
-  if(car.wall){if(wallT<=0&&car.v>3){shake=Math.min(1,car.v/40);const forced=time-(car.hitT??-99)<2.5;if(lapOn&&lapValid&&!forced&&!car.pit){lapValid=false;banner('Wall contact','Lap invalidated')}else if(forced&&!car.hitMine&&raceState==='race')banner('Pushed into the wall by '+car.hitBy,'Not your fault')}wallT=.4;if(car.wallV>20)hitDamage(car,(car.wallV-18)*.03)}
+  if(car.wall){if(wallT<=0&&car.v>3){shake=Math.min(1,car.v/40);const by=pushedBy(car),forced=by||time-(car.hitT??-99)<2.5;if(lapOn&&lapValid&&!forced&&!car.pit){lapValid=false;banner('Wall contact','Lap invalidated')}else if(by&&raceState==='race')banner('Pushed into the wall by '+nm(by),'Not your fault'+(SET.stewards?' · the stewards are looking at it':''))}wallT=.4;if(car.wallV>20)hitDamage(car,(car.wallV-18)*.03)}
   if(wallT>0)wallT-=dt;if(contactT>0)contactT-=dt;
   trackLimits(dt);
   for(const c of ai)if(!c.out)aiDrive(c,dt);else{c.v*=Math.pow(.2,dt)}
   rulesTick(dt);
-  if(ai.length)collide();
+  if(ai.length){collide();pushTick(dt)}
   if(raceState==='race'&&SET.fails!==false)for(const c of[car,...ai]){if(c.out)continue;
     if(c.failAt&&!c.failing&&raceT>=c.failAt){c.failing=3;c.box=false;rc('Car stopped · '+nm(c)+' · '+c.failWhy,'flag');if(c===car)banner('Problem!',c.failWhy+' · pull over')}
     if(c.bt>1100&&!c.failing&&Math.random()<dt*.02){c.failing=3;c.failWhy='brake fire';rc('Car stopped · '+nm(c)+' · brake fire','flag');if(c===car)banner('Brake fire!','Pull over')}
@@ -3792,7 +3792,7 @@ function vscFollow(c){let cap=Infinity,who=null;for(const o of[car,...ai]){if(o=
 function incidentCall(c,why,crash){const i=c.idx,run=(c.lat>=0?WR_[i]:WL_[i])-HWI[i],lap1=(c.lap||0)<1;if(run>=4.5&&!(crash&&((c.wallV||0)>38||lap1)))callVSC(why);else callSC(why)}
 function callVSC(why){if(SET.vsc===false||scMode||redMode||vscT>0||vscCool>raceT||raceState!=='race')return;vscT=120;vscStart=raceT;vscCool=raceT+40;vscDelta=0;vscWarned=false;giveBack=null;vscAhead=new Set(ai.filter(o=>!o.out&&!o.pit&&prog(o)>prog(car)));for(const c of ai){c.vscAhead=new Set([car,...ai].filter(o=>o!==c&&!o.out&&!o.pit&&prog(o)>prog(c)));c.giveBack=null}banner('Virtual Safety Car','Incident: '+why+' · slow down, no overtaking');rc('Virtual Safety Car deployed · '+why,'flag')}
 function trackLimits(dt){if(car.pit||car.out||raceState==='lights'||raceState==='form'||STREET)return;if(car.lat*PS>0&&pRegion(car.idx)&&pOff(car.idx)<=pOff(PE1)&&PRC[car.idx]>HWI[car.idx]-1)return;/* the mouth of the pit entry is not run-off: go in, or come back */const had=lapOn&&lapValid;const off=Math.abs(car.lat)>HWI[car.idx]+1;
-  if(off&&!car.offTL){car.offTL=true;if(time-(car.hitT??-99)<2.5){if(car.tlT<=time){car.tlT=time+3;if(!car.hitMine)banner('Forced off by '+car.hitBy,'No track limits strike')}return}if(car.tlT>time)return;car.tlT=time+3;if(lapOn&&lapValid){lapValid=false}if(raceState==='free'&&FIA.tl&&FIA.tl.some(l=>{const t=turnIdx[TLAB.indexOf(l)];return t!=null&&((car.idx-t+30+N)%N)*DS<220+30*DS})){tlNext=true;banner('Track limits','This lap and the next one deleted · '+turnName(car.idx));return}
+  if(off&&!car.offTL){car.offTL=true;const by=pushedBy(car);if(by||time-(car.hitT??-99)<2.5){if(car.tlT<=time){car.tlT=time+3;if(by)banner('Forced off by '+nm(by),'No track limits strike')}return}if(car.tlT>time)return;car.tlT=time+3;if(lapOn&&lapValid){lapValid=false}if(raceState==='free'&&FIA.tl&&FIA.tl.some(l=>{const t=turnIdx[TLAB.indexOf(l)];return t!=null&&((car.idx-t+30+N)%N)*DS<220+30*DS})){tlNext=true;banner('Track limits','This lap and the next one deleted · '+turnName(car.idx));return}
     if(raceState==='race'&&SET.stewards){car.strikes=(car.strikes||0)+1;if(car.strikes<3){banner('Track limits','Strike '+car.strikes+' · lap time deleted');rc('Track limits · '+ME.code+' · strike '+car.strikes+', lap time deleted','warn')}else if(car.strikes===3){banner('Black and white flag','Track limits · one more and it’s a penalty');rc('Black and white flag · '+ME.code+' · track limits','warn')}else givePen(car,'T',5,'Repeated track limits')}
     else if(had)banner('Track limits','Lap time deleted')}
   else if(!off)car.offTL=false}
@@ -3993,13 +3993,58 @@ function judge(a,b,J){if(J<2.5||a.incT>time||b.incT>time)return;a.incT=b.incT=ti
   // shoved into someone by a third car: not their doing
   if(at&&at.struck&&at.struck.by!==(at===a?b:a)&&time-at.struck.t<1.8){note='pushed by '+nm(at.struck.by);at=null}
   if(at&&(at.lap||0)<1&&J<9){at=null;note='opening lap'}// first-lap contact is judged leniently
-  const me=a===car||b===car;
-  if(!at){if(J>=4){rc('Incident · '+nm(a)+' and '+nm(b)+' · noted','note');pendDec.push({t:raceT+3,fn:()=>{rc('No further action · '+nm(a)+' / '+nm(b)+' · racing incident'+(note?' ('+note+')':''),'ok');if(me)banner('Racing incident','Contact with '+nm(a===car?b:a)+' · no further action')}})}else if(note&&me)banner('Racing incident',note.charAt(0).toUpperCase()+note.slice(1)+' · no penalty');return}
-  const victim=at===a?b:a,sev=J>=9?10:J>=5?5:0;if(at===car)car.hitMine=true;
-  rc('Incident · '+nm(at)+' and '+nm(victim)+' · under investigation','note');pendDec.push({t:raceT+(sev?4:2.5),fn:()=>decide(at,victim,sev,why)})}
-function decide(at,victim,sev,why){if(at.out){rc('Decision · '+nm(at)+' · '+(sev?sev+' s penalty noted':'warning')+' · driver has retired','pen');return}
+  const me=a===car||b===car;if(!at&&J<4){if(note&&me)banner('Racing incident',note.charAt(0).toUpperCase()+note.slice(1)+' · no penalty');return}
+  openInc(a,b,at,at?(J>=9?10:J>=5?5:0):0,why,note)}
+// an incident under investigation. The verdict waits a few seconds, so what happened to the other car (wall, off the track) can still change it
+function openInc(a,b,at,sev,why,note){const X={a,b,at,sev,why,note,done:false};a.inc=b.inc=X;if(at===car)car.hitMine=true;
+  rc('Incident · '+(at?nm(at)+' and '+nm(at===a?b:a)+' · under investigation':nm(a)+' and '+nm(b)+' · noted'),'note');
+  pendDec.push({t:raceT+(at&&sev?4:3),fn:()=>{X.done=true;if(X.at){decide(X.at,X.at===a?b:a,X.sev,X.why);return}
+    rc('No further action · '+nm(a)+' / '+nm(b)+' · racing incident'+(X.note?' ('+X.note+')':''),'ok');if(a===car||b===car)banner('Racing incident','Contact with '+nm(a===car?b:a)+' · no further action')}});return X}
+// ---------- pushed into the wall or off the track ----------
+// FIA 2026 Driving Standards Guidelines: a driver entitled to room must be left a car's width (ISC Appendix L, IV 2b). On a straight that means being partly
+// alongside; in a corner, front axle at the other car's mirror on the inside, or ahead of its front axle at the apex on the outside.
+// Penalty guidelines: 10 s, 5 s in mitigating circumstances, 10 s stop-and-go if reckless or deliberate. Contact is not needed.
+const PUSH_HZ=.1;
+// did o push c towards side s? null = no. reck: a late, violent swerve across on a straight
+function pushFault(c,o,s){const A=c.lh,B=o.lh;if(!A||!B||o.pit||c.pit)return null;
+  const hit=c.struck&&c.struck.by===o&&time-c.struck.t<2.5,n=Math.min(A.length,B.length);if(n<4)return null;
+  const back=Math.min(n-1,Math.round((hit?Math.min(2.4,time-c.struck.t0)+1.2:1.5)/PUSH_HZ)),hb=hit?Math.round(Math.min(2.4,time-c.struck.t0)/PUSH_HZ):0;
+  const at=(H,k)=>H[H.length-1-k],dl=k=>{let d=((at(A,k).i-at(B,k).i+N)%N)*DS;if(d>N*DS/2)d-=N*DS;return d};
+  const o0=at(B,back).l*s,c0=at(A,back).l*s;if(c0-o0<1)return null;// it has to be on the wall side of the other car to start with
+  let oMax=-99,cMin=99,room=99,kI=0,kA=0,vO=0;
+  for(let k=back;k>=0;k--){const p=at(A,k),q=at(B,k),d=dl(k);oMax=Math.max(oMax,q.l*s);if(k>=hb)cMin=Math.min(cMin,p.l*s);
+    if(Math.abs(d)<5.5)room=Math.min(room,HWI[q.i]-q.l*s-1);if(k<back&&k>=hb+(hit?1:0))vO=Math.max(vO,(q.l-at(B,k+1).l)*s/PUSH_HZ);
+    if(Math.abs(KA[q.i])>kA){kA=Math.abs(KA[q.i]);kI=k}}
+  if(o0-(at(B,0).l*s)>0&&oMax-o0<.6||oMax-o0<.6)return null;// it did not move across
+  if(c0-cMin>.7&&c0-cMin>.5*(oMax-o0))return null;// the other driver turned in as well: a racing incident
+  if(!hit&&(room>2||at(A,0).l*s-at(B,0).l*s>3.6))return null;// there was a car's width left
+  if(hit&&room>3.4&&vO<2.5)return null;
+  if(o.struck&&o.struck.by!==c&&time-o.struck.t<2.5)return null;// shoved by a third car
+  const bend=kA>1/450,d=dl(bend?Math.max(kI,hb):Math.max(hb,Math.min(back,hit?hb+2:8)));
+  if(bend){const inside=Math.sign(KA[at(B,kI).i])===s;if(inside?d<-1.6:d<.2)return null}else if(d<-4.2||d>5.5)return null;
+  return{bend,reck:!bend&&hit&&Math.max(vO,o.pre?o.pre.latV*s:0)>5.5}}
+// the car to blame for c being where it is right now, or null
+function pushedBy(c){if(raceState==='free'&&!ai.length||c.pit)return null;if(time-(c.forcedT??-99)<2.5)return c.forcedBy;const s=Math.sign(c.lat)||1;
+  const X=c.inc;if(X&&!X.done&&X.at&&X.at!==c&&(X.push||c.struck&&c.struck.by===X.at&&time-c.struck.t<2.5)){const g=pushFault(c,X.at,s);c.forcedT=time;c.forcedBy=X.at;c.forcedF={bend:false,reck:!!(g&&g.reck)};return X.at}
+  for(const o of[car,...ai]){if(o===c||Math.abs(o.x-c.x)>60||Math.abs(o.z-c.z)>60)continue;const st=c.struck&&c.struck.by===o&&time-c.struck.t<2.5;if(o.out&&!st)continue;if(!st&&Math.hypot(o.x-c.x,o.z-c.z)>7)continue;
+    const X=c.inc;if(X&&!X.done&&X.at===c&&(X.a===o||X.b===o))continue;const f=pushFault(c,o,s);if(f){c.forcedT=time;c.forcedBy=o;c.forcedF=f;return o}}return null}
+let pushT=0;
+function pushTick(dt){pushT+=dt;const all=[car,...ai];for(const c of all)if(c.wall)c.wallPk=Math.max(c.wallPk||0,c.wallV);if(pushT<PUSH_HZ)return;pushT=0;
+  for(const c of all)if(!c.out){const H=c.lh||(c.lh=[]);H.push({i:c.idx,l:c.lat});if(H.length>42)H.shift()}
+  for(const c of all){const pk=c.wallPk||0;c.wallPk=0;if(raceState!=='race'||c.pit)continue;const wall=pk>1.5||c.wall&&c.out,off=Math.abs(c.lat)>HWI[c.idx]+1;if(!wall&&!off||c.out&&!(c.struck&&time-c.struck.t<2.5))continue;
+    const o=pushedBy(c);if(!o)continue;
+    if(c!==car&&!c.out&&pk>20&&!((c.wallK||0)>time)){c.wallK=time+1;hitDamage(c,(pk-18)*.03)}// an AI car pushed into the wall is hurt like the player's is
+    if(!SET.stewards)continue;const f=c.forcedF||{},lap1=(o.lap||0)<1,hard=pk>9||c.out;
+    // mitigating: the opening lap, or running wide at a corner exit without putting the other car in the wall
+    let sev=lap1?5:wall?(f.reck&&hard?'SG':10):f.bend?5:10;if(lap1&&!hard)continue;
+    const why=wall?'Pushing into the wall: ':'Forcing off the track: ',rank=v=>v==='SG'?99:v,X=c.inc;
+    if(X&&!X.done&&(X.a===o||X.b===o)){if(X.at===c)continue;X.at=o;if(rank(sev)>=rank(X.sev)){X.sev=sev;X.why=why}if(o===car)car.hitMine=true;X.push=true}
+    else if(!((c.puT||0)>time)){openInc(o,c,o,sev,why,'').push=true}
+    c.puT=time+5;c.incT=Math.max(c.incT||0,time+4);o.incT=Math.max(o.incT||0,time+4)}}
+function decide(at,victim,sev,why){if(at.out){rc('Decision · '+nm(at)+' · '+(sev?(sev===5?'5 s penalty not served':'grid drop at the next race'):'warning')+' · '+(why||'Causing a collision with ')+nm(victim)+' · driver has retired','pen');return}
   if(!sev){at.warn=(at.warn||0)+1;rc('Warning · '+nm(at)+' · avoidable contact with '+nm(victim)+' ('+at.warn+' of 3)','warn');if(at===car)banner('Warning '+car.warn+' of 3','Avoidable contact with '+nm(victim));else if(victim===car)banner(nm(at)+' warned','Avoidable contact with you · '+at.warn+' of 3');if(at.warn>=3){at.warn=0;givePen(at,'T',5,'Repeated avoidable contact')}return}
-  givePen(at,'T',sev,(why||'Causing a collision with ')+nm(victim));if(victim===car&&SET.stewards)banner(nm(at)+': '+sev+' s penalty',(at.stops||!at.stopLap?'Added to their race time':'Served at their pit stop')+' · caused a collision with you')}
+  const sg=sev==='SG';givePen(at,sg?'SG':'T',sg?10:sev,(why||'Causing a collision with ')+nm(victim)+(sg?' · reckless':''));
+  if(victim===car&&SET.stewards)banner(nm(at)+': '+(sg?'10 s stop-and-go':sev+' s penalty'),(sg?'Reckless driving':at.stops||!at.stopLap?'Added to their race time':'Served at their pit stop')+' · '+(/wall/.test(why)?'pushed you into the wall':/Forcing/.test(why)?'forced you off the track':'caused a collision with you'))}
 function onCross(c){if((raceState!=='race'&&raceState!=='done')||c.out)return;if(scMode==='restart')c.scFree=true;
   if(c.meat&&SET.stewards&&c.lap>c.meat.by&&!c.pit&&raceState==='race'){c.dsq=true;c.out=true;c.box=false;{const i=c.idx,l=c.lat>=0?WR_[i]-1.3:-(WL_[i]-1.3),rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]);c.x=PX[i]+rx*l;c.z=PZ[i]+rz*l;c.v=0}rc('Black flag · '+nm(c)+' · ignored the black and orange flag','pen');if(c===car){banner('Black flag','Ignored the black and orange flag · disqualified');setTimeout(()=>{if(raceState==='race')finishRace()},2500)}return}
   if(c.pdt&&c.lap>c.pdt.by&&!c.pit&&raceState==='race'){c.dsq=true;c.out=true;c.box=false;{const i=c.idx,l=c.lat>=0?WR_[i]-1.3:-(WL_[i]-1.3),rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]);c.x=PX[i]+rx*l;c.z=PZ[i]+rz*l;c.v=0}rc('Black flag · '+nm(c)+' · penalty not served in time','pen');if(c===car){banner('Black flag','Penalty not served in time · disqualified');setTimeout(()=>{if(raceState==='race')finishRace()},2500)}return}
@@ -4084,7 +4129,7 @@ function collide(){const all=[car,...ai];watchCars(all);
       if(J>1.6){const px=(ax+bx)/2,pz=(az+bz)/2;for(const [c,sg] of[[a,-1],[b,1]]){if(time-(c.cvT??-9)<.3)continue;c.cvT=time;const dx=px-c.x,dz=pz-c.z,ch=Math.cos(c.h),sh=Math.sin(c.h);try{hitVisual(c,dx*ch+dz*sh,-dx*sh+dz*ch,J,sg*nx,sg*nz)}catch(e){}}}if(J>=9&&raceState==='race'){hitDamage(a,(J-8)*.04);hitDamage(b,(J-8)*.04)}
       if((a===car||b===car)&&J>1){shake=Math.max(shake,Math.min(1,J/8));const o=a===car?b:a;if(time-(car.hitT??-99)>2.5)car.hitMine=false;car.hitT=time;car.hitBy=o.code;if(!(SET.stewards&&raceState==='race')&&contactT<=0&&J>2.5){banner('Contact!','');contactT=2}}
       if(SET.stewards&&raceState==='race'&&J>=2.5)judge(a,b,J);
-      if(J>.4){a.touchT=b.touchT=time;if(J>1){for(const [c,o] of[[a,b],[b,a]])if(!(c.struck&&c.struck.by!==o&&time-c.struck.t<1.8))c.struck={t:time,by:o}}}
+      if(J>.4){a.touchT=b.touchT=time;if(J>1){for(const [c,o] of[[a,b],[b,a]])if(!(c.struck&&c.struck.by!==o&&time-c.struck.t<1.8))c.struck={t:time,by:o,t0:c.struck&&c.struck.by===o&&time-c.struck.t<1?c.struck.t0:time}}}
       push(a,-J*nx,-J*nz,oa);push(b,J*nx,J*nz,ob);}}}
 function timing(dt){
   const i=car.idx;
