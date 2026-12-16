@@ -140,6 +140,14 @@ body.racing #boxPad{display:grid}body.touchsteer #boxPad{right:calc(max(12px,env
 .mwrap{max-width:none}
 .mtr{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.season{font:800 12px "Titillium Web",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#c9c6e8}
 .me{display:flex;align-items:center;gap:8px;font:italic 900 15px "Titillium Web",sans-serif;text-transform:uppercase;background:rgba(7,8,26,.7);border:1px solid rgba(255,255,255,.14);padding:4px 12px 4px 4px;transform:skewX(-10deg)}
+button.me{appearance:none;color:var(--paper);cursor:pointer;text-align:left}.me em{font:700 11px "Titillium Web",sans-serif;color:var(--pink);letter-spacing:.06em}.me:hover{border-color:var(--pink)}.me:focus-visible,.dc:focus-visible,.chg:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px}
+.dc{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:42px minmax(0,1fr);gap:0 9px;align-items:center;min-height:52px;padding:5px 8px 5px 10px;background:rgba(7,8,26,.82);border:1px solid rgba(255,255,255,.1);border-left:5px solid var(--tc);-webkit-tap-highlight-color:transparent}
+.dc i{grid-row:1/3;font:italic 900 24px/1 "Titillium Web",sans-serif;text-align:center}.dc b{font:italic 900 15px/1.1 "Titillium Web",sans-serif;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dc small{font:600 12px "Titillium Web",sans-serif;color:#b9b5dd}
+.dc:hover{background:rgba(30,26,60,.95)}.dc.on{background:linear-gradient(90deg,rgba(255,46,136,.45),rgba(7,8,26,.85));border-color:var(--pink);border-left-color:var(--tc)}
+.sb{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 10px;align-items:center;font:600 13px "Titillium Web",sans-serif;color:#d9d6f5}.sb u{display:block;height:7px;background:rgba(255,255,255,.12);text-decoration:none}.sb u s{display:block;height:100%;background:var(--pink)}
+.chg{min-height:34px;margin-top:8px;padding:0 12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);color:var(--paper);font:700 13px "Titillium Web",sans-serif;cursor:pointer}
+#drvCard{position:sticky;top:0}@media(max-width:700px){.vbody.drvv{grid-template-columns:1fr}#drvCard{order:-1;position:static}}@media(max-height:560px){#drvCard{position:static}}
 .me b{background:#1b2a6b;color:#ffcc00;padding:2px 10px;font-size:17px}.me small{font:600 12px "Titillium Web",sans-serif;color:#b9b5dd;text-transform:none}
 #v-home.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.55fr);grid-template-rows:minmax(0,1fr) auto;gap:clamp(8px,1.8vh,16px) clamp(14px,3vw,36px);align-items:center}
 .hero{display:flex;flex-direction:column;gap:clamp(6px,1.3vh,12px);min-height:0;align-self:center}
@@ -147,7 +155,7 @@ body.racing #boxPad{display:grid}body.touchsteer #boxPad{right:calc(max(12px,env
 .gpn{margin:0;font:italic 900 clamp(26px,min(5.4vw,8.4vh),74px)/.92 "Titillium Web",sans-serif;text-transform:uppercase;letter-spacing:-.01em;text-shadow:0 4px 30px rgba(0,0,0,.6)}
 .gpn span{display:block;color:transparent;-webkit-text-stroke:1.6px rgba(244,242,255,.9)}
 .hsub{font:600 15px "Titillium Web",sans-serif;color:#d9d6f5}
-.hero .mnav{margin-top:clamp(2px,1vh,10px);grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:760px}
+.hero .mnav{margin-top:clamp(2px,1vh,10px);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:620px}
 .hero .mi{padding:clamp(8px,1.6vh,14px) 16px;align-content:start}.hero .mi b{font-size:clamp(18px,min(2.4vw,4vh),30px)}.hero .mi small{font-size:12.5px;line-height:1.25}
 .hero .mi:first-child{background:linear-gradient(90deg,rgba(255,46,136,.55),rgba(255,46,136,.12))}
 .brand{font-size:clamp(20px,min(3vw,5vh),36px) !important}
@@ -186,7 +194,7 @@ body.racing #boxPad{display:grid}body.touchsteer #boxPad{right:calc(max(12px,env
 <div id="boot" class="on"><div class="bt"><div class="brand"><i></i>Grand Prix <span>26</span></div><small id="bootT">Loading circuit</small><span class="bar"><i></i></span></div></div>
 <div id="start" class="ov on menu">
   <div class="mwrap">
-    <header class="mtop"><div class="brand"><i></i>Grand Prix <span>26</span></div><div class="mtr"><span class="season">2026 World Championship</span><span class="me"><b>1</b>Max Verstappen<small>Red Bull Racing</small></span></div></header>
+    <header class="mtop"><div class="brand"><i></i>Grand Prix <span>26</span></div><div class="mtr"><span class="season">2026 World Championship</span><button class="me" id="meBtn" type="button" aria-label="Change driver"><b id="meNo">3</b><span id="meName">Max Verstappen</span><small id="meTeam">Red Bull</small><em>Change</em></button></div></header>
     <section class="view on" id="v-home">
       <div class="hero">
         <div class="rnd" id="hRound">Round 20</div>
@@ -196,6 +204,7 @@ body.racing #boxPad{display:grid}body.touchsteer #boxPad{right:calc(max(12px,env
         <nav class="mnav">
           <button class="mi" data-go="race" type="button"><b>Grand Prix</b><small id="miRace">Race the 2026 grid with your race engineer</small></button>
           <button class="mi" data-go="practice" type="button"><b>Time Trial</b><small id="miPrac">Chase your best lap against your own ghost</small></button>
+          <button class="mi" data-go="driver" type="button"><b>Driver</b><small id="miDrv">Choose who you race as</small></button>
           <button class="mi" data-go="settings" type="button"><b>Settings</b><small>Controls, graphics, sound and race rules</small></button>
         </nav>
       </div>
@@ -215,6 +224,11 @@ body.racing #boxPad{display:grid}body.touchsteer #boxPad{right:calc(max(12px,env
       <div class="vhead"><button class="back" type="button" aria-label="Back">‹ Back</button><h2 class="vt">Time Trial</h2></div>
       <div class="vbody split"><div class="rows" id="rowsPrac"></div>
         <aside class="scard"><div class="lbl">Personal best</div><div id="pracSum" class="plan"></div><p class="help" id="helpPrac"></p><button class="go" data-start="practice" type="button">Start session</button></aside></div>
+    </section>
+    <section class="view" id="v-driver">
+      <div class="vhead"><button class="back" type="button" aria-label="Back">‹ Back</button><h2 class="vt">Choose your driver</h2></div>
+      <div class="vbody split drvv"><div class="dgrid" id="drvGrid"></div>
+        <aside class="scard" id="drvCard"></aside></div>
     </section>
     <section class="view" id="v-settings">
       <div class="vhead"><button class="back" type="button" aria-label="Back">‹ Back</button><h2 class="vt">Settings</h2><div class="tabs" id="tabsMenu"></div></div>
@@ -831,10 +845,10 @@ function makeCar(teamId,ghost){
   scene.add(g);return g}
 const SHADOW_MAT=new THREE.MeshBasicMaterial({map:cnv(128,64,(g,w,h)=>{const r=g.createRadialGradient(w/2,h/2,4,w/2,h/2,w/2);r.addColorStop(0,'rgba(0,0,0,.75)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,w,h)}),transparent:true,depthWrite:false});
 function setBand(c){const t=c.tyre||'M';if(c.bandT===t||!c.m)return;c.bandT=t;c.m.children.forEach(o=>{if(o.userData.band)o.material=MAT.band[t]})}
-const carM=makeCar('RBR',false),ghostM=makeCar('RBR',true);ghostM.visible=false;
+let carM=makeCar('RBR',false);const ghostM=makeCar('RBR',true);ghostM.visible=false;
 
 // ---------- settings & storage ----------
-const SET={steer:TOUCH?'tilt':'keys',sens:28,invert:false,assist:TOUCH?'brake':'off',cam:'chase',sound:true,ai:false,aiN:7,start:'grid',aiLevel:'mid',laps:10,stewards:true,slot:'random',tyre:'M',fails:true,eng:true,voice:true,dmg:'real',vsc:true,rule2:true,wearX:'normal',trackT:'cold',ghost:true,hint:true,vol:75,form:false,gridN:15,tod:'day',rules:'standard',traffic:'off',gfx:TOUCH?'bal':'ultra'};
+const SET={steer:TOUCH?'tilt':'keys',sens:28,invert:false,assist:TOUCH?'brake':'off',cam:'chase',sound:true,ai:false,aiN:7,start:'grid',aiLevel:'mid',laps:10,stewards:true,slot:'random',tyre:'M',fails:true,eng:true,voice:true,dmg:'real',vsc:true,rule2:true,wearX:'normal',trackT:'cold',ghost:true,hint:true,vol:75,form:false,gridN:15,tod:'day',rules:'standard',traffic:'off',gfx:TOUCH?'bal':'ultra',driver:'VER'};
 try{Object.assign(SET,JSON.parse(localStorage.getItem('lvf1set')||'{}'))}catch(e){}
 if(SET.track!==TRK.id){SET.track=TRK.id;SET.tod=TRK.tod}
 const BKEY=VEGAS?'lvf1best':'lvf1best_'+TRK.id,LKEY=VEGAS?'lvf1last':'lvf1last_'+TRK.id;
@@ -848,7 +862,7 @@ try{const b=JSON.parse(localStorage.getItem(SKEY)||'null');if(b)best.sec=b.map(v
 // ---------- settings model: every choice is one row you flip through ----------
 const SELS={
  laps:{l:'Race length',o:[[3,'Sprint','3 laps · about 5 minutes. One quick stop.'],[5,'Short','5 laps · about 8 minutes.'],[10,'Standard','10 laps · about 16 minutes. Real strategy.'],[20,'Long','20 laps · tyres decide it.']]},
- aiLevel:{l:'Opponents',o:[['easy','Rookie','Rivals drive well below the limit. Good for learning the track.'],['mid','Pro','Real 2026 pecking order: the Mercedes are the class of the field, Red Bull is a fourth-best car.'],['hard','Elite','Rivals within a whisker of the limit. Beating the Mercedes takes a great drive and strategy.'],['pro','Legend','Everyone on the absolute limit, like the real grid. A podium in the Red Bull is a great result.']]},
+ aiLevel:{l:'Opponents',o:[['easy','Rookie','Rivals drive well below the limit. Good for learning the track.'],['mid','Pro','Real 2026 pecking order: the Mercedes are the class of the field, then Ferrari, McLaren and Red Bull.'],['hard','Elite','Rivals within a whisker of the limit. Beating them takes a great drive and strategy.'],['pro','Legend','Everyone on the absolute limit, like the real grid. Only the best cars have a real shot at a podium.']]},
  gridN:{l:'Grid',o:[[9,'10 cars','The top five teams.'],[15,'16 cars','Most of the 2026 grid.'],[21,'22 cars','The full 2026 grid, Cadillac included.']]},
  slot:{l:'Start position',o:[['random','Random','A different grid slot every race.'],['pole','Pole','Start from P1 and defend.'],['mid','Midfield','Start in the middle of the pack.'],['back','Back','Start last and fight through.']]},
  rules:{l:'Realism',o:[['casual','Casual','No penalties, no damage, no Safety Car. Just race.'],['standard','Standard','Stewards, light damage, Safety Car and the two-compound rule.'],['sim','Simulation','Everything real: full damage, failures, red flags and a formation lap.'],['custom','Custom','Your own mix, set in Settings › Race rules.']]},
@@ -894,12 +908,12 @@ function bindRows(el){el.addEventListener('click',e=>{const b=e.target.closest('
 function buildTabs(tabEl,rowEl,names){const go=t=>{tabEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));renderRows(rowEl,TABS[t].k);const h=$(rowEl._help);if(h)h.textContent=''};
   tabEl.innerHTML=names.map(t=>'<button type="button" data-t="'+t+'">'+TABS[t].l+'</button>').join('');tabEl.addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)go(b.dataset.t)});go(names[0])}
 const LVN={easy:'Rookie',mid:'Pro',hard:'Elite',pro:'Legend'},TYC={S:'#e8202a',M:'#f2c400',H:'#f2f2f2'};
-function carCard(){const T=car.T||TEAMS.RBR,esc=x=>String(x).replace(/[&<>]/g,'');
-  return'<div class="carc"><div class="lbl">Your car · '+T.n+'</div>'+T.s.map(x=>'<div class="pro">+ '+esc(x)+'</div>').join('')+T.w.map(x=>'<div class="con">− '+esc(x)+'</div>').join('')+
-  '<details><summary>Rival cars</summary>'+TEAM_ORDER.filter(k=>TEAMS[k]!==T).map(k=>{const t=TEAMS[k];return'<div class="rv"><i style="background:'+t.main+'"></i><b>'+t.n+'</b> <span class="pro">+ '+esc(t.s[0])+'</span> <span class="con">− '+esc(t.w[0])+'</span></div>'}).join('')+'</details></div>'}
+function carCard(){const T=car.T,esc=x=>String(x).replace(/[&<>]/g,'');
+  return'<div class="carc"><div class="lbl">'+ME.name+' · '+T.n+'</div>'+T.s.map(x=>'<div class="pro">+ '+esc(x)+'</div>').join('')+T.w.map(x=>'<div class="con">− '+esc(x)+'</div>').join('')+
+  '<details><summary>Rival cars</summary>'+TEAM_ORDER.filter(k=>TEAMS[k]!==T).map(k=>{const t=TEAMS[k];return'<div class="rv"><i style="background:'+t.main+'"></i><b>'+t.n+'</b> <span class="pro">+ '+esc(t.s[0])+'</span> <span class="con">− '+esc(t.w[0])+'</span></div>'}).join('')+'</details><button class="chg" type="button" data-drv="1">Change driver</button></div>'}
 function updSum(){try{const e=$('raceSum');if(e){const pl=planStrategy(SET.laps,1.15),ty=t=>'<span class="tyr" style="border-color:'+TYC[t]+'"></span>'+CN[t];
     e.innerHTML=SET.eng?(pl.stops.length?ty(pl.a)+' → '+pl.stops.map(s=>ty(s[1])+' <small>(lap '+s[0]+')</small>').join(' → '):ty(pl.a)+', no stop')+'<br><small>'+SET.laps+' laps · '+(SET.gridN+1)+' cars · '+LVN[SET.aiLevel]+' rivals · '+SELS.rules.o.find(o=>o[0]===SET.rules)[1]+' realism</small>':'Engineer off: you choose your tyres with T and your stops with X.';e.innerHTML+=carCard()}
-  const f=$('pracSum');if(f)f.innerHTML='<b>'+(isFinite(best.t)?fmt(best.t):'No lap yet')+'</b><br><small>'+(best.sec&&best.sec.every(isFinite)?'Ideal lap '+fmt(best.sec[0]+best.sec[1]+best.sec[2]):'Set a lap to see your sectors')+'</small>';
+  const f=$('pracSum');if(f)f.innerHTML='<b>'+(isFinite(best.t)?fmt(best.t):'No lap yet')+'</b><br><small>'+(best.sec&&best.sec.every(isFinite)?'Ideal lap '+fmt(best.sec[0]+best.sec[1]+best.sec[2]):'Set a lap to see your sectors')+'</small>'+carCard();
   const c=$('condTrack');if(c)c.textContent='Track '+(SET.trackT==='warm'?'28':'18')+'°C'}catch(e){}}
 renderRows($('rowsRace'),['laps','aiLevel','gridN','slot','tod','rules'],'helpRace');renderRows($('rowsPrac'),['tyre','traffic','tod','ghost'],'helpPrac');
 for(const id of['rowsRace','rowsPrac','rowsSet','rowsPause'])bindRows($(id));
@@ -960,14 +974,24 @@ function placeAt(i){pitLap=false;car.idx=i;car.tp=null;car.x=PX[i];car.z=PZ[i];c
 const START_I=(N-Math.round(90/DS))%N;placeAt(START_I);
 const LIV=['#3d7bff','#ffd23f','#2fe38a','#ff7a2e','#f4f2ff','#14151c','#2fe3d0','#b26bff','#c0392b','#0b6e4f','#ff9ec7','#8a8f9c','#1e3a8a','#e5b80b','#6b2fd6','#00a6a6','#ff4d6d','#7bd389','#d97706'];
 const LEVEL={easy:[.88,.93],mid:[.95,.98],hard:[.98,.995],pro:[.995,1.005]};const LVL={easy:.925,mid:.97,hard:.988,pro:1};
-// 2026 grid, roughly fastest first; you are Max Verstappen
-const DRIVERS=[['ANT','Kimi Antonelli','MER',1],['RUS','George Russell','MER',0.998],['NOR','Lando Norris','MCL',0.998],['HAM','Lewis Hamilton','FER',0.996],['LEC','Charles Leclerc','FER',0.997],
-  ['PIA','Oscar Piastri','MCL',0.994],['HAD','Isack Hadjar','RBR',0.993],['LAW','Liam Lawson','RB',0.99],['GAS','Pierre Gasly','ALP',0.992],['LIN','Arvid Lindblad','RB',0.988],['COL','Franco Colapinto','ALP',0.989],
-  ['BEA','Oliver Bearman','HAA',0.99],['BOR','Gabriel Bortoleto','AUD',0.99],['HUL','Nico Hülkenberg','AUD',0.99],['SAI','Carlos Sainz','WIL',0.993],['OCO','Esteban Ocon','HAA',0.988],['ALO','Fernando Alonso','AST',0.995],
-  ['ALB','Alex Albon','WIL',0.991],['STR','Lance Stroll','AST',0.982],['BOT','Valtteri Bottas','CAD',0.99],['PER','Sergio Pérez','CAD',0.99]];
-const ME={code:'VER',name:'Max Verstappen'};
+// 2026 grid, roughly fastest first: code, name, team, pace, race number. You take one of these seats (SET.driver); the AI drives the rest
+const DRIVERS=[['ANT','Kimi Antonelli','MER',1,12],['RUS','George Russell','MER',0.998,63],['NOR','Lando Norris','MCL',0.998,1],['HAM','Lewis Hamilton','FER',0.996,44],['LEC','Charles Leclerc','FER',0.997,16],
+  ['VER','Max Verstappen','RBR',1,3],['PIA','Oscar Piastri','MCL',0.994,81],['HAD','Isack Hadjar','RBR',0.993,6],['LAW','Liam Lawson','RB',0.99,30],['GAS','Pierre Gasly','ALP',0.992,10],['LIN','Arvid Lindblad','RB',0.988,41],['COL','Franco Colapinto','ALP',0.989,43],
+  ['BEA','Oliver Bearman','HAA',0.99,87],['BOR','Gabriel Bortoleto','AUD',0.99,5],['HUL','Nico Hülkenberg','AUD',0.99,27],['SAI','Carlos Sainz','WIL',0.993,55],['OCO','Esteban Ocon','HAA',0.988,31],['ALO','Fernando Alonso','AST',0.995,14],
+  ['ALB','Alex Albon','WIL',0.991,23],['STR','Lance Stroll','AST',0.982,18],['BOT','Valtteri Bottas','CAD',0.99,77],['PER','Sergio Pérez','CAD',0.99,11]];
+const ME={code:'VER',name:'Max Verstappen',no:3};
+const teamCol=T=>T.main==='#1c1c1e'?'#8a8a90':T.main;
+// take a driver's seat: name, number, team, car performance (TEAMS traits plus that team's form at this circuit), colours and 3D car
+function setDriver(code){const d=DRIVERS.find(d=>d[0]===code)||DRIVERS.find(d=>d[0]==='VER'),T=TEAMS[d[2]],swap=car.team!==d[2];SET.driver=d[0];ME.code=d[0];ME.name=d[1];ME.no=d[4];
+  car.code=d[0];car.name=d[1];car.team=d[2];car.T=T;car.col=teamCol(T);
+  if(swap){try{repairCar(car)}catch(e){}scene.remove(carM);carM.traverse(o=>{if(o.geometry)o.geometry.dispose()});carM=makeCar(d[2],false);car.bandT=null}car.m=carM;
+  $('meNo').textContent=ME.no;$('meNo').style.background=T.main;$('meNo').style.color=T.sec;$('meName').textContent=ME.name;$('meTeam').textContent=T.n;$('miDrv').textContent=ME.name+' · '+T.n;drawDrivers();updSum()}
+const STATS=[['Power',T=>T.pw*T.wt/T.drag**.3],['Slow corners',T=>T.aero*T.ls],['Fast corners',T=>T.aero*T.hs],['Traction',T=>T.trac*T.aero**.5],['Braking',T=>T.brk*T.aero**.5],['Tyre life',T=>1/T.tw],['Energy recovery',T=>T.ers],['Reliability',T=>-T.rel]];
+function drawDrivers(){const esc=x=>String(x).replace(/[&<>]/g,''),T=car.T;
+  $('drvGrid').innerHTML=DRIVERS.slice().sort((a,b)=>TEAM_ORDER.indexOf(a[2])-TEAM_ORDER.indexOf(b[2])).map(d=>'<button type="button" class="dc'+(d[0]===ME.code?' on':'')+'" aria-pressed="'+(d[0]===ME.code)+'" data-c="'+d[0]+'" style="--tc:'+teamCol(TEAMS[d[2]])+'"><i>'+d[4]+'</i><b>'+d[1].split(' ').slice(1).join(' ')+'</b><small>'+TEAMS[d[2]].n+'</small></button>').join('');
+  $('drvCard').innerHTML='<div class="drv"><span class="num" style="background:'+T.main+';color:'+T.sec+'">'+ME.no+'</span><div><div class="dn">'+ME.name+'</div><div class="dt">'+T.n+'</div></div></div><div class="sb">'+STATS.map(([n,f])=>{const v=TEAM_ORDER.map(k=>f(TEAMS[k])),a=Math.min(...v),b=Math.max(...v);return'<span>'+n+'</span><u><s style="width:'+Math.round(12+88*(f(T)-a)/(b-a||1))+'%"></s></u>'}).join('')+'</div><div class="carc">'+T.s.map(x=>'<div class="pro">+ '+esc(x)+'</div>').join('')+T.w.map(x=>'<div class="con">− '+esc(x)+'</div>').join('')+'</div><button class="go" id="drvGo" type="button">Drive as '+ME.name.split(' ').slice(1).join(' ')+'</button>'}
 function tag(code,col){const c=document.createElement('canvas');c.width=160;c.height=56;const g=c.getContext('2d');g.fillStyle='rgba(7,8,26,.85)';g.beginPath();g.moveTo(10,4);g.arcTo(156,4,156,52,10);g.arcTo(156,52,4,52,10);g.arcTo(4,52,4,4,10);g.arcTo(4,4,156,4,10);g.fill();g.fillStyle=col;g.fillRect(12,12,8,32);g.fillStyle='#f4f2ff';g.font='900 34px "Titillium Web", Arial, sans-serif';g.textBaseline='middle';g.fillText(code,30,30);const t=new THREE.CanvasTexture(c);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false}));sp.scale.set(2.6,.9,1);sp.position.y=2.4;return sp}
-const sig=()=>[SET.ai,SET.aiN,SET.start,SET.aiLevel,SET.laps].join();
+const sig=()=>[SET.driver,SET.ai,SET.aiN,SET.start,SET.aiLevel,SET.laps].join();
 let raceT=0,flagOut=false,RL=10;const isRace=()=>ai.length>0&&SET.start==='grid';
 function clearCrews(){for(const c of[car,...ai]){dropCrew(c);c.lift=0}for(const k in CREWS)delete CREWS[k]}
 // team form from the FIA's 2026 qualifying results: a fixed trim so the season's typical gaps come out right, plus how much better or worse
@@ -975,7 +999,7 @@ function clearCrews(){for(const c of[car,...ai]){dropCrew(c);c.lift=0}for(const 
 const TTRIM={AST:1.025,CAD:1.016,AUD:1.008,WIL:1.007,RBR:1.003};
 const teamForm=t=>{const q=FIA.q&&FIA.q[t],m=(window.F1FIAMED||{})[t];return(TTRIM[t]||1)*(q!=null&&m!=null?1-clamp(q-m,-1,1)*.013:1)};
 function setupField(){clearCrews();for(const c of ai)scene.remove(c.m);ai.length=0;fieldSig=sig();if(!SET.ai)return;const L=LEVEL[SET.aiLevel]||LEVEL.mid;
-  const n=Math.min(SET.aiN,DRIVERS.length);for(let k=0;k<n;k++){const d=DRIVERS[k],T=TEAMS[d[2]];const c={x:0,z:0,h:0,v:0,idx:0,lat:0,sv:0,yaw:0,slide:0,lap:0,prev:0,stuck:0,code:d[0],name:d[1],team:d[2],T,col:T.main==='#1c1c1e'?'#8a8a90':T.main,skill:(LVL[SET.aiLevel]||LVL.mid)*d[3]*teamForm(d[2])*(.995+Math.random()*.01),pref:(Math.random()-.5)*2.4,lane:0,m:makeCar(d[2],false)};c.m.children.forEach(o=>o.visible=true);c.tag=tag(d[0],c.col);c.m.add(c.tag);ai.push(c)}}
+  const seats=DRIVERS.filter(d=>d[0]!==ME.code),n=Math.min(SET.aiN,seats.length);for(let k=0;k<n;k++){const d=seats[k],T=TEAMS[d[2]];const c={x:0,z:0,h:0,v:0,idx:0,lat:0,sv:0,yaw:0,slide:0,lap:0,prev:0,stuck:0,code:d[0],name:d[1],team:d[2],T,col:T.main==='#1c1c1e'?'#8a8a90':T.main,skill:(LVL[SET.aiLevel]||LVL.mid)*d[3]*teamForm(d[2])*(.995+Math.random()*.01),pref:(Math.random()-.5)*2.4,lane:0,m:makeCar(d[2],false)};c.m.children.forEach(o=>o.visible=true);c.tag=tag(d[0],c.col);c.m.add(c.tag);ai.push(c)}}
 function putCar(c,i,lat,v){const rx=-Math.sin(HD[i]),rz=Math.cos(HD[i]);c.idx=i;c.tp=null;c.x=PX[i]+rx*lat;c.z=PZ[i]+rz*lat;c.h=HD[i];c.v=v;c.sv=0;c.yaw=0;c.lat=lat;c.lane=lat-RLO[i];c.prev=i;c.lap=i>N/2?-1:0;c.stuck=0;c.pen=0;c.warn=0;c.finish=null;c.lastX=0;c.best=Infinity;c.incT=0;c.pre=null;c.struck=null;c.oddT=-9;c.touchT=-9;c.vw=v;c.dec=0;c.latV=0;c.lapsAt=0}
 function initRace(c,tyre){c.inc=null;c.recLift=0;c.crashed=false;{const ti=Math.max(0,TEAM_ORDER.indexOf(c.team||'RBR'));c.boxAt=(PIT_BOX-6*ti+N)%N}c.bt=300;c.cut=0;c.failAt=0;c.failing=0;c.failWhy='';{const T=c.T||TEAMS.RBR,p=Math.min(.9,T.rel*(.4+SET.laps/25));if(SET.fails!==false&&Math.random()<p){c.failAt=SET.laps*95*(.15+Math.random()*.8);const f=T.fails||['power unit','hydraulics','gearbox','electrical'];c.failWhy=f[Math.floor(Math.random()*f.length)]}}c.temp=BLANKET;c.tyre=tyre;c.next=tyre==='S'?'M':tyre==='M'?'H':'M';c.used=new Set([tyre]);c.wear=0;c.dmg=0;c.stops=0;c.bat=1;c.ovt=false;c.box=false;c.pit=null;c.out=false;c.strikes=0;c.jumped=false;c.jumpT=0;c.offTL=false;c.tlT=0;c.blue=null;c.pen=0;c.warn=0;c.finish=null;c.lastX=0;c.best=Infinity;c.incT=0;c.lapsAt=0;c.stopLap=0;c.post=0;c.served=0;c.pdt=null;c.sg=false;c.dsq=false;c.log=[];c.meat=null;c.gone=false;c.scFree=false;c.unlap=false;c.ovtNext=false;c.outT=0}
 function arrangeField(){resetRules();try{clearDebris();for(const c of[car,...ai])repairCar(c)}catch(e){}if(!SET.ai||!ai.length){raceState='free';placeAt(START_I);putCar(car,START_I,0,0);initRace(car,SET.tyre||'M');vscT=0;return}
@@ -983,7 +1007,7 @@ function arrangeField(){resetRules();try{clearDebris();for(const c of[car,...ai]
     const me=SET.slot==='mid'?Math.floor(slots/2):SET.slot==='pole'?0:SET.slot==='back'?slots-1:Math.floor(Math.random()*slots);let k2=0;for(let k=0;k<slots;k++){if(k===me)continue;const c=ai[k2++],[i,l]=at(k);putCar(c,i,l,0);c.gridI=i;c.gridL=l}const [pi,pl]=at(me);placeAt(pi);putCar(car,pi,pl,0);car.gridI=pi;car.gridL=pl;
     initRace(car,SET.tyre||'M');ai.forEach((c,k)=>{const r=Math.random();initRace(c,SET.laps>=8&&r<.2?'H':r<.6?'M':'S');if(SET.laps>=3&&SET.rule2!==false)c.stopLap=Math.max(1,Math.round(SET.laps*(.35+Math.random()*.25)))});vscT=0;blueT=0;car.myGrid=me+1;raceState='lights';lightsT=0;setTimeout(engineerStart,0);goAt=5.2+Math.random()*1.2;raceT=0;flagOut=false;RL=SET.laps;rcLog=[];rcAll=[];pendDec=[];$('results').classList.remove('on');if(SET.form)startFormation()}
   else{placeAt(START_I);putCar(car,START_I,0,0);initRace(car,SET.tyre||'M');ai.forEach(c=>initRace(c,'M'));vscT=0;const n=ai.length;ai.forEach((c,k)=>{const i=(START_I+Math.round((k+1)*N/(n+1)))%N;putCar(c,i,(Math.random()-.5)*4,VP[i]*.8)});raceState='free'}}
-function restartRun(){clearCrews();if(state==='pause')resume();if(sig()!==fieldSig)setupField();arrangeField();lapValid=true;sec=[NaN,NaN,NaN];secCols=['','',''];lastSec=-1;secStart=0;camInit=false;if(raceState==='lights'||raceState==='form')banner('Max Verstappen, grid slot P'+car.myGrid,raceState==='form'?'Formation lap · warm your tyres · no overtaking':'Five red lights, then go');else banner('Back to the start','Timing starts when you cross the line')}
+function restartRun(){clearCrews();if(state==='pause')resume();if(sig()!==fieldSig)setupField();arrangeField();lapValid=true;sec=[NaN,NaN,NaN];secCols=['','',''];lastSec=-1;secStart=0;camInit=false;if(raceState==='lights'||raceState==='form')banner(ME.name+', grid slot P'+car.myGrid,raceState==='form'?'Formation lap · warm your tyres · no overtaking':'Five red lights, then go');else banner('Back to the start','Timing starts when you cross the line')}
 function banner(a,b){B={a,b:b||'',t:2.6}}
 // ---------- race engineer ----------
 let RADIO=null,radioQ=[],speakUntil=0;
@@ -1118,7 +1142,7 @@ $('quit').onclick=()=>{if(!quitArm){quitArm=true;$('quit').classList.add('arm');
 $('resMenu').onclick=()=>backToMenu();
 function backToMenu(){for(const id of['pause','results','susp'])$(id).classList.remove('on');try{speechSynthesis.cancel();speechSynthesis.resume()}catch(e){}RADIO=null;radioQ=[];state='start';P.boost=0;$('boostPad').classList.remove('on');$('boostPad').textContent='Boost';started=false;raceState='free';try{resetRules()}catch(e){}
   document.body.classList.remove('playing','racing');baseAng=null;try{placeAt(START_I);putCar(car,START_I,0,0);car.v=0}catch(e){}fitStage();if(audio.ac)audio.ac.resume();menuGo('home');$('start').classList.add('on');drawMenu();updSum()}$('reset').onclick=()=>{resume();resetTrack()};
-let started=false;
+let started=false,drvBack='home';
 function startGame(e,mode){if(e&&e.cancelable)e.preventDefault();if(started)return;started=true;if(mode==='race'){SET.ai=true;SET.start='grid';SET.aiN=SET.gridN}else if(mode==='practice'){SET.start='spread';SET.ai=SET.traffic!=='off';SET.aiN=SET.traffic==='busy'?15:7}saveSet();camera.clearViewOffset();baseAng=orientAngle();
   try{if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.resume();if(SET.voice&&SET.eng){pickVoice();const u=new SpeechSynthesisUtterance('Radio check.');u.lang=engVoice?engVoice.lang:'en-GB';if(engVoice)u.voice=engVoice;u.volume=1;u.rate=1.08;speechSynthesis.speak(u)}}}catch(err){}$('start').classList.remove('on');document.body.classList.add('playing');state='play';
   try{if(SET.steer==='tilt')enableTilt()}catch(err){tiltBlocked()}
@@ -1126,9 +1150,12 @@ function startGame(e,mode){if(e&&e.cancelable)e.preventDefault();if(started)retu
   try{setupField();restartRun()}catch(err){}
   if(TOUCH){try{const r=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(r&&r.then)r.then(()=>{try{screen.orientation.lock(/landscape/.test(screen.orientation.type)?screen.orientation.type:'landscape').catch(()=>{})}catch(err){}}).catch(()=>{})}catch(err){}}
   try{applySet()}catch(err){}if(raceState!=='lights'&&raceState!=='form')banner('Out lap','Cross the line to start timing')}
-function menuGo(v){for(const x of document.querySelectorAll('#start .view'))x.classList.toggle('on',x.id==='v-'+v);$('start').scrollTop=0}
-for(const b of document.querySelectorAll('#start [data-go]'))b.addEventListener('click',()=>{const g=b.dataset.go;if(g!=='settings'&&g!=='home'&&typeof PREV!=='undefined'&&PREV!==TRK.id)travel(PREV,g);else menuGo(g)});
-for(const b of document.querySelectorAll('#start .back'))b.addEventListener('click',()=>menuGo('home'));
+function menuGo(v){if(v==='driver')drvBack=document.querySelector('#start .view.on').id.slice(2);for(const x of document.querySelectorAll('#start .view'))x.classList.toggle('on',x.id==='v-'+v);$('start').scrollTop=0}
+for(const b of document.querySelectorAll('#start [data-go]'))b.addEventListener('click',()=>{const g=b.dataset.go;if(g!=='settings'&&g!=='home'&&g!=='driver'&&typeof PREV!=='undefined'&&PREV!==TRK.id)travel(PREV,g);else menuGo(g)});
+for(const b of document.querySelectorAll('#start .back'))b.addEventListener('click',()=>menuGo(b.closest('#v-driver')?drvBack:'home'));
+$('meBtn').onclick=()=>{if(!$('v-driver').classList.contains('on'))menuGo('driver')};
+$('start').addEventListener('click',e=>{if(e.target.closest('[data-drv]')){menuGo('driver');return}if(e.target.closest('#drvGo')){menuGo(drvBack);return}const b=e.target.closest('.dc');if(b&&b.dataset.c!==ME.code){const y=document.activeElement===b;setDriver(b.dataset.c);saveSet();if(y){const n=$('drvGrid').querySelector('[data-c="'+ME.code+'"]');if(n)n.focus()}}});
+setDriver(SET.driver);
 for(const b of document.querySelectorAll('#start [data-start]')){const f=e=>{startGame(e,b.dataset.start);setTimeout(fitStage,50)};b.addEventListener('click',f);b.addEventListener('touchend',f,{passive:false})}
 // ---------- home: Grand Prix preview, 2026 calendar, travel to another circuit ----------
 const CCN={AU:'Australia',CN:'China',JP:'Japan',US:'United States',CA:'Canada',MC:'Monaco',ES:'Spain',AT:'Austria',GB:'Great Britain',BE:'Belgium',HU:'Hungary',NL:'Netherlands',IT:'Italy',AZ:'Azerbaijan',SG:'Singapore',MX:'Mexico',BR:'Brazil',QA:'Qatar',AE:'United Arab Emirates',BH:'Bahrain',SA:'Saudi Arabia'};
@@ -1202,7 +1229,7 @@ function timeGap(a,b,race){if(!a||!b)return NaN;if(race){const dl=Math.floor((pr
 const fmtGap=g=>g&&g.laps?'+'+g.laps+' lap'+(g.laps>1?'s':''):isFinite(g)?g.toFixed(1)+' s':'–';
 
 const tempF=c=>{const t=TY[c.tyre]||TY.M,T=c.temp??90;return Math.max(.72,1-.0055*Math.max(0,t.lo-T)-.004*Math.max(0,T-t.hi))};
-const gripOf=c=>{const t=TY[c.tyre]||TY.M,w=c.wear||0,T=c.T,f=clamp((c.v-30)/35,0,1);return (T?T.aero*((T.ls||1)*(1-f)+(T.hs||1)*f):1)*t.g*tempF(c)*(1-.16*w-Math.max(0,w-.75)*1.6)*(1-.12*(c.dmg||0))*(c.punct?.7:1)};
+const gripOf=c=>{const t=TY[c.tyre]||TY.M,w=c.wear||0,T=c.T,f=clamp((c.v-30)/35,0,1);return (T?T.aero*((T.ls||1)*(1-f)+(T.hs||1)*f):1)*(c===car?teamForm(c.team):1)/* the player's team form at this circuit; the AI gets its own through skill */*t.g*tempF(c)*(1-.16*w-Math.max(0,w-.75)*1.6)*(1-.12*(c.dmg||0))*(c.punct?.7:1)};
 // ---------- how damage changes the way a car drives (player and AI share this) ----------
 // front wing / nose: less front downforce -> understeer and longer braking; rear wing: less rear grip -> snap oversteer, wheelspin,
 // nervous braking, but less drag on the straights; puncture or bent suspension: the car pulls to one side; power unit damage: less shove
@@ -1698,7 +1725,7 @@ function finishRace(){if(raceState==='done')return;raceState='done';const rows=[
     if(c.out){status=c.dsq?'DSQ':'DNF';lapsDone=Math.max(0,c.lap);t=Infinity}
     else if(t==null){const avg=Math.max(5,prog(c)*DS/Math.max(raceT,1));t=raceT+((N-c.idx)*DS)/avg+(RL>=3&&!c.stops?18:0);lapsDone=c.lap+1}
     if(!status&&c.finish!=null&&RL>=3&&SET.rule2!==false&&c.used&&c.used.size<2)status='DSQ';
-    rows.push({c,me:c===car,name:(c===car?ME.name:c.name)+' · '+(c.T||TEAMS.RBR).n,code:c===car?ME.code:c.code,col:c===car?'#1b2a6b':c.col,laps:Math.min(RL,lapsDone),t,tot:t+c.pen+(c.post||0),pen:c.pen+(c.post||0),served:c.served||0,best:c.best,status,stops:c.stops||0})}
+    rows.push({c,me:c===car,name:(c===car?ME.name:c.name)+' · '+(c.T||TEAMS.RBR).n,code:c===car?ME.code:c.code,col:c.col,laps:Math.min(RL,lapsDone),t,tot:t+c.pen+(c.post||0),pen:c.pen+(c.post||0),served:c.served||0,best:c.best,status,stops:c.stops||0})}
   const rank=r=>r.status==='DSQ'?2:r.status==='DNF'?1:0;
   rows.sort((a,b)=>rank(a)-rank(b)||b.laps-a.laps||a.tot-b.tot);const w=rows[0],fl=rows.filter(r=>!r.status).reduce((m,r)=>r.best<m.best?r:m,rows[0]);
   const esc=x=>String(x).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
