@@ -1479,6 +1479,11 @@ if(c.pitT<=0&&c.sg){c.sg=false;c.pdt=null;c.pit='out';c.outBox=true;note(c,'10 s
   if(c===car){const lim=c.pit==='stop'||(c.pit==='in'&&po>=pOff(PE1))||(c.pit==='out'&&po<=pOff(PX0))?1:0;if(lim!==c.plim){if(lim)banner('Pit limiter on',PKMH+' km/h in the pit lane');else if(c.pit==='out')banner('Pit limiter off','Stay '+(PS>0?'right':'left')+' of the pit exit line');c.plim=lim}}
   for(const o of[car,...ai]){if(o===c||!o.pit||o.pit==='stop')continue;const d=((o.idx-c.idx+N)%N)*DS;if(d>0&&d<25)tv=Math.min(tv,Math.max(0,o.v+(d-12)*.4))}
   return[c.v<tv*.98?1:0,c.v>tv*1.02?clamp((c.v-tv)/5,.3,1):0,st]}
+// assisted pedals also look at the car in front: the speed from which it can still be followed without touching it, braking at dec.
+// Only a car this one is really going to hit counts, so steering out to pass keeps the throttle open
+function trafficCap(c,dec){let cap=1e9;for(const o of ai){if(o.pit)continue;let d=((o.idx-c.idx+N)%N)*DS;if(d>N*DS/2||d<3)continue;if(d>130)continue;
+  {const fx=Math.cos(c.h),fz=Math.sin(c.h),e=(o.x-c.x)*fx+(o.z-c.z)*fz;if(d<12)d=e}/* the 2 m track points are too coarse up close */const gap=d-5.5,cl=c.v-o.v,t=cl>.5?clamp(gap/cl,0,1.2):0,dl=o.lat-c.lat,p=dl+((o.latV||0)-(c.latV||0))*t;
+  if(d<3||Math.abs(dl)>(d<25?2.15:3)||Math.abs(p)>2.15)continue;cap=Math.min(cap,gap<.4?o.v-1:Math.sqrt(o.v*o.v+2*dec*(gap-.4)))}return cap}
 function step(dt){
   SIMT+=dt;
   let thr=0,brk=0,st=0;
@@ -1493,8 +1498,9 @@ function step(dt){
   // race-control speed caps (VSC, Safety Car, red flag, formation lap, double yellow) still use their target speed
   const ruleCap=vscT>0||scCap(car)!=null||redMode||raceState==='form'||(raceState==='race'&&!car.pit&&(yAt(car.idx)||{}).dbl);
   if(SET.assist!=='off'&&!car.pit){const AB=assistBrake(car,v);
-    if(SET.assist==='full'){thr=AB.lift?0:1;brk=AB.brk;if(ruleCap){const aA=ahead*.975;if(v>aA*1.02)brk=Math.max(brk,clamp((v-aA)/6,.3,1));if(v>aA*.985)thr=0}}
-    else if(SET.assist==='brake'){if(AB.brk>0){brk=Math.max(brk,AB.brk);thr=0}if(ruleCap&&v>(vscT>0?aheadC:ahead)*1.03){ahead=vscT>0?aheadC:ahead;brk=Math.max(brk,clamp((v-ahead)/6,.3,1));thr=0}}}
+    const tc=trafficCap(car,SET.assist==='full'?14:26);
+    if(SET.assist==='full'){thr=AB.lift||kbB||P.brk>.1?0:1;brk=Math.max(AB.brk,kbB,P.brk);/* the driver can always brake */if(v>tc){thr=0;if(v>tc+.7)brk=Math.max(brk,clamp((v-tc)/5,.25,1))}if(ruleCap){const aA=ahead*.975;if(v>aA*1.02)brk=Math.max(brk,clamp((v-aA)/6,.3,1));if(v>aA*.985)thr=0}}
+    else if(SET.assist==='brake'){if(AB.brk>0){brk=Math.max(brk,AB.brk);thr=0}if(v>tc+1){thr=0;brk=Math.max(brk,clamp((v-tc)/5,.3,1))}if(ruleCap&&v>(vscT>0?aheadC:ahead)*1.03){ahead=vscT>0?aheadC:ahead;brk=Math.max(brk,clamp((v-ahead)/6,.3,1));thr=0}}}
   else if(SET.assist==='full'){const aA=ahead*.975;thr=v<aA*.985?1:0;brk=v>aA*1.02?clamp((v-aA)/6,.3,1):0}
   if(raceState==='lights'){lightsT+=dt;thrK=rawThr;
     if(lightsT>=goAt){raceState='race';if(!redRestart)raceT=0;redRestart=false;banner('Lights out!',RL+' lap'+(RL>1?'s':'')+' · '+TY[car.tyre].n+' tyres'+(RL>=3?' · one stop needed':''))}
@@ -1712,18 +1718,21 @@ function flags(dt){
   let blue=null;for(const o of ai){if(o.out||o.pit)continue;const gap=((car.idx-o.idx+N)%N)*DS;if(gap>Math.max(car.v,15)*1.2&&gap<Math.max(car.v,15)*3&&prog(o)-prog(car)>N*.5&&!neutral()&&!car.pit&&o.preB!==car.lap){o.preB=car.lap;if(SET.eng&&car.engOn)radio(o.code+' is 3 seconds behind and lapping you. Blue flags coming, let them by.')}if(gap>0&&gap<Math.max(car.v,15)*1.2&&prog(o)-prog(car)>N*.5){blue=o;break}}
   if(blue&&!car.blue)banner('Blue flag','Let '+blue.code+' through');car.blue=blue;
   if(blue&&!car.pit){blueT+=dt;if(blueT>12){blueT=0;givePen(car,'T',5,'Ignoring blue flags')}}else blueT=Math.max(0,blueT-dt*.25)}
-function judge(a,b,J){if(J<2.5||a.incT>time||b.incT>time)return;a.incT=b.incT=time+4;
+function judge(a,b,J,tail){if(J<2.5||a.incT>time||b.incT>time)return;a.incT=b.incT=time+4;
   let d=((b.idx-a.idx+N)%N)*DS;if(d>N*DS/2)d-=N*DS;let at=null,note='',why='';
   // judged on what each car was doing just before the first touch, not on how the impact threw it about
   const P=c=>c.pre||c,pa=P(a),pb=P(b);
-  if(Math.abs(d)>2.5){const f=d>0?b:a,k=d>0?a:b,pf=P(f),pk=P(k),side=Math.sign(pk.lat-pf.lat)||1;// f in front, k behind
+  if(tail??Math.abs(d)>2.5){const f=d>0?b:a,k=d>0?a:b,pf=P(f),pk=P(k),side=Math.sign(pk.lat-pf.lat)||1;// f in front, k behind
     if(!f.pit&&pk.v>pf.v+1){at=k;
       const tooFast=pk.v>VP[k.idx]*1.12;// arrived too fast for the corner whatever the car in front did
       if(!tooFast){
         const fi=f.idx,mv=pf.latV-pf.v*(RLO[(fi+3)%N]-RLO[(fi-3+N)%N])/(6*DS);/* sideways movement beyond following the racing line */if(f.failing||(f.out&&pf.v<15)||(f.cut||0)>0)at=null,note='the car ahead had a problem';
         else if(mv*side>2.2&&Math.abs(pk.lat-(pf.lat-pf.latV*.4))>1.9)at=f,why='Moving across in front of ';// chopped across a car that had a clear path
         else if(time-(f.oddT??-9)<1.2){if(f.oddTraffic)at=null,note='concertina in traffic';else at=f,why='Braking erratically in front of '}}}}
-  else{const tw=Math.sign(b.lat-a.lat)||1,ma=pa.latV*tw,mb=-pb.latV*tw;if(ma>1.2&&mb<.4)at=a;else if(mb>1.2&&ma<.4)at=b}
+  else{const tw=Math.sign(b.lat-a.lat)||1,ma=pa.latV*tw,mb=-pb.latV*tw;if(ma>1.2&&mb<.4)at=a;else if(mb>1.2&&ma<.4)at=b;
+    // in a corner both cars move across together, so it goes by who was entitled to room: the car inside with its front axle at the other's mirrors, the car outside only if it is ahead
+    const K=KA[a.idx];if(at&&Math.abs(K)>1/300){const o=at===a?b:a,dO=o===b?d:-d,oIn=(o.lat-at.lat)*Math.sign(K)>0;// dO: how far the other car is ahead of the one that moved
+      if(oIn?dO<-1.8:dO<-.5){const po=P(o),pm=P(at);if(oIn&&po.v>pm.v+3){at=o;why='Late move up the inside: hit '}else{at=null;note='the car behind was not far enough alongside'}}}}
   // shoved into someone by a third car: not their doing
   if(at&&at.struck&&at.struck.by!==(at===a?b:a)&&time-at.struck.t<1.8){note='pushed by '+nm(at.struck.by);at=null}
   if(at&&(at.lap||0)<1&&J<9){at=null;note='opening lap'}// first-lap contact is judged leniently
@@ -1827,7 +1836,7 @@ function aiDrive(c,dt){
   const rl=RLO[c.idx];let tgt=rl+c.pref*.25,cap=Infinity;const LEN_=N*DS;let chase=false,yieldTo=false,busy=false,moved=false,side=false,lo=-99,hi=99;
   for(const o of[car,...ai]){if(o===c)continue;let d=((o.idx-c.idx+N)%N)*DS;if(d>LEN_/2)d-=LEN_;const dl=o.lat-c.lat;
     if(Math.abs(d)<25&&Math.abs(dl)<5)busy=true;if(Math.abs(d)<7&&Math.abs(dl)<5)side=true;
-    if(d>-9&&d<13&&Math.abs(dl)>1.2&&Math.abs(dl)<7&&!o.pit&&!o.out){if(dl>0)hi=Math.min(hi,o.lat-2.5);else lo=Math.max(lo,o.lat+2.5)}// room to leave for a car alongside, in metres across the track
+    if(d>-9&&d<13&&Math.abs(dl)>1.2&&Math.abs(dl)<7&&!o.pit&&!o.out){const lt=o.lat+(o===car?clamp((o.latV||0)*.35,-2,2):0);/* the player may be moving across: give way early */if(dl>0)hi=Math.min(hi,lt-2.5);else lo=Math.max(lo,lt+2.5)}// room to leave for a car alongside, in metres across the track
     if(d>0&&d<40&&Math.abs(dl)<2.8&&o.v<c.v+1.5){const l=o.lat-3.8,r=o.lat+3.8,hwS=HWI[c.idx]-1.4,okL=l>-hwS,okR=r<hwS;
       if(okL||okR){moved=true;tgt=okL&&okR?(Math.abs(l-c.lat)<Math.abs(r-c.lat)?l:r):okL?l:r}if(d<14)cap=Math.min(cap,o.v-(okL||okR?0:1.5)+d*.05)}
     if(d>0&&d<60&&Math.abs(dl)<2.3&&c.v>o.v)cap=Math.min(cap,o.v+Math.max(0,(d-8)*.35));// time to contact: settle in behind before reaching it
@@ -1854,17 +1863,31 @@ function watchCars(all){const free=raceState==='race'&&!neutral();for(const c of
   c.dec=(c.dec||0)+(((c.vw??c.v)-c.v)*120-(c.dec||0))*.12;c.vw=c.v;
   if(time-(c.touchT??-9)>.4){const q=c.pre||(c.pre={});q.v=c.v;q.lat=c.lat;q.latV=c.latV||0;
     if(free&&c.dec>7&&!c.pit&&!c.box&&c.v>5&&c.v<.8*Math.min(VP[c.idx],VP[(c.idx+8)%N])){c.oddT=time;c.oddTraffic=!!yAt(c.idx)||all.some(o=>{if(o===c||o.out)return false;const d=((o.idx-c.idx+N)%N)*DS;return d>0&&d<35&&Math.abs(o.lat-c.lat)<3&&o.v<c.v+6})}}}}
+// contact shape: a rounded box the size of the car (5.2 m x 2.0 m). Returns the contact normal (a to b), the overlap and the contact point, or null
+const CBX=2.1,CBZ=.5,CBR=.5,CC=[[1,1],[1,-1],[-1,-1],[-1,1]];
+function carTouch(a,b){const ca=Math.cos(a.h),sa=Math.sin(a.h),cb=Math.cos(b.h),sb=Math.sin(b.h),R=2*CBR,hit=[];let best=1e9;
+  const scan=(p,cp,sp,q,cq,sq,sg)=>{for(const [u,w] of CC){const x=p.x+cp*CBX*u-sp*CBZ*w,z=p.z+sp*CBX*u+cp*CBZ*w,dx=x-q.x,dz=z-q.z,lx=dx*cq+dz*sq,lz=-dx*sq+dz*cq,kx=clamp(lx,-CBX,CBX),kz=clamp(lz,-CBZ,CBZ),ex=lx-kx,ez=lz-kz,d=Math.hypot(ex,ez);
+    if(d<1e-3||d>=R)continue;const qx=q.x+cq*kx-sq*kz,qz=q.z+sq*kx+cq*kz;hit.push({d,nx:sg*(x-qx)/d,nz:sg*(z-qz)/d,x:(x+qx)/2,z:(z+qz)/2});best=Math.min(best,d)}};
+  scan(b,cb,sb,a,ca,sa,1);scan(a,ca,sa,b,cb,sb,-1);
+  const dx=b.x-a.x,dz=b.z-a.z;
+  {// cores overlapping: push out along the axis of least overlap
+    let m=1e9,nx=0,nz=0;for(const [x,z] of[[ca,sa],[-sa,ca],[cb,sb],[-sb,cb]]){const r=CBX*(Math.abs(ca*x+sa*z)+Math.abs(cb*x+sb*z))+CBZ*(Math.abs(-sa*x+ca*z)+Math.abs(-sb*x+cb*z)),c=dx*x+dz*z,o=r-Math.abs(c);if(o<m){m=o;const s=c<0?-1:1;nx=x*s;nz=z*s}}
+    if(m>0)return{nx,nz,pen:m+R,x:(a.x+b.x)/2,z:(a.z+b.z)/2}}
+  if(!hit.length)return null;
+  let n=hit[0];for(const h of hit)if(h.d<n.d)n=h;let X=0,Z=0,k=0;for(const h of hit)if(h.nx*n.nx+h.nz*n.nz>.95){const w=R-h.d+.01;X+=h.x*w;Z+=h.z*w;k+=w}// cars lying side by side touch along their length, not at one corner
+  return{nx:n.nx,nz:n.nz,pen:R-best,x:X/k,z:Z/k}}
 function collide(){const all=[car,...ai];watchCars(all);
-  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){const a=all[i],b=all[j];if(a.pit||b.pit||a.out&&b.out||Math.abs(a.x-b.x)>7||Math.abs(a.z-b.z)>7)continue;
-    for(const oa of[-1.6,1.6])for(const ob of[-1.6,1.6]){const ax=a.x+Math.cos(a.h)*oa,az=a.z+Math.sin(a.h)*oa,bx=b.x+Math.cos(b.h)*ob,bz=b.z+Math.sin(b.h)*ob;let dx=bx-ax,dz=bz-az;const d=Math.hypot(dx,dz);if(d>=2.05||d<1e-4)continue;
-      const nx=dx/d,nz=dz/d,pen=(2.05-d)/2;a.x-=nx*pen;a.z-=nz*pen;b.x+=nx*pen;b.z+=nz*pen;
-      const va=[Math.cos(a.h)*a.v-Math.sin(a.h)*a.sv,Math.sin(a.h)*a.v+Math.cos(a.h)*a.sv],vb=[Math.cos(b.h)*b.v-Math.sin(b.h)*b.sv,Math.sin(b.h)*b.v+Math.cos(b.h)*b.sv];
-      const rel=(vb[0]-va[0])*nx+(vb[1]-va[1])*nz;if(rel>=0)continue;const J=-1.25*rel/2;
-      if(J>1.6){const px=(ax+bx)/2,pz=(az+bz)/2;for(const [c,sg] of[[a,-1],[b,1]]){if(time-(c.cvT??-9)<.3)continue;c.cvT=time;const dx=px-c.x,dz=pz-c.z,ch=Math.cos(c.h),sh=Math.sin(c.h);try{hitVisual(c,dx*ch+dz*sh,-dx*sh+dz*ch,J,sg*nx,sg*nz)}catch(e){}}}if(J>=9&&raceState==='race'){hitDamage(a,(J-8)*.04);hitDamage(b,(J-8)*.04)}
-      if((a===car||b===car)&&J>1){shake=Math.max(shake,Math.min(1,J/8));const o=a===car?b:a;if(time-(car.hitT??-99)>2.5)car.hitMine=false;car.hitT=time;car.hitBy=o.code;if(!(SET.stewards&&raceState==='race')&&contactT<=0&&J>2.5){banner('Contact!','');contactT=2}}
-      if(SET.stewards&&raceState==='race'&&J>=2.5)judge(a,b,J);
-      if(J>.4){a.touchT=b.touchT=time;if(J>1){for(const [c,o] of[[a,b],[b,a]])if(!(c.struck&&c.struck.by!==o&&time-c.struck.t<1.8))c.struck={t:time,by:o,t0:c.struck&&c.struck.by===o&&time-c.struck.t<1?c.struck.t0:time}}}
-      push(a,-J*nx,-J*nz,oa);push(b,J*nx,J*nz,ob);}}}
+  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){const a=all[i],b=all[j];if(a.pit==='stop'||b.pit==='stop'||a.out&&b.out||Math.abs(a.x-b.x)>5.4||Math.abs(a.z-b.z)>5.4)continue;
+    const T=carTouch(a,b);if(!T)continue;const {nx,nz}=T,wa=a.out?0:b.out?1:a.wall&&!b.wall?.15:b.wall&&!a.wall?.85:.5;// a car against the wall cannot give way, so the other one does
+    a.x-=nx*T.pen*wa;a.z-=nz*T.pen*wa;b.x+=nx*T.pen*(1-wa);b.z+=nz*T.pen*(1-wa);
+    const va=[Math.cos(a.h)*a.v-Math.sin(a.h)*a.sv,Math.sin(a.h)*a.v+Math.cos(a.h)*a.sv],vb=[Math.cos(b.h)*b.v-Math.sin(b.h)*b.sv,Math.sin(b.h)*b.v+Math.cos(b.h)*b.sv];
+    const rel=(vb[0]-va[0])*nx+(vb[1]-va[1])*nz;if(rel>=0)continue;const J=-1.25*rel/2,px=T.x,pz=T.z,tail=Math.abs(Math.cos(a.h)*nx+Math.sin(a.h)*nz)>.6;// tail: nose to tail, otherwise side to side
+    if(J>1.6)for(const [c,sg] of[[a,-1],[b,1]]){if(time-(c.cvT??-9)<.3)continue;c.cvT=time;const dx=px-c.x,dz=pz-c.z,ch=Math.cos(c.h),sh=Math.sin(c.h);try{hitVisual(c,dx*ch+dz*sh,-dx*sh+dz*ch,J,sg*nx,sg*nz)}catch(e){}}
+    if(J>=9&&raceState==='race'){hitDamage(a,(J-8)*.04);hitDamage(b,(J-8)*.04)}
+    if((a===car||b===car)&&J>1){shake=Math.max(shake,Math.min(1,J/8));const o=a===car?b:a;if(time-(car.hitT??-99)>2.5)car.hitMine=false;car.hitT=time;car.hitBy=o.code;if(!(SET.stewards&&raceState==='race')&&contactT<=0&&J>2.5){banner('Contact!','');contactT=2}}
+    if(SET.stewards&&raceState==='race'&&J>=2.5&&!a.pit&&!b.pit)judge(a,b,J,tail);
+    if(J>.4){a.touchT=b.touchT=time;if(J>1){for(const [c,o] of[[a,b],[b,a]])if(!(c.struck&&c.struck.by!==o&&time-c.struck.t<1.8))c.struck={t:time,by:o,t0:c.struck&&c.struck.by===o&&time-c.struck.t<1?c.struck.t0:time}}}
+    const arm=c=>clamp((px-c.x)*Math.cos(c.h)+(pz-c.z)*Math.sin(c.h),-1.8,1.8);const oa=arm(a),ob=arm(b);push(a,-J*nx,-J*nz,oa);push(b,J*nx,J*nz,ob)}}
 function timing(dt){
   const i=car.idx;
   if(car.pit&&!pitLap)pitLap='in';if(lapOn){lapT+=dt;if(frames.length<6000&&lapT*20>=frames.length)frames.push([+car.x.toFixed(2),+car.z.toFixed(2),+car.h.toFixed(3)]);split[i]=isNaN(split[i])?lapT:split[i];

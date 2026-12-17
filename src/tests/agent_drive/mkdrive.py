@@ -16,6 +16,9 @@ k=s.rindex('requestAnimationFrame(frame);\n')+len('requestAnimationFrame(frame);
 s2=s[:k]+hook+s[k:]
 # freeze render-loop physics so only our drive() advances the sim
 s2=s2.replace("if(state==='play'){recentre(dt);","if(state==='play'&&!window.__FREEZE){recentre(dt);",1)
+# window.__BOT: the player's car is driven by the AI (for audits of real racing contact)
+s2=s2.replace("phys(car,thr,brk,st,dt,!!(K.Shift","if(window.__BOT&&!car.pit&&!car.out)aiDrive(car,dt);else phys(car,thr,brk,st,dt,!!(K.Shift",1)
+assert "window.__BOT" in s2
 assert "window.__FREEZE" in s2
 open(R+'/dbg_drive.html','w',encoding='utf-8').write(s2)
 print('ok')
