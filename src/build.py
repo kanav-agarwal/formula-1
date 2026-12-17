@@ -22,6 +22,8 @@ def build(pwa):
     s=s.replace(a,'<script>'+postfx+'</script>')
     a='<script src="tracks.js"></script>';assert a in s
     s=s.replace(a,'<script>'+open(R+'/tracks.js').read()+'</script>')
+    a='<script src="pits.js"></script>';assert a in s
+    s=s.replace(a,'<script>'+open(R+'/pits.js',encoding='utf-8').read()+'</script>')
     a='<script src="fia.js"></script>';assert a in s
     s=s.replace(a,'<script>'+open(R+'/fia.js',encoding='utf-8').read()+'</script>')
     a='<script src="envdata.js"></script>';assert a in s

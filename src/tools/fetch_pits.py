@@ -3,14 +3,14 @@
 import json,math,os,sys,time,urllib.request,urllib.parse
 S=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 T=open(S+'/tracks.js',encoding='utf-8').read();T=json.loads(T[T.index('window.F1TRACKS=')+16:].strip().rstrip(';'))
-EP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']
+EP=['https://overpass-api.de/api/interpreter']
 def q(bb):
     Q=f'[out:json][timeout:90];(way["highway"="raceway"]({bb});way["service"="pit_lane"]({bb});way["raceway"]({bb});way["name"~"pit ?lane|boxes|pit road|boxengasse|stands",i]["highway"]({bb}););out tags geom;'
-    for k in range(6):
+    for k in range(12):
         try:
-            r=urllib.request.Request(EP[k%2],data=urllib.parse.urlencode({'data':Q}).encode(),headers={'User-Agent':'track-env-fetch/1.0'})
+            r=urllib.request.Request(EP[0],data=urllib.parse.urlencode({'data':Q}).encode(),headers={'User-Agent':'track-env-fetch/1.0'})
             return json.load(urllib.request.urlopen(r,timeout=120))['elements']
-        except Exception as e:print('  retry',e);time.sleep(8+8*k)
+        except Exception as e:print('  retry',e);time.sleep(6)
 for t in T:
     f=f"{S}/cache/{t['id']}.race.json"
     if os.path.exists(f) and len(sys.argv)<2:continue
