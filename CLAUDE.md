@@ -111,6 +111,9 @@ Headless Chrome with SwiftShader:
 - `track wear`: rubbered racing line, braking marks, patches.
 - `woodland`, `palm trees`: trees. `city blocks`: generic buildings when there is no map data.
 - `home: Grand Prix preview`: home screen, 2026 calendar strip, `travel()` (saves the circuit and reloads).
+- `// ---------- audio`: all synthesised, no recordings. `engLoop` builds loops from the firing pulses of a 90° V6; `makeEngine` plays them phase-locked and crossfades by engine speed and load. `sndTick` (called from `frame`, so it also mutes the menu) drives your car (`engState`: gears, shift cuts, blips, limiters), turbo, MGU-K, wind, kerbs, gravel, scrapes, wheel guns and crowd. `rivTick` gives the nearest 6 rivals (4 on phones) a voice each with distance, Doppler, stereo and their engine maker's tone (`PUS`). Echo rises in tunnels and on street circuits.
+  - Radio: `radio(text, pri)`; 2 = urgent, cuts in; 1 = normal; 0 = chat, waits for a calm moment (`radioCalm`) and expires. `VPACE` times each spoken message and corrects the speech rate towards ~190 words a minute. While it talks the engine bus ducks 9 dB with a dip round 1.7 kHz. The browser's voice can't be routed through Web Audio, so only the carrier noise is filtered, not the voice.
+  - Tests: `tests/tsound.py lap,flyby,race,radio` (offline render: spectrogram, WAV, levels), `tests/tradio.py track laps` (every message of a race with pace and gaps), `tests/tsndflow.py ids` (sound through pause, pit, finish, menu).
 - Rules/flags (VSC, SC, red flag, yellows, penalties), the race engineer (radio queue, speech), damage (`breakPart`, `bendPart`, debris).
 
 ## Data credits (keep in README)

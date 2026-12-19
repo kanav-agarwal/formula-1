@@ -3330,17 +3330,115 @@ function tiltBlocked(){tilt.blocked=true;tilt.on=false;removeEventListener('devi
   const msg='Tilt steering is blocked: '+(WHY[tilt.why]||WHY.noevents)+' Touch-drag steering is on for now.';for(const id of['tiltWarn','tiltWarn2']){$(id).hidden=false;$(id).textContent=msg}
   banner('Tilt blocked','Open Pause to see why');applySet()}
 // ---------- audio ----------
-const audio={};
+// Nothing is recorded: the engine is built from its firing pulses. A 2026 F1 engine is a 90° V6 on a three-pin crank, so it fires at
+// 0, 90, 240, 330, 480 and 570° of each 720° cycle (eased a little towards even, as the turbo smooths it). The uneven gaps give the growl (order 1.5) under the main note (order 3 = rpm/20 Hz).
+// Loops at four engine speeds, on and off the throttle, play phase-locked and are crossfaded; rivals use the same loops, placed around the camera.
+const audio={},SND={on:[4600,6800,9300,12000],off:[6000,10500],shift:11900,idle:4300},
+  GTOP=[0,80,125,165,205,245,285,320,354],// km/h at the shift point in each gear
+  // each engine maker's own tone: [two resonances: Hz, dB], top-end dB, pitch trim
+  PUS={MER:[[520,3],[2300,3],0,1],FER:[[430,4],[1750,5],1.5,.992],RBP:[[610,4],[2700,3],1,1.006],HON:[[700,3],[3100,5],2,1.01],AUD:[[380,5],[1500,3],-1,.985]},
+  PUOF={MER:'MER',MCL:'MER',WIL:'MER',ALP:'MER',FER:'FER',HAA:'FER',CAD:'FER',RBR:'RBP',RB:'RBP',AST:'HON',AUD:'AUD'};
+// gear and engine speed from road speed, with hysteresis so the box doesn't hunt
+function gearTick(c){let g=c.gear||1;const s=c.v*3.6;while(g<8&&s>GTOP[g])g++;while(g>1&&s<GTOP[g-1]*.88)g--;c.gear=g;return Math.min(1.02,s/GTOP[g])}
+function engLoop(ac,rpm,load){
+  const sr=ac.sampleRate,n=Math.round(rpm/120),L=Math.round(n*120/rpm*sr),cyc=L/n,b=ac.createBuffer(1,L,sr),d=b.getChannelData(0),R=Math.random,
+    amp=[1,.84,1.06,.9,.97,.8],ang=[0,98,240,338,480,578],tau=(load?.2:.34)*sr/1000,len=Math.ceil(tau*11),echo=Math.round(sr*.00145);
+  for(let k=0;k<n;k++)for(let y=0;y<6;y++){// one exhaust pulse: sharp blowdown, turbulence riding on it, and its reflection from the end of the pipe
+    const at=(k+ang[y]/720+(R()-.5)*(load?.0055:.011))*cyc,i0=Math.ceil(at),f=i0-at,a=amp[y]*(1+(R()-.5)*(load?.26:.7))*(y%2?.93:1);
+    for(let j=0;j<len;j++){const u=(j+f)/tau,p=u*Math.exp(1-u)*a*(1+(R()-.5)*(load?1.15:1.6)),q=(i0+j+L)%L;d[q]+=p;d[(q+echo)%L]-=p*.42}}
+  // exhaust and bodywork resonances, run round the loop twice so it joins without a click
+  const pk=(f,Q,db)=>{const w=2*Math.PI*f/sr,A=Math.pow(10,db/40),al=Math.sin(w)/(2*Q),c=-2*Math.cos(w),a0=1+al/A;return[(1+al*A)/a0,c/a0,(1-al*A)/a0,c/a0,(1-al/A)/a0]},
+    hp=(f,Q)=>{const w=2*Math.PI*f/sr,c=Math.cos(w),al=Math.sin(w)/(2*Q),a0=1+al;return[(1+c)/2/a0,-(1+c)/a0,(1+c)/2/a0,-2*c/a0,(1-al)/a0]},
+    lp=(f,Q)=>{const w=2*Math.PI*f/sr,c=Math.cos(w),al=Math.sin(w)/(2*Q),a0=1+al;return[(1-c)/2/a0,(1-c)/a0,(1-c)/2/a0,-2*c/a0,(1-al)/a0]};
+  const rms=()=>{let s=0;for(let i=0;i<L;i++)s+=d[i]*d[i];return Math.sqrt(s/L)||1};
+  const filt=q=>{const src=d.slice();let x1=0,x2=0,y1=0,y2=0;for(let r=0;r<2;r++)for(let i=0;i<L;i++){const x=src[i],y=q[0]*x+q[1]*x1+q[2]*x2-q[3]*y1-q[4]*y2;x2=x1;x1=x;y2=y1;y1=y;if(r)d[i]=y}};
+  filt(hp(110,.7));filt(pk(290,1.4,5));filt(pk(880,1.8,4));filt(pk(2400,1.5,load?6:1));filt(pk(5200,1.2,load?3:-3));filt(lp(load?9000:4200,.7));
+  let g=(load?.62:.5)/rms();for(let i=0;i<L;i++)d[i]=Math.tanh(d[i]*g);g=.2/rms();for(let i=0;i<L;i++)d[i]*=g;return b}
+// an engine: loops into one gain. set() moves them together, so their firing pulses stay in step and never beat against each other
+function makeEngine(ac,out,ons,offs){const E={g:ac.createGain(),s:[]};E.g.gain.value=0;E.g.connect(out);
+  const add=(R,b,on)=>{const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;s.loop=true;s.playbackRate.value=SND.idle/R;g.gain.value=0;s.connect(g);g.connect(E.g);E.s.push({s,g,R,on})};
+  ons.forEach(i=>add(SND.on[i],audio.lon[i],1));offs.forEach(i=>add(SND.off[i],audio.loff[i],0));const t=ac.currentTime+.02;for(const o of E.s)o.s.start(t);
+  E.set=(t,rpm,load,tc,snap)=>{for(const on of[1,0]){const b=E.s.filter(o=>o.on===on);let k=0;while(k<b.length-2&&rpm>b[k+1].R)k++;const f=b[1]?clamp((rpm-b[k].R)/(b[k+1].R-b[k].R),0,1):0;
+      b.forEach((o,i)=>{const w=(i===k?1-f:i===k+1?f:0)*(on?load:(1-load)*.8);
+        if(snap){o.s.playbackRate.cancelScheduledValues(t);o.s.playbackRate.setValueAtTime(rpm/o.R,t)}else o.s.playbackRate.setTargetAtTime(rpm/o.R,t,tc);
+        if(Math.abs(w-(o.w??-1))>.004){o.w=w;o.g.gain.setTargetAtTime(w,t,.018)}})}};
+  return E}
+const bq=(ac,type,f,Q,g)=>{const b=ac.createBiquadFilter();b.type=type;b.frequency.value=f;if(Q!=null)b.Q.value=Q;if(g!=null)b.gain.value=g;return b},
+  gn=(ac,v,to)=>{const g=ac.createGain();g.gain.value=v;if(to)g.connect(to);return g};
+function buildAudio(ac){const A=audio;A.ac=ac;A.lon=SND.on.map(r=>engLoop(ac,r,1));A.loff=SND.off.map(r=>engLoop(ac,r,0));
+  // car sounds → duck (under the radio) → master → limiter; the radio has its own way in, so the engine never pumps it
+  A.lim=ac.createDynamicsCompressor();A.lim.threshold.value=-9;A.lim.knee.value=6;A.lim.ratio.value=12;A.lim.attack.value=.003;A.lim.release.value=.18;A.lim.connect(ac.destination);
+  A.master=gn(ac,0,A.lim);A.notch=bq(ac,'peaking',1700,.7,0);A.notch.connect(A.master);A.duck=gn(ac,1,A.notch);A.rad=gn(ac,1,A.lim);
+  const nb=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;A.nb=nb;
+  // echo off walls, grandstands and the Monaco tunnel
+  const il=Math.round(ac.sampleRate*1.3),ir=ac.createBuffer(2,il,ac.sampleRate);for(let c=0;c<2;c++){const r=ir.getChannelData(c);let y=0;for(let i=0;i<il;i++){const t=i/ac.sampleRate,x=(Math.random()*2-1)*Math.exp(-t*4.6)*(t<.012?0:1);y+=(x-y)*(.55-.35*Math.min(1,t));r[i]=y}}
+  const cv=ac.createConvolver();cv.buffer=ir;cv.connect(A.duck);A.send=gn(ac,.04,cv);
+  // your car
+  A.bus=gn(ac,1,A.duck);A.bus.connect(A.send);A.lp=bq(ac,'lowpass',6000,.5);A.lp.connect(A.bus);A.e1=bq(ac,'peaking',520,1,3);A.e2=bq(ac,'peaking',2300,1,3);A.e3=bq(ac,'highshelf',5000,null,0);A.e1.connect(A.e2);A.e2.connect(A.e3);A.e3.connect(A.lp);
+  A.eng=makeEngine(ac,A.e1,[0,1,2,3],[0,1]);A.rpm=SND.idle;A.load=0;A.cut=0;A.boost=0;A.sh=0;A.tk=0;
+  const osc=(type,f)=>{const o=ac.createOscillator(),g=gn(ac,0,A.bus);o.type=type;o.frequency.value=f;o.connect(g);o.start();return{f:o.frequency,g:g.gain}},
+    noise=(type,f,Q,to)=>{const s=ac.createBufferSource(),b=bq(ac,type,f,Q),g=gn(ac,0,to||A.bus);s.buffer=nb;s.loop=true;s.connect(b);b.connect(g);s.start(0,Math.random()*1.9);return{f:b.frequency,g:g.gain}};
+  A.turbo=osc('sine',6000);A.mesh=osc('triangle',4000);A.mgu=osc('triangle',1500);A.air=noise('bandpass',700,.5);A.tyre=noise('bandpass',1050,2.4);A.road=noise('lowpass',240,.6);A.scrape=noise('bandpass',2900,.9);A.crowd=noise('bandpass',850,.7);
+  A.kerb=osc('sawtooth',80);
+  // rivals: a few engine voices handed to whoever is nearest
+  A.riv=[];for(let k=0;k<(TOUCH?4:6);k++){const v={c:null,f:0};v.out=gn(ac,0);v.pan=ac.createStereoPanner?ac.createStereoPanner():gn(ac,1);v.out.connect(v.pan);v.pan.connect(A.duck);v.pan.connect(A.send);v.lp=bq(ac,'lowpass',5000,.4);v.lp.connect(v.out);v.e2=bq(ac,'peaking',2300,1,3);v.e2.connect(v.lp);v.e1=bq(ac,'peaking',520,1,3);v.e1.connect(v.e2);
+    v.e=makeEngine(ac,v.e1,[1,3],[1]);v.e.g.gain.value=1;v.s={rpm:SND.idle,load:0,cut:0,dop:1};A.riv.push(v)}
+  // the radio's carrier noise: a 300–3400 Hz channel that only opens while someone talks
+  const rs=ac.createBufferSource(),h=bq(ac,'highpass',420,.7),l=bq(ac,'lowpass',3200,.9);A.hiss=gn(ac,0,A.rad);rs.buffer=nb;rs.loop=true;rs.connect(h);h.connect(l);l.connect(A.hiss);rs.start()}
+function burst(v,dl,type,f,Q,len,to){const A=audio,ac=A.ac,t=ac.currentTime+(dl||0),s=ac.createBufferSource(),b=bq(ac,type,f,Q),g=ac.createGain();s.buffer=A.nb;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0006,t+len);s.connect(b);b.connect(g);g.connect(to||A.bus);s.start(t,Math.random()*1.5);s.stop(t+len+.02)}
+// a wheel gun: the motor spins up, hammers, stops
+function wheelGun(dl,v){const ac=audio.ac,t=ac.currentTime+dl,o=ac.createOscillator(),g=gn(ac,0,audio.bus);o.type='sawtooth';o.frequency.setValueAtTime(260,t);o.frequency.linearRampToValueAtTime(940,t+.09);o.frequency.linearRampToValueAtTime(700,t+.26);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.16,t+.02);g.gain.setValueAtTime(v*.16,t+.22);g.gain.linearRampToValueAtTime(0,t+.28);o.connect(g);o.start(t);o.stop(t+.3);for(let k=0;k<9;k++)burst(v*.5,dl+.05+k*.022,'bandpass',3300,1.6,.02)}
+// what the engine is doing: speed and load for one car. Shifts cut the ignition for a moment; downshifts get a blip
+function engState(c,s,dt,thr,trim){const g0=c.gear||1,r=gearTick(c),g=c.gear;let want=Math.max(r*SND.shift,SND.idle),tc=.014;
+  if(g!==g0){if(g>g0){s.cut=.045;s.up=1}else{s.blip=.07;s.dn=1}}
+  if(raceState==='lights'){const ready=lightsT>1.6;want=c===car?SND.idle+thr*5600+(thr>.6?Math.sin(time*7.3)*260:0):ready?9300+Math.sin(time*3.1+(c.pref||0)*9)*700:SND.idle+Math.max(0,Math.sin(time*2.3+(c.pref||0)*7))**6*4200;thr=c===car?thr:ready?.55:.25;tc=.07}
+  else if(c.pit==='stop'){const go=(c.pitT??9)<.9;want=go?9000:SND.idle;thr=go?.5:0;tc=.12}
+  else if(g===1&&thr>.3&&r<.75){want=Math.max(want,8300+r*2400);tc=.05}// clutch still slipping off the line
+  if(want>SND.shift*.995||(c===car&&raceState==='lights'&&thr>.95)){s.lim=(s.lim||0)+dt;if(s.lim%.03<.011)thr*=.35}// rev limiter
+  const lim=c.pit&&c.pit!=='stop'&&c.v>19&&thr>.05;if(lim){s.pl=(s.pl||0)+dt;if(s.pl%.055<.024)thr*=.2}// pit limiter: cutting cylinders
+  if(s.cut>0){s.cut-=dt;thr*=.12}if(s.blip>0){s.blip-=dt;thr=Math.max(thr,.75)}
+  if(s.rpm==null)s.rpm=want;s.rpm+=(want-s.rpm)*(1-Math.exp(-dt/(tc+.012)));s.load+=(thr-s.load)*(1-Math.exp(-dt/(thr<s.load?.03:.022)));
+  return s.rpm*trim*(1+.0022*Math.sin(time*13.7+(c.pref||0)*5)+.0016*Math.sin(time*31.3))}
+function puTone(v,team){const p=PUS[PUOF[team]]||PUS.MER;v.e1.frequency.value=p[0][0];v.e1.gain.value=p[0][1];v.e2.frequency.value=p[1][0];v.e2.gain.value=p[1][1];if(v.e3)v.e3.gain.value=p[2];v.trim=p[3]}
+function sndTick(dt){const A=audio;if(!A.eng){gearTick(car);return}const ac=A.ac,t=ac.currentTime,on=SET.sound&&state==='play',vol=(SET.vol??80)/100,set=(p,v,tc)=>p.setTargetAtTime(v,t,tc||.04);dt=clamp(dt,.001,.05);
+  set(A.master.gain,on?vol*.95:0,on?.08:.05);if(!on){gearTick(car);return}
+  // the radio: engines drop and a hole opens in the voice range while the engineer talks
+  const talk=A.talk&&time<A.talkTo;if(talk!==A.tw){A.tw=talk;set(A.duck.gain,talk?.36:1,talk?.05:.28);set(A.notch.gain,talk?-7:0,talk?.05:.28)}
+  if(A.team!==car.team){A.team=car.team;puTone(A,car.team)}
+  const cam=SET.cam,ext=PITCAM,chase=cam==='chase'&&!ext,v=car.v,sf=surfAt(car),s=A,rpm=engState(car,s,dt,car.out?0:thrK,A.trim),q=s.rpm/SND.shift;
+  A.eng.set(t,rpm,s.load,.012);set(A.eng.g.gain,car.out?0:(.2+.8*s.load)*(.5+.5*q)*(ext?.55:chase?.8:.9),.015);set(A.lp.frequency,(chase||ext?1900:2600)+s.load*(chase||ext?6500:9500)*(.4+.6*q),.03);
+  if(s.up){s.up=0;burst(.22,.03,'bandpass',900,.8,.07)}if(s.dn){s.dn=0;burst(.18,.02,'bandpass',420,.9,.06);if(q>.7&&Math.random()<.5)burst(.3,.07+Math.random()*.05,'bandpass',300,.8,.09)}
+  // overrun pops just after lifting at high revs
+  if(thrK>.5)s.was=.35;else if(s.was>0){s.was-=dt;if(q>.72&&Math.random()<dt*9)burst(.16+Math.random()*.2,0,'bandpass',260+Math.random()*260,.8,.05+Math.random()*.05)}
+  // turbo spool (lags the throttle, no MGU-H to hold it up any more), gear mesh, MGU-K
+  const bt=s.load*q;A.boost+=(bt-A.boost)*(1-Math.exp(-dt/(bt>A.boost?.35:.5)));set(A.turbo.f,4200+A.boost*5200,.05);set(A.turbo.g,car.out?0:.011*A.boost*(chase?.6:1),.05);
+  set(A.mesh.f,s.rpm/60*21,.02);set(A.mesh.g,car.out?0:(chase||ext?.006:.018)*Math.min(1,v/30)*(.5+.5*s.load),.04);
+  const kw=car.out?0:brakeK>.15&&v>18&&(car.bat??1)<.999?brakeK*.034:car.boosting?.02:0;set(A.mgu.f,700+v*34,.03);set(A.mgu.g,kw*(chase||ext?.6:1),.05);
+  set(A.air.f,380+v*13,.1);set(A.air.g,(chase?.1:.17)*Math.pow(v/90,2)*(ext?.3:1),.08);set(A.road.g,sf?Math.min(1,v/25)*(sf===2?1.5:.9):.1*Math.min(1,v/60),.05);
+  const sq=Math.max(car.slide||0,brakeK>.95&&v>20?.12:0)*Math.min(1,v/18);set(A.tyre.f,820+v*6+sq*260,.05);set(A.tyre.g,sf?0:Math.min(.5,sq*.75),.04);
+  const onK=!car.pit&&!sf&&Math.abs(car.lat)+.9>HWI[car.idx]&&Math.abs(KA[car.idx])>.003&&v>8;set(A.kerb.f,clamp(v/.55,20,160),.02);set(A.kerb.g,onK?.11:0,.02);
+  set(A.scrape.g,wallT>0&&v>3?Math.min(.5,v/60):0,.03);if(shake>A.sh+.12){const J=shake;burst(.9*J,0,'lowpass',170,.8,.22);burst(.7*J,0,'bandpass',1500,.5,.16);burst(.35*J,.04,'bandpass',4200,.7,.3)}A.sh=shake;
+  const ds=Math.abs(((car.idx-START_I+N+N/2)%N)-N/2)*DS;set(A.crowd.g,(ds<500?(1-ds/500)*(raceState==='lights'?.05:raceState==='done'?.11:.018):0)+(raceState==='done'?.02:0),.4);
+  set(A.send.gain,INTUN[car.idx]?.42:ds<250?.09:STREET?.11:.035,.12);
+  if(car.pit==='stop'&&!car.sg){const e=(car.pitE||0)-(car.pitHold||0);if(e<s.pe)s.pg=0;s.pe=e;if(!s.pg&&e>.12){s.pg=1;for(let k=0;k<4;k++)wheelGun(Math.random()*.1,.5)}if(s.pg===1&&e>PC.d-.1){s.pg=2;for(let k=0;k<4;k++)wheelGun(Math.random()*.12,.5)}}else{s.pg=0;s.pe=-9}
+  // the others, thirty times a second
+  A.tk+=dt;if(A.tk<.03)return;rivTick(Math.min(A.tk,.06),t);A.tk=0}
+function rivTick(dt,t){const A=audio,L=camera.position,e=camera.matrixWorld.elements,lv=PITCAM?0:car.v,lx=Math.cos(car.h)*lv,lz=Math.sin(car.h)*lv,near=[];
+  for(const c of ai){if(c.gone||c.out)continue;c.sd=Math.hypot(c.x-L.x,c.z-L.z);if(c.sd<420)near.push(c)}near.sort((a,b)=>a.sd-b.sd);const n=A.riv.length;
+  // keep a voice on its car until the car is clearly out of the nearest few: no flicker between two at the same distance
+  for(const v of A.riv){if(!v.c)continue;const k=near.indexOf(v.c);if(k<0||k>n){if(!v.f)v.out.gain.setTargetAtTime(0,t,.04);v.f+=dt;if(v.f>.16){v.c=null;v.f=0}}else v.f=0}
+  for(let k=0;k<Math.min(n,near.length);k++){const c=near[k];if(A.riv.some(v=>v.c===c))continue;const v=A.riv.find(v=>!v.c);if(!v)break;v.c=c;v.f=0;v.neu=true;v.s={rpm:null,load:.5,cut:0,dop:1,v:c.v,a:0};puTone(v,c.team)}
+  for(const v of A.riv){const c=v.c;if(!c||v.f)continue;const s=v.s,a=(c.v-s.v)/dt;s.v=c.v;s.a+=(clamp(a,-60,30)-s.a)*Math.min(1,dt*12);
+    const thr=s.a>1.5||(s.a>-1.5&&c.v>55)?1:s.a<-5?0:clamp(.45+s.a*.2,0,1),rpm=engState(c,s,dt,thr,v.trim),dx=L.x-c.x,dz=L.z-c.z,d=Math.max(1,Math.hypot(dx,dz,L.y-.5)),ux=dx/d,uz=dz/d,hx=Math.cos(c.h),hz=Math.sin(c.h);
+    // Doppler at 343 m/s, louder and brighter behind the exhaust than in front of the nose, duller with distance
+    const dop=clamp((343-(lx*ux+lz*uz))/(343-(hx*ux+hz*uz)*c.v),.6,1.6);s.dop+=(dop-s.dop)*Math.min(1,dt*18);const bk=-(hx*ux+hz*uz),q=s.rpm/SND.shift;
+    v.e.set(t,rpm*s.dop,s.load,.03,v.neu);const gv=13/(9+d)*(.66+.34*bk)*(.28+.72*s.load)*(.5+.5*q)*.88;v.out.gain.setTargetAtTime(gv,t,v.neu?.06:.035);
+    v.lp.frequency.setTargetAtTime(clamp(13000/(1+d/55)*(.62+.38*bk)*(.35+.65*s.load),350,14000),t,.05);if(v.pan.pan)v.pan.pan.setTargetAtTime(clamp(-(ux*e[0]+uz*e[2])*.85*Math.min(1,d/4),-1,1),t,.04);v.neu=false}}
 function startAudio(){
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
-  try{if(!audio.ac){const ac=new(window.AudioContext||window.webkitAudioContext)();
-      const comp=ac.createDynamicsCompressor(),g=ac.createGain(),f=ac.createBiquadFilter(),mix=ac.createGain();
-      const o1=ac.createOscillator(),o2=ac.createOscillator(),o3=ac.createOscillator();o1.type='sawtooth';o2.type='square';o3.type='sawtooth';o3.detune.value=14;
-      const g2=ac.createGain();g2.gain.value=.35;const g3=ac.createGain();g3.gain.value=.5;
-      o1.connect(mix);o2.connect(g2);g2.connect(mix);o3.connect(g3);g3.connect(mix);mix.connect(f);f.type='lowpass';f.Q.value=2;f.frequency.value=3000;f.connect(g);g.gain.value=0;g.connect(comp);comp.connect(ac.destination);
-      o1.start();o2.start();o3.start();Object.assign(audio,{ac,o1,o2,o3,f,g})}
+  try{if(!audio.ac)buildAudio(new(window.AudioContext||window.webkitAudioContext)());
     const ac=audio.ac;if(ac.state!=='running')ac.resume();
-    const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(0)}catch(e){}}
+    const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(0)}catch(e){console.warn(e)}}
 for(const ev of['pointerdown','touchend','keydown'])addEventListener(ev,()=>{if(state==='play'&&SET.sound&&(!audio.ac||audio.ac.state!=='running'))startAudio()},{capture:true,passive:true});
 
 // ---------- state ----------
@@ -3394,22 +3492,39 @@ function banner(a,b){B={a,b:b||'',t:2.6}}
 let RADIO=null,radioQ=[],speakUntil=0;
 function kickAudio(){
   try{if(audio.ac&&audio.ac.state!=='running'&&SET.sound&&state==='play'){const p=audio.ac.resume();if(p&&p.catch)p.catch(()=>{})}}catch(e){}}
-function radioBeep(){try{if(!audio.ac||!SET.sound||audio.ac.state!=='running')return;const ac=audio.ac,t=ac.currentTime,v=.05*(SET.vol??80)/80;
-  for(const [d,f] of [[0,1150],[.11,1450]]){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(v,t+d+.01);g.gain.setValueAtTime(v,t+d+.07);g.gain.linearRampToValueAtTime(0,t+d+.09);o.connect(g);g.connect(ac.destination);o.start(t+d);o.stop(t+d+.12)}}catch(e){}}
-let engVoice=null;function pickVoice(){try{const vs=speechSynthesis.getVoices();engVoice=vs.find(v=>/en-GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null}catch(e){}}
+const audOn=()=>audio.ac&&SET.sound&&audio.ac.state==='running';
+// the channel opens with a short tone and carrier noise, and closes with a squelch tail
+function radioBeep(){try{if(!audOn()||!audio.rad)return;const ac=audio.ac,t=ac.currentTime,v=.07*(SET.vol??80)/80,o=ac.createOscillator(),g=gn(ac,0,audio.rad);o.type='triangle';o.frequency.value=1320;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.setValueAtTime(v,t+.085);g.gain.linearRampToValueAtTime(0,t+.1);o.connect(g);o.start(t);o.stop(t+.12)}catch(e){}}
+function radioNet(on){audio.talk=on;try{if(!audio.hiss||!audOn())return;const t=audio.ac.currentTime,v=(SET.vol??80)/80;audio.hiss.gain.cancelScheduledValues(t);
+  if(on){burst(.05*v,0,'bandpass',2100,.8,.03,audio.rad);audio.hiss.gain.setTargetAtTime(.011*v,t,.02)}else{audio.hiss.gain.setTargetAtTime(.034*v,t,.008);audio.hiss.gain.setTargetAtTime(0,t+.09,.014)}}catch(e){}}
+// the clearest British voice this device has; online voices only when there is a connection
+let engVoice=null;function pickVoice(){try{const on=navigator.onLine!==false,vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)&&(on||v.localService)),sc=v=>(/en[-_]GB/i.test(v.lang)?40:/en[-_](IE|AU)/i.test(v.lang)?20:0)+(/natural|neural|premium|enhanced|siri/i.test(v.name)?30:0)+(/ryan|thomas|daniel|george|arthur|oliver|jamie|uk english male|\bmale|david|mark|guy|alex/i.test(v.name)?25:0)-(/eloquence|novelty|whisper|bells|zarvox|grandpa|rocko|eddy|reed/i.test(v.name)?60:0);
+  engVoice=vs.sort((a,b)=>sc(b)-sc(a))[0]||null}catch(e){}}
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
-function speak(t,force){if(!SET.voice||!window.speechSynthesis||(state!=='play'&&!force))return;
-  try{if(speechSynthesis.paused)speechSynthesis.resume();if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();const say=t.replace(/·/g,',').replace(/(\d+)\.(\d+) s\b/g,'$1 point $2 seconds').replace(/(\d+) s\b/g,'$1 seconds').replace(/\bT(\d+)\b/g,'Turn $1').replace(/\bP(\d+)\b/g,'P $1').replace(/\bVSC\b/g,'V S C');
-    const u=new SpeechSynthesisUtterance(say);u.lang=engVoice?engVoice.lang:'en-GB';if(engVoice)u.voice=engVoice;u.volume=1;u.rate=1.08;u.pitch=.95;speakUntil=time+2+say.length*.075;
+// how an engineer would say it: "one thirty-two point four", "gap one point three", "Turn 5"
+const sayLen=t=>t.replace(/\d/g,'00000').length;// digits take as long as about five letters
+const radioSay=t=>t.replace(/·/g,',').replace(/\b0\.(\d)/g,'point $1').replace(/–/g,' to ').replace(/\b(\d+):0(\d)\.(\d)\d*/g,'$1, oh $2 point $3').replace(/\b(\d+):(\d\d)\.(\d)\d*/g,'$1 $2 point $3').replace(/(\d+)\.(\d+) s\b/g,'$1 point $2 seconds').replace(/(\d+)\.(\d+)/g,'$1 point $2').replace(/(\d+) s\b/g,'$1 seconds').replace(/\bT(\d+)\b/g,'Turn $1').replace(/\bP(\d+)\b/g,'P $1').replace(/\bVSC\b/g,'V S C').replace(/(\d)%/g,'$1 percent');
+// Pit-wall pace is about 190 words a minute (15 letters a second). Every device's voice runs at its own speed, so time each message and correct the next one.
+const VPACE={cps:(()=>{try{return clamp(+localStorage.getItem('lvf1cps')||10.5,7,16)}catch(e){return 10.5}})()};
+function utter(t,pri){const u=new SpeechSynthesisUtterance(t);u.lang=engVoice?engVoice.lang:'en-GB';if(engVoice)u.voice=engVoice;u.volume=1;u.rate=clamp((pri>=2?16.2:15)/VPACE.cps,.95,1.75);u.pitch=.96;return u}
+function speak(t,force,pri){if(!SET.voice||!window.speechSynthesis||(state!=='play'&&!force))return;
+  try{if(speechSynthesis.paused)speechSynthesis.resume();if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();const say=radioSay(t),u=utter(say,pri||1);let t0=0,done=false;speakUntil=time+2.5+sayLen(say)*.1;audio.talkTo=speakUntil;speak.u=u;
     // iPhone pauses web audio while it speaks: wake the engine again during and after the message
-    u.onstart=()=>{setTimeout(kickAudio,200);setTimeout(kickAudio,800)};u.onend=u.onerror=()=>{speakUntil=0;kickAudio();setTimeout(kickAudio,250);setTimeout(kickAudio,900)};speechSynthesis.speak(u)}catch(e){}}
-function showRadio(m){RADIO=m;try{rcAll.unshift('Engineer · '+m.t)}catch(e){}radioBeep();setTimeout(()=>speak(m.t),240)}
-function radio(t,pri){pri=pri||1;const m={t,pri,life:Math.min(9,3.5+t.length*.05)};
-  if(RADIO&&RADIO.life>1.2&&pri<=RADIO.pri){if(radioQ.length<3&&!radioQ.some(q=>q.t===t))radioQ.push(m);return}
-  if(pri>=2)radioQ=radioQ.filter(q=>q.pri>=2);showRadio(m)}
+    u.onstart=()=>{if(speak.u!==u)return;t0=performance.now();if(!force)radioNet(true);setTimeout(kickAudio,200);setTimeout(kickAudio,800)};
+    const end=ok=>{if(done)return;done=true;if(speak.u!==u)return;speakUntil=0;radioGap=time+1.1;if(!force)radioNet(false);if(ok&&t0&&say.length>28&&state==='play'){const c=sayLen(say)/((performance.now()-t0)/1000)/u.rate;if(c>5&&c<25){VPACE.cps=clamp(VPACE.cps*.5+c*.5,7,16);try{localStorage.setItem('lvf1cps',VPACE.cps.toFixed(2))}catch(e){}}}
+      kickAudio();setTimeout(kickAudio,250);setTimeout(kickAudio,900)};u.onend=()=>end(true);u.onerror=()=>end(false);speechSynthesis.speak(u)}catch(e){radioNet(false)}}
+let radioGap=0;
+function showRadio(m){RADIO=m;m.life=Math.min(9,3+m.t.length*.05);try{rcAll.unshift('Engineer · '+m.t)}catch(e){}radioBeep();setTimeout(()=>speak(m.t,false,m.pri),130)}
+// Engineers talk when the driver can listen: routine messages wait for a calm moment, and are dropped once they are old news. Urgent ones cut in.
+const radioCalm=()=>brakeK<.15&&Math.abs(car.stShow||0)<.3&&(car.slide||0)<.1&&contactT<=0&&!(raceState==='race'&&raceT<9&&!car.lap);
+function radio(t,pri){pri=pri??1;const m={t,pri,t0:time};
+  if(pri<2||(RADIO&&RADIO.pri>=2&&(time<speakUntil||RADIO.life>2.5))){if(!radioQ.some(q=>q.t===t)){radioQ.push(m);if(radioQ.length>4){radioQ.sort((a,b)=>b.pri-a.pri);radioQ.pop()}}return}
+  radioQ=radioQ.filter(q=>q.pri>=1);showRadio(m)}
 let audioChk=0;
-function radioTick(dt){if(RADIO){RADIO.life-=dt;if(RADIO.life<=0)RADIO=null}
-  if(!RADIO&&radioQ.length&&time>speakUntil){radioQ.sort((a,b)=>b.pri-a.pri);showRadio(radioQ.shift())}
+function radioTick(dt){if(RADIO){RADIO.life-=dt;if(audio.talk&&time<speakUntil)RADIO.life=Math.max(RADIO.life,.8);if(RADIO.life<=0)RADIO=null}
+  radioQ=radioQ.filter(q=>q.pri>0||time-q.t0<14);
+  if(radioQ.length&&time>speakUntil&&time>radioGap&&(!RADIO||RADIO.life<.8||(SET.voice&&window.speechSynthesis&&speak.u&&!audio.talk&&RADIO.life<2.5))){radioQ.sort((a,b)=>b.pri-a.pri||a.t0-b.t0);const q=radioQ[0];if(q.pri>1||radioCalm()||time-q.t0>(q.pri?3:7))showRadio(radioQ.shift())}
   audioChk-=dt;if(audioChk<=0){audioChk=.5;if(audio.ac&&audio.ac.state!=='running')kickAudio()}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)kickAudio()});
 
@@ -3428,6 +3543,7 @@ function planStrategy(L,f){f=f||1.15;let best=null;const consider=p=>{if(!best||
     for(const b of 'SMH')for(let k=1;k<L;k++){if(rule2()&&a===b)continue;consider({a,stops:[[k,b]],c:stint(a,k,0,f)+PITLOSS+stint(b,L-k,0,f)})}
     if(L>=8)for(const b of 'SMH')for(const c2 of 'SMH'){if(rule2()&&a===b&&b===c2)continue;for(let k=2;k<L-1;k++)for(let k2=k+2;k2<L;k2++)consider({a,stops:[[k,b],[k2,c2]],c:stint(a,k,0,f)+stint(b,k2-k,0,f)+stint(c2,L-k2,0,f)+2*PITLOSS})}}
   return best}
+const sur=c=>c&&c.name?c.name.split(' ').slice(1).join(' '):c?c.code:'';// surname, as engineers say it
 function planText(p){if(!p.stops.length)return CN[p.a]+' to the flag, no stop';if(p.stops.length===1)return 'one stop: '+CN[p.a]+' to the end of lap '+p.stops[0][0]+', then '+CN[p.stops[0][1]];
   return 'two stops: '+CN[p.a]+' to lap '+p.stops[0][0]+', '+CN[p.stops[0][1]]+' to lap '+p.stops[1][0]+', then '+CN[p.stops[1][1]]}
 // live decision, counted from the end of the lap you are on
@@ -3445,31 +3561,31 @@ function engGaps(){const me=prog(car),vA=LEN/(isFinite(lastLap)?lastLap:100);let
 function engineerStart(){car.engOn=false;if(!SET.eng||!isRace())return;const pl=planStrategy(SET.laps,1.15);car.engOn=true;car.engPlan=pl;car.tyre=pl.a;car.used=new Set([pl.a]);try{setBand(car)}catch(e){}
   car.next=pl.stops.length?pl.stops[0][1]:(pl.a==='S'?'M':'S');car.engTarget=pl.stops.length?pl.stops[0][0]:0;car.engArmed=false;car.engSkip=-99;car.engLap=-99;car.engEval=-99;car.engSaid={};car.engTyreOverride=false;
   car.engF=1.15;car.engW0=null;car.engDmg=0;car.engPen=0;car.engPos=car.myGrid||0;car.engVsc=false;car.engDone=false;radioQ=[];RADIO=null;
-  setTimeout(()=>{radio('Radio check. Plan A is '+planText(pl)+'. I’ll call you in. Remember: '+((car.T||TEAMS.RBR).w[0]||'').toLowerCase()+'.',1);if(SET.form)radio('Formation lap. Weave and brake hard to get heat in the tyres. No overtaking.',0)},900)}
+  setTimeout(()=>{radio('Radio check. Plan A, '+planText(pl)+'.',1);if(SET.form)radio('Formation lap. Big brake warming, get heat in the tyres.',1);else radio('Reminder, '+((car.T||TEAMS.RBR).w[0]||'').toLowerCase()+'.',0)},900)}
 function engineer(dt){if(!car.engOn||!SET.eng||!isRace())return;const said=car.engSaid,once=(k,t,p)=>{if(said[k])return;said[k]=1;radio(t,p)};
   if(raceState==='done'){if(!car.engDone){car.engDone=true;const g=engGaps();radio(car.out?'Unlucky. Box, box, we’ll look at the car.':car.dsq?'We’ve been disqualified. Sorry mate.':'Chequered flag! '+(g.p===1?'You win the '+TRK.gp+'! Get in there!':'P'+g.p+'. '+(g.p<=3?'Podium! Great job.':g.p<=10?'Points today, good work.':'We’ll go again.')),2)}return}
   if(raceState!=='race'||car.out)return;
   const left=RL-car.lap,frac=car.idx/N,g=engGaps();
-  if(car.pit){car.engArmed=false;if(car.pit==='out')once('out'+car.stops,'Good stop. '+TY[car.tyre].n+'s on, bring them in for a lap. '+(left>0?left+' to go.':''));car.engW0=null;return}
+  if(car.pit){car.engArmed=false;if(car.pit==='out')once('out'+car.stops,'Good stop. '+TY[car.tyre].n+'s on, bring them in gently.'+(left>0?' '+left+' to go.':''));car.engW0=null;return}
   // ---- events
   if(redMode)return;
-  if(scMode&&!car.engSC){car.engSC=true;car.engSCn=(car.engSCn||0)+1;radio('Safety Car, Safety Car. Close up to the queue, no overtaking.',2);car.engEval=-99}if(!scMode&&car.engSC){car.engSC=false}
-  if(scMode==='in')once('scin'+car.engSCn,'Safety Car in this lap. Tyres and brakes up to temperature.',1);
-  if(scMode==='restart')once('scrs'+car.engSCn,scLeader()===car?'You lead. Control the pace and go when you want before the line.':'Stay close. No overtaking until the control line.',1);
-  if(car.punct&&!car.box&&!car.pit){car.box=true;car.engArmed=true;radio('Puncture! Box, box. Bring it in carefully, keep it off the kerbs.',2)}
-  if(car.meat&&!car.box&&!car.pit){car.box=true;car.engArmed=true;radio('Box, box. Black and orange flag, we have to fix the car this lap.',2)}
-  {const ya=yAt((car.idx+Math.round(450/DS))%N);if(ya&&ya.dbl){car.engY=car.engY||new WeakSet();if(!car.engY.has(ya)){car.engY.add(ya);radio('Double yellows at '+turnName(ya.i)+'. Slow right down, no overtaking.',1)}}}
-  if(vscT>0&&!car.engVsc){car.engVsc=true;radio('VSC, VSC. Slow down and keep the delta positive. No overtaking.',2);car.engEval=-99}if(vscT<=0&&car.engVsc){car.engVsc=false;if(!scMode&&!redMode)radio('VSC ending. Get ready to push.',1)}
+  if(scMode&&!car.engSC){car.engSC=true;car.engSCn=(car.engSCn||0)+1;radio('Safety Car, Safety Car. Catch the queue, no overtaking.',2);car.engEval=-99}if(!scMode&&car.engSC){car.engSC=false}
+  if(scMode==='in')once('scin'+car.engSCn,'Safety Car in this lap. Tyres and brakes, get them hot.',1);
+  if(scMode==='restart')once('scrs'+car.engSCn,scLeader()===car?'You control the restart. Go when you’re ready.':'Stay close. No overtaking before the line.',1);
+  if(car.punct&&!car.box&&!car.pit){car.box=true;car.engArmed=true;radio('Puncture. Box, box. Keep it off the kerbs.',2)}
+  if(car.meat&&!car.box&&!car.pit){car.box=true;car.engArmed=true;radio('Box, box. Black and orange flag, we need to fix the car.',2)}
+  {const ya=yAt((car.idx+Math.round(450/DS))%N);if(ya&&ya.dbl){car.engY=car.engY||new WeakSet();if(!car.engY.has(ya)){car.engY.add(ya);radio('Double yellow, '+turnName(ya.i)+'. Big lift, no overtaking.',1)}}}
+  if(vscT>0&&!car.engVsc){car.engVsc=true;radio('VSC, VSC. Keep the delta positive.',2);car.engEval=-99}if(vscT<=0&&car.engVsc){car.engVsc=false;if(!scMode&&!redMode)radio('VSC ending. Be ready to push.',1)}
   if((car.dmg||0)-car.engDmg>.04||dmgLoss(car)-(car.engDL||0)>.3){car.engDmg=car.dmg;car.engDL=dmgLoss(car);const loss=dmgLoss(car),r=engDecide(),nr=engDecide({d:0}),s=loss.toFixed(1)+' s a lap';
-    let t;if(engShouldBox(r,nr)&&!boxNowWins(nr))t='Damage: '+dmgDesc(car)+'. It’s costing about '+s+'. We’ll box this lap to fix it.';
-    else if(r.best.k>0||(r.best.k===0&&!boxNowWins(nr)&&r.later&&r.later.k>0)){const kk=r.best.k>0?r.best.k:r.later.k;t='Damage: '+dmgDesc(car)+'. About '+s+'. Not worth an extra stop, we’ll fix it at your stop in '+kk+' lap'+(kk>1?'s':'')+'.'}
-    else if(boxNowWins(nr))t='Damage: '+dmgDesc(car)+'. About '+s+'. We were boxing anyway, we’ll fix it this lap.';
-    else t='Damage: '+dmgDesc(car)+'. Only about '+s+'. Not worth a '+PITLOSS+' s stop with '+left+' laps left. Stay out.';
-    if(car.dmg>.6)t+=' Careful, another hit could finish the car.';radio(t,2);car.engEval=-99}
-  if((car.pen||0)>car.engPen){radio('We have a '+car.pen+' second penalty. '+(engDecide().best.k>=0?'We’ll serve it at the stop.':'It’ll be added to your race time.'),2)}car.engPen=car.pen||0;
+    let t;if(engShouldBox(r,nr)&&!boxNowWins(nr))t='We see damage: '+dmgDesc(car)+'. Box this lap, we’ll fix it.';
+    else if(r.best.k>0||(r.best.k===0&&!boxNowWins(nr)&&r.later&&r.later.k>0)){const kk=r.best.k>0?r.best.k:r.later.k;t='We see damage: '+dmgDesc(car)+'. About '+s+'. We’ll fix it at the stop, '+kk+' lap'+(kk>1?'s':'')+'.'}
+    else if(boxNowWins(nr))t='We see damage: '+dmgDesc(car)+'. Boxing this lap anyway, we’ll fix it.';
+    else t='We see damage: '+dmgDesc(car)+'. About '+s+'. Stay out, stay out.';
+    if(car.dmg>.6)t+=' No more contact, please.';radio(t,2);car.engEval=-99}
+  if((car.pen||0)>car.engPen){radio(car.pen+' second time penalty. '+(engDecide().best.k>=0?'We’ll serve it at the stop.':'It goes on your race time.'),2)}car.engPen=car.pen||0;
   if(car.pdt&&!car.sg)once('pdt'+car.pdt.by,(car.pdt.k==='SG'?'Stop-and-go':'Drive-through')+' penalty. Take it by the end of lap '+car.pdt.by+'. '+(VEGAS?'Box after Turn 16.':'Box at the end of this lap.'),2);
-  if((car.strikes||0)===2)once('tl2','Two track-limits strikes. One more and it’s the black and white flag.',2);
-  if(car.blue)once('blue'+(car.blue.code||'')+car.lap,'Blue flags. Let '+(car.blue.code||'the leader')+' by.',2);
+  if((car.strikes||0)===2)once('tl2','Track limits, two strikes. One more is the black and white flag.',2);
+  if(car.blue)once('blue'+(car.blue.code||'')+car.lap,'Blue flags. Let '+(car.blue.code?sur(car.blue):'the leader')+' by.',2);
   // ---- tyres: tune the wear model to how you drive (measured each lap)
   if(car.lap!==car.engLap){const first=car.engLap<-50;
     if(!first&&car.engW0!=null&&car.engStops===car.stops&&wearMul()>0){const m=((car.wear||0)-car.engW0)/(TY[car.tyre].w*wearMul());if(m>.3&&m<4)car.engF=car.engF*.5+m*.5}
@@ -3477,23 +3593,23 @@ function engineer(dt){if(!car.engOn||!SET.eng||!isRace())return;const said=car.e
     if(!first&&left>0){const r=engDecide(),tgt=r.best.k>=0?car.lap+1+r.best.k:0;
       if(car.engTarget&&tgt&&Math.abs(tgt-car.engTarget)>=2&&r.best.k>1){radio((tgt>car.engTarget?'Tyres are lasting well, we’ll go longer. ':'Wear is higher than we thought, we’ll stop earlier. ')+'Box at the end of lap '+tgt+' for '+CN[r.best.X]+'.',1)}
       if(tgt)car.engTarget=tgt;else if(r.best.k<0)car.engTarget=0;
-      const parts=[];if(g.p<car.engPos&&car.engPos)parts.push('Up to P'+g.p+', nice move.');else parts.push('P'+g.p+'.');if(isFinite(lastLap))parts.push('Last lap '+fmt(lastLap)+'.');
-      if(g.ah&&g.ad<6)parts.push(g.ah.code+' is '+g.ad.toFixed(1)+' s ahead.');if(left===1)parts.push('Last lap!');else parts.push(left+' to go.');
+      const parts=[];if(g.p<car.engPos&&car.engPos)parts.push('Up to P'+g.p+', nice move.');else parts.push('P'+g.p+'.');if(isFinite(lastLap))parts.push('Last lap '+fmt(lastLap).slice(0,-2)+'.');
+      if(g.ah&&g.ad<6)parts.push('Gap to '+sur(g.ah)+', '+g.ad.toFixed(1)+'.');if(left===1)parts.push('Last lap, last lap.');else parts.push(left+' to go.');
       if(car.lap%2===0||left<=2||g.p<car.engPos)radio(parts.join(' '),0);car.engPos=g.p}else if(first)car.engPos=g.p}
   // ---- the box call: decided each lap before pit entry (or straight away when something changes)
   if(!car.engTyreOverride&&!car.box){const r=engDecide();if(r.best.X)car.next=r.best.X;else if(r.need)car.next=r.now?r.now.X:car.next}
   if(car.engEval!==car.lap&&(frac>.3||neutral())&&car.idx<PIT_IN-20&&!redMode&&!car.box&&car.engSkip!==car.lap){car.engEval=car.lap;const r=engDecide();let why=null;const nd=engDecide({d:0});
     if(engShouldBox(r,nd)){const nv=engDecide({pl:PITLOSS});
-      why=r.need&&r.L===0?'Last chance for your second compound, or we’re disqualified.':((vscT>4||scMode==='out')&&!boxNowWins(nv))?'Cheap stop under the '+(scMode?'Safety Car':'VSC')+'.':((car.dmg||0)>.04&&!boxNowWins(nd))?'New nose, the damage is costing '+dmgLoss(car).toFixed(1)+' s a lap.':(car.wear||0)>.68?'Those tyres are finished.':'This is the optimum lap.'}
-    else if(r.best.k>=1&&r.best.k<=2&&g.ah&&g.ad<1.6&&(g.ah.stops||0)<=car.stops&&r.now&&r.now.c-r.best.c<1.5&&r.L>2)why='Undercut on '+g.ah.code+'. New tyres are worth more than the gap.';
-    if(why){const X=car.engTyreOverride?car.next:(r.now?r.now.X:car.next);car.next=X;car.box=true;car.engArmed=true;radio('Box, box. Box this lap for '+CN[X]+'. '+why+(car.pen?' We’ll serve the '+car.pen+' second penalty.':''),2)}
-    else if(r.best.k===1)radio('Box next lap for '+CN[r.best.X]+'. Push now, use what’s left of the tyres.',1)
-    else if(r.best.k<0&&(car.wear||0)>.45&&!said['nostop'+car.stops]){said['nostop'+car.stops]=1;radio('No more stops. '+TY[car.tyre].n+'s to the end, manage them. '+Math.round((1-(car.wear||0))*100)+'% left.',1)}}
+      why=r.need&&r.L===0?'Last chance for the second compound.':((vscT>4||scMode==='out')&&!boxNowWins(nv))?'Cheap stop under the '+(scMode?'Safety Car':'VSC')+'.':((car.dmg||0)>.04&&!boxNowWins(nd))?'New nose.':(car.wear||0)>.68?'Those tyres are finished.':''}
+    else if(r.best.k>=1&&r.best.k<=2&&g.ah&&g.ad<1.6&&(g.ah.stops||0)<=car.stops&&r.now&&r.now.c-r.best.c<1.5&&r.L>2)why='Undercut on '+sur(g.ah)+'.';
+    if(why){const X=car.engTyreOverride?car.next:(r.now?r.now.X:car.next);car.next=X;car.box=true;car.engArmed=true;radio('Box, box. Box, box. '+CN[X]+' this stop. '+why+(car.pen?' '+car.pen+' second penalty first.':''),2)}
+    else if(r.best.k===1)radio('Box next lap, '+CN[r.best.X]+'. Push now.',1)
+    else if(r.best.k<0&&(car.wear||0)>.45&&!said['nostop'+car.stops]){said['nostop'+car.stops]=1;radio('We’re going to the end on these. '+Math.round((1-(car.wear||0))*100)+'% left, manage them.',1)}}
   // ---- driving notes
-  {const t=TY[car.tyre],T=car.temp??90;if(T<t.lo-8&&car.v>40&&car.lap<=0&&!car.stops)once('cold0','Tyres are cold. Brake late and weave to get heat in.',0);
-   if(T>t.hi+8&&car.v>30)once('hot'+car.lap,'Tyres are overheating. Ease off in the slow corners.',0)}
-  if(g.bh&&g.bd<1&&frac<.6&&left>0&&car.v>25&&!neutral())once('def'+car.lap,g.bh.code+' is '+g.bd.toFixed(1)+' behind. Cover the inside into '+(VEGAS?'Turn 14':'the next braking zone')+'.',0);
-  if(car.ovt&&g.ah&&g.ad<1)once('ovt'+car.lap,'Overtake is on. '+g.ah.code+' is '+g.ad.toFixed(1)+' ahead, use it '+(VEGAS?'down the Strip':'on the next straight')+'.',0)}
+  {const t=TY[car.tyre],T=car.temp??90;if(T<t.lo-8&&car.v>40&&car.lap<=0&&!car.stops)once('cold0','Tyres are cold. Careful into the first corners.',0);
+   if(T>t.hi+8&&car.v>30)once('hot'+car.lap,'Tyre temps are high. Manage the slow corners.',0)}
+  if(g.bh&&g.bd<1&&frac<.6&&left>0&&car.v>25&&!neutral())once('def'+car.lap,sur(g.bh)+(g.bd<.25?' right behind you':' behind, '+g.bd.toFixed(1))+'. Defend.',0);
+  if(car.ovt&&g.ah&&g.ad<1)once('ovt'+car.lap,'Overtake available. '+sur(g.ah)+(g.ad<.25?' right ahead.':', '+g.ad.toFixed(1)+' ahead.'),0)}
 
 const K={};
 addEventListener('keydown',e=>{K[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.code==='Escape'||e.code==='KeyP')state==='play'?pause():state==='pause'&&resume();if(state==='play'&&e.code==='KeyR')resetTrack();if((state==='play'||state==='pause')&&(e.code==='KeyB'||e.code==='Home'))restartRun();if(state==='play'&&e.code==='KeyX'&&!e.repeat)toggleBox();if(state==='play'&&e.code==='KeyT'&&!e.repeat)cycleTyre();if(e.code==='KeyV'){const c=['chase','tcam','cockpit'];SET.cam=c[(c.indexOf(SET.cam)+1)%3];saveSet()}});
@@ -3514,7 +3630,7 @@ function pause(){if(state!=='play')return;state='pause';pv('p-main');const race=
   $('pause').classList.add('on');if(audio.ac)audio.ac.suspend();try{speechSynthesis.pause()}catch(e){}}
 function resume(){if(state!=='pause')return;$('pause').classList.remove('on');state='play';if(audio.ac)audio.ac.resume();try{speechSynthesis.resume()}catch(e){}applySet();if(sig()!==fieldSig)restartRun()}
 $('again').onclick=()=>{$('results').classList.remove('on');state='play';if(audio.ac)audio.ac.resume();restartRun()};$('freeDrive').onclick=()=>{$('results').classList.remove('on');state='play';raceState='free';if(audio.ac)audio.ac.resume()};
-function toggleBox(){if(!isRace()||raceState!=='race'||car.pit||car.out)return;car.box=!car.box;if(!car.box&&car.engArmed){car.engSkip=car.lap;car.engArmed=false;radio('Copy, stay out. We’ll look again next lap.')}else if(car.box)car.engArmed=false;banner(car.box?'Box, box':'Stay out',car.box?TY[car.next].n+'s · enter the pit lane '+(VEGAS?'after Turn 16':'at the end of the lap'):'Pit stop cancelled')}
+function toggleBox(){if(!isRace()||raceState!=='race'||car.pit||car.out)return;car.box=!car.box;if(!car.box&&car.engArmed){car.engSkip=car.lap;car.engArmed=false;radio('Copy. Stay out, stay out.')}else if(car.box)car.engArmed=false;banner(car.box?'Box, box':'Stay out',car.box?TY[car.next].n+'s · enter the pit lane '+(VEGAS?'after Turn 16':'at the end of the lap'):'Pit stop cancelled')}
 function cycleTyre(){car.engTyreOverride=true;const o=['S','M','H'];car.next=o[(o.indexOf(car.next)+1)%3];$('tyreBtn').textContent='Next: '+car.next+' · T'}
 function tap(el,fn){el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fn()});el.addEventListener('click',e=>{if(e.detail===0)fn()})}
 tap($('boxBtn'),()=>toggleBox(true));tap($('tyreBtn'),cycleTyre);tap($('boxPad'),()=>toggleBox(true));
@@ -3528,7 +3644,7 @@ function backToMenu(){for(const id of['pause','results','susp'])$(id).classList.
   document.body.classList.remove('playing','racing');baseAng=null;try{placeAt(START_I);putCar(car,START_I,0,0);car.v=0}catch(e){}fitStage();if(audio.ac)audio.ac.resume();menuGo('home');$('start').classList.add('on');drawMenu();updSum()}$('reset').onclick=()=>{resume();resetTrack()};
 let started=false,drvBack='home';
 function startGame(e,mode){if(e&&e.cancelable)e.preventDefault();if(started)return;started=true;if(mode==='race'){SET.ai=true;SET.start='grid';SET.aiN=SET.gridN}else if(mode==='practice'){SET.start='spread';SET.ai=SET.traffic!=='off';SET.aiN=SET.traffic==='busy'?15:7}saveSet();camera.clearViewOffset();baseAng=orientAngle();
-  try{if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.resume();if(SET.voice&&SET.eng){pickVoice();const u=new SpeechSynthesisUtterance('Radio check.');u.lang=engVoice?engVoice.lang:'en-GB';if(engVoice)u.voice=engVoice;u.volume=1;u.rate=1.08;speechSynthesis.speak(u)}}}catch(err){}$('start').classList.remove('on');document.body.classList.add('playing');state='play';
+  try{if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.resume();if(SET.voice&&SET.eng){pickVoice();speechSynthesis.speak(utter('Radio check.',1))}}}catch(err){}$('start').classList.remove('on');document.body.classList.add('playing');state='play';
   try{if(SET.steer==='tilt')enableTilt()}catch(err){tiltBlocked()}
   try{startAudio()}catch(err){}
   try{setupField();restartRun()}catch(err){}
@@ -4034,7 +4150,7 @@ function engRestartTyre(){const L=Math.max(1,RL-car.lap),need=rule2()&&car.used.
 function showSusp(){state='susp';suspT=30;redTyre=SET.eng?engRestartTyre():(car.next||car.tyre);const order=[car,...ai].filter(o=>!o.out).sort((a,b)=>prog(b)-prog(a));
   $('suspWhy').textContent=redWhy+' · '+Math.max(0,car.lap)+' of '+RL+' laps done. Teams can change tyres and repair damage. The race restarts from the grid in this order.';
   $('suspOrder').innerHTML=order.map((c,k)=>'<li'+(c===car?' class="me"':'')+'><b>P'+(k+1)+'</b> '+(c===car?ME.code+' (you)':c.code)+'</li>').join('');renderSuspTyres();$('susp').classList.add('on');
-  if(SET.eng&&car.engOn)radio('Red flag, red flag. Free tyre change: we’ll fit '+CN[redTyre]+(rule2()&&car.used.size<2&&redTyre!==car.tyre?', that covers the second compound.':'.')+' Nose will be fixed too.',2)}
+  if(SET.eng&&car.engOn)radio('Red flag, red flag. Slow down, back to the pit lane. We’ll fit '+CN[redTyre]+'.',2)}
 function renderSuspTyres(){$('suspTyres').innerHTML='SMH'.split('').map(X=>'<button type="button" data-t="'+X+'" class="'+(redTyre===X?'on':'')+'">'+TY[X].n+(SET.eng&&X===engRestartTyre()?' ★':'')+'</button>').join('');}
 function doRestart(){if(state!=='susp')return;car.engVsc=false;$('susp').classList.remove('on');const order=[car,...ai].filter(o=>!o.out).sort((a,b)=>prog(b)-prog(a));
   order.forEach((c,k)=>{const i=(N-Math.round((12+k*8)/DS))%N,l=k%2?3.2:-3.2,L=c.lap,X=c===car?redTyre:aiRestartTyre(c,RL-L);
@@ -4073,7 +4189,7 @@ function flags(dt){
   if((vscT>0||scMode)&&!car.scFree&&!car.pit)for(const o of[...vscAhead]){if(o.out||o.pit||o.v<.5*.6*VP[o.idx]){vscAhead.delete(o);continue}if(!giveBack&&prog(car)>prog(o)+2){giveBack={o,t:8,why:scMode?'sc':'vsc'};banner('Give the place back','You passed '+o.code+' under the '+(scMode?'Safety Car':'VSC'))}}
   if(vscT>0||scMode)for(const c of ai){if(!c.vscAhead||c.giveBack||c.out||c.pit||c.scFree||c.unlap)continue;for(const o of[...c.vscAhead]){if(!runningVSC(o)){c.vscAhead.delete(o);continue}if(prog(c)>prog(o)+2){c.giveBack={o,t:8};rc((scMode?'SC':'VSC')+' · '+nm(c)+' passed '+nm(o)+' · must give the place back','warn');if(o===car)banner(nm(c)+' passed you under the '+(scMode?'Safety Car':'VSC'),'They must give the place back');break}}}
   if(giveBack){giveBack.t-=dt;if(prog(car)<prog(giveBack.o)){banner('Place given back','No penalty');giveBack=null}else if(giveBack.t<=0||giveBack.o.out){if(!giveBack.o.out)givePen(car,'T',5,giveBack.why==='yellow'?'Overtaking under yellow flags':giveBack.why==='sc'?'Overtaking under the Safety Car':'Overtaking under the VSC');vscAhead.delete(giveBack.o);giveBack=null}}
-  let blue=null;for(const o of ai){if(o.out||o.pit)continue;const gap=((car.idx-o.idx+N)%N)*DS;if(gap>Math.max(car.v,15)*1.2&&gap<Math.max(car.v,15)*3&&prog(o)-prog(car)>N*.5&&!neutral()&&!car.pit&&o.preB!==car.lap){o.preB=car.lap;if(SET.eng&&car.engOn)radio(o.code+' is 3 seconds behind and lapping you. Blue flags coming, let them by.')}if(gap>0&&gap<Math.max(car.v,15)*1.2&&prog(o)-prog(car)>N*.5){blue=o;break}}
+  let blue=null;for(const o of ai){if(o.out||o.pit)continue;const gap=((car.idx-o.idx+N)%N)*DS;if(gap>Math.max(car.v,15)*1.2&&gap<Math.max(car.v,15)*3&&prog(o)-prog(car)>N*.5&&!neutral()&&!car.pit&&o.preB!==car.lap){o.preB=car.lap;if(SET.eng&&car.engOn)radio('Blue flags coming. '+sur(o)+' behind, 3 seconds.')}if(gap>0&&gap<Math.max(car.v,15)*1.2&&prog(o)-prog(car)>N*.5){blue=o;break}}
   if(blue&&!car.blue)banner('Blue flag','Let '+blue.code+' through');car.blue=blue;
   if(blue&&!car.pit){blueT+=dt;if(blueT>12){blueT=0;givePen(car,'T',5,'Ignoring blue flags')}}else blueT=Math.max(0,blueT-dt*.25)}
 function judge(a,b,J,tail){if(J<2.5||a.incT>time||b.incT>time)return;a.incT=b.incT=time+4;
@@ -4564,8 +4680,7 @@ function sync(dt,time){
   const fov=PITCAM?44:(SET.cam==='chase'?66:72)+Math.min(10,car.v/9);if(Math.abs(camera.fov-fov)>.05){camera.fov=lerp(camera.fov,fov,Math.min(1,dt*3));camera.updateProjectionMatrix()}
   if(shake>0)shake=Math.max(0,shake-dt*2.5);
   if(Math.floor(time*12)!==Math.floor((time-dt)*12))paintSphere(time);
-  const sp=car.v*3.6,gears=[0,80,125,165,205,245,285,320,999];let g=1;while(g<8&&sp>gears[g])g++;car.gear=g;const lo=gears[g-1],hi=Math.min(gears[g],350);car.rpm=clamp(.35+.65*(sp-lo)/(hi-lo||1),.3,1)*(g===1?Math.max(.35,sp/80):1);
-  if(audio.o1){const t=audio.ac.currentTime,f=150+car.rpm*760+thrK*25;audio.o1.frequency.setTargetAtTime(f,t,.025);audio.o2.frequency.setTargetAtTime(f/2,t,.025);audio.o3.frequency.setTargetAtTime(f*1.5,t,.025);audio.f.frequency.setTargetAtTime(1800+thrK*4200+car.rpm*1500,t,.05);audio.g.gain.setTargetAtTime(SET.sound&&state==='play'?(.16+thrK*.22)*(SET.vol??80)/80:0,t,.05)}
+  car.rpm=clamp(Math.max(car.v*3.6/GTOP[car.gear||1],audio.eng&&state==='play'?audio.rpm/SND.shift:0),.3,1);
 }
 
 // ---------- HUD ----------
@@ -4607,7 +4722,7 @@ function hud(){let radH=0;
   if(nc&&SET.hint!==false&&nc.v<75&&!B&&!flagShown&&!(raceState==='race'&&(neutral()||giveBack||car.blue||car.box||(car.strikes||0)>=3))){const dBr=((nc.bp-car.idx+N)%N)*DS,txt=(nc.turn?'T'+nc.turn+' · ':'')+Math.round(nc.v*3.6)+' km/h',sub=dBr<1500&&((nc.i-car.idx+N)%N)>((nc.bp-car.idx+N)%N)?'Brake in '+Math.max(0,Math.round(dBr))+' m':'';ctx.textAlign='center';ctx.fillStyle='rgba(7,8,26,.6)';rr(W/2-90,top+88,180,sub?44:26,10);ctx.fill();ctx.fillStyle='#ffd23f';ctx.font=F(700,15);ctx.fillText('Next '+txt,W/2,top+106);if(sub){ctx.fillStyle=dBr<100?'#ff4d6d':'#f4f2ff';ctx.fillText(sub,W/2,top+125)}}
   // speed
   const sp=Math.round(car.v*3.6),cy=H-(TOUCH?24:30);ctx.textAlign='center';ctx.fillStyle='rgba(7,8,26,.78)';rr(W/2-110,cy-70,220,78,14);ctx.fill();
-  for(let i=0;i<15;i++){const on=car.rpm>i/15;ctx.fillStyle=on?(i<5?'#2fe38a':i<10?'#ff2e88':'#4d7cff'):'rgba(255,255,255,.12)';rr(W/2-100+i*13.4,cy-62,10,6,2);ctx.fill()}
+  for(let i=0;i<15;i++){const on=car.rpm>.76+i*.0153;ctx.fillStyle=on?(i<5?'#2fe38a':i<10?'#ff2e88':'#4d7cff'):'rgba(255,255,255,.12)';rr(W/2-100+i*13.4,cy-62,10,6,2);ctx.fill()}
   ctx.fillStyle='#f4f2ff';ctx.font=F(900,40);ctx.fillText(sp,W/2-18,cy-20);ctx.font=F(600,12);ctx.fillStyle='#b9b5dd';ctx.fillText('km/h',W/2-18,cy-6);ctx.fillStyle='#2fe38a';ctx.font=F(900,34);ctx.fillText(car.gear,W/2+70,cy-14);
   ctx.fillStyle='rgba(255,255,255,.12)';rr(W/2-100,cy,200,5,2);ctx.fill();ctx.fillStyle='#2fe38a';rr(W/2,cy,100*thrK,5,2);ctx.fill();ctx.fillStyle='#ff4d6d';rr(W/2-100*brakeK,cy,100*brakeK,5,2);ctx.fill();
   {const t=performance.now()/1000;if(car.slide>.15)hud.us=t+1;const a=clamp(((hud.us||0)-t)*3,0,1);if(a>0){ctx.fillStyle='rgba(255,210,63,'+a+')';ctx.font=F(900,16);ctx.fillText('Understeer',W/2,cy-82)}}// held 1 s, then fades
@@ -4810,7 +4925,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000)*(window.TSC||1);// TS
 last=now;time+=dt;
   if(state==='play'){recentre(dt);try{engineer(dt)}catch(e){console.error(e)}radioTick(dt);const n=Math.ceil(dt/(1/120));for(let i=0;i<n;i++)step(dt/n);timing(dt);if(B){B.t-=dt;if(B.t<=0)B=null}}
   if(state==='susp'){radioTick(dt);suspT-=dt;const b=$('suspGo'),t='Restart now · auto in '+Math.max(0,Math.ceil(suspT))+' s';if(b.textContent!==t)b.textContent=t;if(suspT<=0)doRestart()}
-  sync(dt,time);if(state==='ceremony'){try{cereTick(dt)}catch(e){console.error(e);endCeremony()}}if(window.CAMFIX){const f=window.CAMFIX;camera.position.set(f[0],f[1],f[2]);camera.lookAt(f[3],f[4],f[5])}// tests: a fixed camera
+  sync(dt,time);try{sndTick(dt)}catch(e){console.error(e)}if(state==='ceremony'){try{cereTick(dt)}catch(e){console.error(e);endCeremony()}}if(window.CAMFIX){const f=window.CAMFIX;camera.position.set(f[0],f[1],f[2]);camera.lookAt(f[3],f[4],f[5])}// tests: a fixed camera
   if(gfxQ!==(SET.gfx||'bal'))applyGfx();try{debrisTick(Math.min(dt,.05))}catch(e){}try{todTick()}catch(e){console.warn(e)}try{sparkTick(Math.min(dt,.05))}catch(e){}try{tunnelTick(Math.min(dt,.05))}catch(e){}try{marshalPanels(dt);screensTick(dt)}catch(e){}try{gradeTick(Math.min(dt,.05))}catch(e){}if(composer)composer.render();else R3.render(scene,camera);hud();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 requestAnimationFrame(()=>requestAnimationFrame(()=>{const b=$('boot');if(b)b.classList.remove('on')}));
