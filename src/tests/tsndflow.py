@@ -17,9 +17,17 @@ async def main(ids):
                 await ev("window.__t.play(5)")
                 if await ev("window.__ev(\"car.pit==='stop'||raceState==='done'\")"):break
             await pg.wait_for_timeout(1500);print('  box',await st(),await ev("window.__ev('car.pit')"))
-            await ev("window.__ev(\"car.lap=RL-1;car.lapsAt=RL-1;raceState='done'\")");await pg.wait_for_timeout(1500);print('  done',await st())
-            await ev("window.__ev('startCeremony()')") if await ev("window.__ev('startCeremony.length')")==0 else None
-            await pg.wait_for_timeout(2500);print('  cere',await st());await ev("window.__ev(\"try{endCeremony()}catch(e){};backToMenu()\")");await pg.wait_for_timeout(800);print('  menu',await st(),await ev("window.__ev('audio.master.gain.value')"))
+            # the real finish: everyone classified, then the podium ceremony with its sound level, then the results and the menu
+            await ev("window.__ev(`raceState='race';[...ai,car].forEach((c,k)=>{c.out=false;c.finish=270+k*2.7;c.lapsAt=RL;c.lap=RL;c.stops=1;c.pen=0;c.used=new Set(['M','H']);c.best=90+k*.1});finishRace()`)")
+            await ev("window.__ev(`{const a=audio.ac.createAnalyser();a.fftSize=8192;audio.master.connect(a);window.__AN=a}`)")
+            lv="(()=>{const a=window.__AN,d=new Float32Array(a.fftSize);a.getFloatTimeDomainData(d);let s=0,p=0;for(const x of d){s+=x*x;p=Math.max(p,Math.abs(x))}return [+Math.sqrt(s/d.length).toFixed(4),+p.toFixed(3)]})()"
+            print('  finish',await st(),await ev(lv))
+            await pg.wait_for_function("()=>window.__ev('state')==='ceremony'",timeout=60000)
+            await ev("window.__ev('CER.snd&&CER.snd.out.connect(window.__AN)')")# the ceremony has its own way to the speakers
+            for x in (2,6,11,15):
+                await pg.wait_for_function(f"()=>window.__ev('!CER||CER.t>={x}')",timeout=90000);print('  podium',x,await st(),'level, peak',await ev(lv))
+            await ev("window.__ev('endCeremony()')");await pg.wait_for_function("()=>window.__ev('state')==='results'",timeout=30000);await pg.wait_for_timeout(300);print('  results',await st())
+            await ev("window.__ev('backToMenu()')");await pg.wait_for_timeout(800);print('  menu',await st(),'engine level',await ev("window.__ev('audio.master.gain.value')"),await ev(lv))
             print('  errors',[e for e in pg.errs if 'GL' not in e and 'GPU' not in e][:6]);await pg.close()
         await b.close()
 asyncio.run(main((sys.argv[1] if len(sys.argv)>1 else 'mc-1929,gb-1948').split(',')))
