@@ -89,6 +89,7 @@ Headless Chrome with SwiftShader:
   - The VSC lasts until the track is clear (then its 4 s warning). "Safety Car in this lap" needs a clear track and a bunched field, and is never called with the Safety Car already at the pit entry. Fallbacks: 90 s if clear, 200 s otherwise.
   - `scFollow`: the queue is anchored at the Safety Car (at the restart, at the leader); no car follows anything beyond it. Without that the queue closed into a loop round the lap and ground to a halt.
   - Lapped cars unlap themselves (`scUnlap`, `c.unlap`): once the queue is bunched and the track clear they may pass it and the Safety Car, then the Safety Car comes in.
+- `makeCar`/`carParts`: the 3D car. `carParts` builds the geometry once per team (`CARGEO`) from `fine`, `foil`, `plate` and `tube`; part names are used by the damage system (`breakPart`/`bendPart`), so keep them. `liveryMat` paints the livery per pixel wherever vertex red is -1; `wheelMat` spins and steers the wheels in the vertex shader; `carTick` feeds it and opens the wings in straight mode (`c.sm`). Broken parts and pit-crew wheels use `userData.flat`. Tests: `tests/tcarview.py driver track gfx` (six angles, `shots/carsheet.png`), `tests/tcarparts.py track` (break and repair everything), `tests/tboot.py` (start-up).
 - `carTouch`/`collide`: cars are rounded boxes (5.2 x 2.0 m). Cars in the pit lane collide too, except one standing in its box. `judge` gets `tail` (nose-to-tail or side contact) from the contact direction; in a corner, side contact goes by who was alongside.
 - `trafficCap`: automatic pedals and brake assist slow down for a car the player is about to hit; the driver's own brake always works.
 - `agent_drive/taudit.py ids laps auto|bot`: logs every contact in real races with the verdict, and how deep cars overlap. Run it after any change to collisions, stewards or `aiDrive`.
@@ -130,7 +131,7 @@ Headless Chrome with SwiftShader:
    - Water shader with Fresnel sky reflection; a distant skyline/hill ring to hide the edge of the map area.
    - Catch fencing, tyre/Tecpro barriers, painted run-off, pitched roofs and OSM building colours.
    - Spa, Austria and Monaco hills are flattened within ~300 m of the track because the track itself is flat (see item 3).
-2. **Car model.** It's the weakest visual next to F1 26. It's a hand-built loft model whose part names are used by the damage system (`breakPart`/`bendPart` ranges), so keep part names when rebuilding.
+2. **Car model.** Rebuilt (see `makeCar`). Left: a closer look at phones, cockpit view and each livery.
 3. **Track elevation.** The tracks are flat, so there's no Eau Rouge climb. Idea: a height field from the cached elevation, displacing geometry in the vertex shader, plus a slope term in `phys`.
 4. **More F1 26-style visuals:** cockpit camera with halo, sun glare, tyre smoke, heat haze, rain and spray, marshals.
 5. **Pit lanes.** Shapes are real except Melbourne; still missing: exact garage and speed-limit-line positions, Abu Dhabi's exit tunnel, and pit buildings that look like each circuit's own.
