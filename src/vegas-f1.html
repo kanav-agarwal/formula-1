@@ -778,7 +778,7 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
     fillR(r,'rgba(40,40,40,.55)');{let rr=0;for(const p of pts)rr=Math.max(rr,Math.hypot(p[0]-cx,p[1]-cz));ENVB.push([cx,cz,rr])}// footprint darkens the ground (contact shadow)
     let yl=1e9;for(const p of pts)yl=Math.min(yl,terrH(p[0],p[1]));const y0=Math.min(yl,terrH(cx,cz))-.5,h=h0*S,tall=h>38&&(k===3||k===0||k===2),mi0=k===6?4:k===4||k===5?2:tall?1:0,MED=['MC','ES','IT','AZ','MX','BR','HU','AT'].includes(TRK.cc),mi=mi0!==0?mi0:(()=>{const r2=rnd();return MED?(r2<.55?5:r2<.8?0:6):(r2<.4?6:r2<.75?0:5)})(),G1=GEO[mi],R=GEO[3];
     if(k===6){nS++;if(mh<=0&&stand6(pts,y0,h,cx,cz)){nB++;continue}}
-    col.set(mi===4?'#ffffff':mi===1?'#ffffff':mi===2?(rnd()<.5?'#c9ccd0':'#a9b4bd'):pal[(rnd()*pal.length)|0]).multiplyScalar(.85+rnd()*.25);
+    col.set(mi===4?'#ffffff':mi===1?'#ffffff':mi===2?(rnd()<.5?'#c9ccd0':'#a9b4bd'):pal[(rnd()*pal.length)|0]);if(mi!==1)col.convertSRGBToLinear().multiplyScalar(mi===4?.72:1);col.multiplyScalar(.8+rnd()*.2);
     let u=0;const yb=y0+(mh>0?mh*S+.5:0),top=Math.max(yb+1,y0+.5+h),UW=mi===1?24:mi===4?16:12,VH=mi===1?86:mi===4?12:mi>=5?22.4:25.6;
     for(let q=0;q<pts.length;q++){const a=pts[q],c2=pts[(q+1)%pts.length],L=Math.hypot(c2[0]-a[0],c2[1]-a[1]);if(L<.05)continue;const u0=u/UW,u1=(u+L)/UW,v0=(yb-y0)/VH,v1=(top-y0)/VH;
       G1.p.push(a[0],yb,a[1],c2[0],yb,c2[1],c2[0],top,c2[1],a[0],yb,a[1],c2[0],top,c2[1],a[0],top,a[1]);G1.u.push(u0,v0,u1,v0,u1,v1,u0,v0,u1,v1,u0,v1);for(let t=0;t<6;t++)G1.c.push(col.r,col.g,col.b);u+=L}
@@ -2265,7 +2265,14 @@ for(const [a0,a1] of TUNNELS){const i0=Math.round(a0/DS),i1=Math.round(a1/DS);fo
   const LI=new THREE.InstancedMesh(new THREE.BoxGeometry(3.2,.12,.35),new THREE.MeshBasicMaterial({color:0xfff1d0}),lamps.length),mm=new THREE.Matrix4(),q=new THREE.Quaternion(),e3=new THREE.Euler();
   lamps.forEach(([i,o],k)=>{const p3=pt(i,o,RH-.08);LI.setMatrixAt(k,mm.compose(new THREE.Vector3(...p3),q.setFromEuler(e3.set(0,-HD[i],0)),new THREE.Vector3(1,1,1)))});scene.add(LI);
   // the hotel block above the tunnel, set back from the sea side
-  {const im=(i0+i1)>>1;for(let i=i0+10;i<i1-10;i+=18){const a=(i+N)%N,c=pt(a,-WL_[a]-14,0),m=new THREE.Mesh(new THREE.BoxGeometry(18.5,22,26),new THREE.MeshStandardMaterial({color:0xe9e1d2,roughness:.85}));m.position.set(c[0],RH+2.2+11,c[2]);m.rotation.y=-HD[a];m.castShadow=m.receiveShadow=true;scene.add(m)}}}
+  // pale concrete floors with deep balconies, glass rails and dark room openings
+  {const draw=lit=>cnv(512,512,(q,w,h)=>{q.fillStyle=lit?'#000':'#a99c86';q.fillRect(0,0,w,h);const FL=7,BY=6,fh=h/FL,bw=w/BY;for(let y=0;y<FL;y++)for(let x=0;x<BY;x++){const X=x*bw,Y=y*fh,on=((x*7+y*13+x*y*5)%10)<4;
+      if(lit){if(on){q.fillStyle=(x+y)%4?'#ffd49a':'#cfe6ff';q.fillRect(X+12,Y+16,bw-24,fh-40)}continue}
+      q.fillStyle='#20242b';q.fillRect(X+8,Y+12,bw-16,fh-22);q.fillStyle='#39424c';q.fillRect(X+12,Y+16,bw*.42-12,fh-34);q.fillStyle='#8d8270';q.fillRect(X,Y,6,fh);
+      q.fillStyle='rgba(120,150,165,.75)';q.fillRect(X+8,Y+fh-34,bw-16,20);q.fillStyle='#d2c7b2';q.fillRect(X,Y+fh-14,bw,14);q.fillStyle='rgba(0,0,0,.35)';q.fillRect(X,Y,bw,5);if((x*3+y)%5===0){q.fillStyle='#b5563c';q.fillRect(X+8,Y+12,bw-16,9)}}
+      if(!lit)for(let k=0;k<3000;k++){q.fillStyle='rgba(60,50,40,'+rnd()*.12+')';q.fillRect(rnd()*w,rnd()*h,1+rnd()*2,2+rnd()*8)}});
+   const hm=new THREE.MeshStandardMaterial({map:draw(0),color:0xd8d2c6,emissive:0xffffff,emissiveMap:draw(1),emissiveIntensity:0,roughness:.85}),rm=new THREE.MeshStandardMaterial({color:0x77726a,roughness:.95}),HMS=[hm,hm,rm,rm,hm,hm];GLOW.push([hm,'e',.7]);
+   for(let i=i0+10;i<i1-10;i+=18){const a=(i+N)%N,c=pt(a,-WL_[a]-14,0),m=new THREE.Mesh(new THREE.BoxGeometry(18.5,22,26),HMS);m.position.set(c[0],RH+2.2+11,c[2]);m.rotation.y=-HD[a];m.castShadow=m.receiveShadow=true;scene.add(m)}}}
 // marshal posts: a white hut with an orange roof behind the barrier every ~350 m, each with a digital light panel on a post at the wall
 // panels show yellow for a local yellow flag, flashing yellow under the Safety Car or VSC, red under a red flag, and are dark otherwise
 const MPOST=[];{const booth=[],gap=Math.round(350/DS);for(let i=Math.round(120/DS);i<N-40;i+=gap){let best=null;
