@@ -14,6 +14,7 @@ ENVH={}
 for f in sorted(glob.glob(R+'/env/*.js')):ENVH[os.path.basename(f)[:-3]]=hashlib.sha1(open(f,'rb').read()).hexdigest()[:10]
 ENVLOADER=open(R+'/envdata.js').read().replace("'env/'+id+'.js'","'env/'+id+'.js?v='+window.F1ENV_H[id]").replace('window.F1ENV_IDS=','window.F1ENV_H=%s;window.F1ENV_IDS='%json.dumps(ENVH))
 import json
+ver=time.strftime('%Y%m%d%H%M%S')
 def build(pwa):
     s=src.replace(fontlinks,'<style>'+ff+'</style>'+('\n<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#07081a">' if pwa else ''))
     a='<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>';assert a in s
@@ -33,28 +34,34 @@ def build(pwa):
     a='<script src="texb64.js"></script>';assert a in s
     s=s.replace(a,'<script>'+open(R+'/texb64.js').read()+'</script>')
     if pwa:
-        s=s.replace('</body>',"<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&window.self===window.top)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>\n</body>")
+        # updates: the page knows its own version; a newer worker tells it so, and it reloads from the menu only, once per version
+        s=s.replace('</body>',"""<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&window.self===window.top)addEventListener('load',()=>{const V='VERSION',S=navigator.serviceWorker;let nv='';
+const go=()=>{if(!nv||nv===V||state!=='start')return;try{if(sessionStorage.getItem('f1upd')===nv)return;sessionStorage.setItem('f1upd',nv)}catch(e){return}location.reload()};
+S.addEventListener('message',e=>{if(e.data&&e.data.f1v){nv=e.data.f1v;go()}});
+S.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden){go();r.update().catch(()=>{})}})}).catch(()=>{});setInterval(go,5000)})</script>
+</body>""".replace('VERSION',ver))
     return s
 os.makedirs(R+'/dist',exist_ok=True)
 shutil.rmtree(R+'/dist/env',ignore_errors=True)
 if ENVH:shutil.copytree(R+'/env',R+'/dist/env')
 open(R+'/dist/index.html','w').write(build(True))
 open(R+'/dist/artifact.html','w').write(build(False))
-ver=time.strftime('%Y%m%d%H%M%S')
 ENVURLS=['./env/%s.js?v=%s'%(k,v) for k,v in ENVH.items()]
-open(R+'/dist/sw.js','w').write("""// offline cache: the game loads from the phone's cache first, then quietly updates when there is a connection.
+open(R+'/dist/sw.js','w').write("""// offline cache: opening the game fetches the newest version; the saved copy is used offline or when the network takes over 4 s.
 // Circuit surroundings (env/*.js, several MB) live in their own cache that survives game updates; each file is versioned by
 // content hash, downloaded in the background after install, and only re-downloaded when it changes.
 const C='vegas-f1-%s',E='f1-env',FILES=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'],ENV=%s;
 const envFill=()=>caches.open(E).then(async c=>{const want=new Set(ENV.map(u=>new URL(u,self.registration.scope).href));
   for(const k of await c.keys())if(!want.has(k.url))await c.delete(k);
   for(const u of ENV){if(await c.match(u))continue;try{const r=await fetch(u);if(r.ok)await c.put(u,r)}catch(e){}}});
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==E).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));envFill()});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==E).map(k=>caches.delete(k)))).then(()=>self.clients.claim()).then(()=>self.clients.matchAll({type:'window'})).then(cs=>cs.forEach(c=>c.postMessage({f1v:C.slice(9)}))));envFill()});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==location.origin)return;
   if(u.pathname.includes('/env/')){e.respondWith(caches.open(E).then(async c=>{const hit=await c.match(e.request);if(hit)return hit;
     const r=await fetch(e.request).catch(()=>null);if(r&&r.ok)c.put(e.request,r.clone());return r||new Response('',{status:503})}));return}
-  e.respondWith(caches.open(C).then(async c=>{const key=e.request.mode==='navigate'?'./index.html':e.request;const hit=await c.match(key,{ignoreSearch:true});
+  if(e.request.mode==='navigate'){const net=fetch(e.request.url,{cache:'no-cache'}).then(async r=>{if(!r.ok)return null;const k=r.clone();e.waitUntil(caches.open(C).then(c=>c.put('./index.html',k)).catch(()=>{}));return r}).catch(()=>null);
+    e.respondWith((async()=>{const hit=await(await caches.open(C)).match('./index.html');const r=await(hit?Promise.race([net,new Promise(f=>setTimeout(f,4000))]):net);return r||hit||new Response('Offline',{status:503})})());e.waitUntil(net);return}
+  e.respondWith(caches.open(C).then(async c=>{const key=e.request;const hit=await c.match(key,{ignoreSearch:true});
     const net=fetch(e.request).then(r=>{if(r&&r.ok)c.put(key,r.clone());return r}).catch(()=>null);
     return hit||(await net)||new Response('Offline',{status:503})}))});
 """%(ver,json.dumps(ENVURLS)))
