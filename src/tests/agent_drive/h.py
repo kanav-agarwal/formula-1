@@ -6,15 +6,13 @@ ARGS=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe
 async def load(b,t,mode='practice',extra=None):
     pg=await b.new_page(viewport={'width':320,'height':180});pg.errs=[];pg.on('pageerror',lambda e:pg.errs.append(str(e)))
     await pg.route('**/three.min.js',lambda r:r.fulfill(path=R+'/vend/package/build/three.min.js',content_type='application/javascript'))
-    pg.set_default_timeout(45000);await pg.goto('file:///'+R+'/dbg_drive.html');await pg.wait_for_timeout(200)
     st={'track':t,'gfx':'perf','tod':'day','steer':'touch','assist':'full','voice':False,'eng':False}
     if extra: st.update(extra)
-    await pg.evaluate("s=>localStorage.setItem('lvf1set',JSON.stringify(s))",st)
-    await pg.reload();await pg.wait_for_timeout(1500)
-    await pg.evaluate("()=>window.__FREEZE=true")
-    
+    # settings go in before the game starts, so one load is enough; frozen from the start: no frames are drawn that the test does not ask for
+    pg.set_default_timeout(120000);await pg.add_init_script("localStorage.setItem('lvf1set',"+json.dumps(json.dumps(st))+");window.__FREEZE=true")
+    await pg.goto('file:///'+R+'/dbg_drive.html')
     if pg.errs: print(t,'PAGE ERROR',pg.errs[:2],flush=True)
-    await pg.click('[data-go=%s]'%mode);await pg.click('[data-start=%s]'%mode);await pg.wait_for_timeout(300)
+    await pg.click('[data-go=%s]'%mode);await pg.click('[data-start=%s]'%mode);await pg.wait_for_function("()=>__t.state==='play'")
     return pg
 def run(main):
     async def m():

@@ -10,3 +10,5 @@ dbg_*.html
 src/tests/agent_*/*
 !src/tests/agent_*/*.py
 src/cache/env/
+src/cache/gps/
+src/cache/lanes/*.fit
