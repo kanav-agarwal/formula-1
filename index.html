@@ -3069,7 +3069,9 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
     // fixed: the map's ground far from the track, the track (a little wider than the road) and the pit lane; the rest is filled smoothly in between
     for(let j=0;j<RZ;j++)for(let i=0;i<RX;i++){const x=B0x+i*cx,z=B0z+j*cz;if(trackDist(x,z)>320){const k=j*RX+i;V[k]=rawH(x,z)*edgeF(x,z);Fx[k]=1}}
     const st=Math.min(cx,cz)*.45,put=(x,z,y,d)=>{const i=Math.round((x-B0x)/cx),j=Math.round((z-B0z)/cz);if(i<0||j<0||i>=RX||j>=RZ)return;const k=j*RX+i;if(d<Dm[k]){Dm[k]=d;V[k]=y;Fx[k]=2}};
-    for(let i=0;i<N;i++){const hx=Math.cos(HD[i]),hz=Math.sin(HD[i]),w=HWI[i]+3;for(let l=-w;l<=w+.01;l+=st)put(PX[i]-hz*l,PZ[i]+hx*l,ELV[i],Math.abs(l))}
+    for(let i=0;i<N;i++){const hx=Math.cos(HD[i]),hz=Math.sin(HD[i]),w=HWI[i]+3,wl=Math.max(w,Math.min(70,WL_[i]+5)),wr=Math.max(w,Math.min(70,WR_[i]+5));
+      // level right out past the walls, so they don't ripple; a road or pit lane nearby still keeps its own height
+      for(let l=-wl;l<=wr+.01;l+=st)put(PX[i]-hz*l,PZ[i]+hx*l,ELV[i],Math.abs(l)+(Math.abs(l)>w?100:0))}
     for(let q=0;q<QN;q++){const hx=Math.cos(QH[q]),hz=Math.sin(QH[q]),w=HWP+1.5;for(let l=-w;l<=w+.01;l+=st)put(QX[q]-hz*l,QZ[q]+hx*l,ELV[QI[q]],60+Math.abs(l))}
     // multigrid: solve coarse, refine
     const lv=[{V,F:Fx,X:RX,Z:RZ}];while(lv[lv.length-1].X>40&&lv[lv.length-1].Z>40){const f=lv[lv.length-1],X=Math.ceil(f.X/2),Z=Math.ceil(f.Z/2),v2=new Float32Array(X*Z),F2=new Uint8Array(X*Z);
@@ -4972,7 +4974,7 @@ function envFor(t){if(envCache[t])return envCache[t];const sc=new THREE.Scene(),
 let todNow='';
 function applyTOD(){const t=SET.tod||'night',shadows=t!=='night'&&SET.gfx!=='perf';
   if(t==='night'){if(SKY)SKY.visible=false;scene.background=NIGHT_BG;scene.environment=NIGHT_ENV;scene.fog.color.set(0x141028);scene.fog.near=260;scene.fog.far=1700;
-    hemi.color.set(0x9aa2ff);hemi.groundColor.set(0x3a3440);hemi.intensity=.5;dl.color.set(0xfff0dc);dl.intensity=.5;R3.toneMappingExposure=1.6;SUN.set(-.5,.8,.3).normalize()}
+    hemi.color.set(0xd3dcff);hemi.groundColor.set(0x4c4a52);hemi.intensity=.85;dl.color.set(0xf6f8ff);dl.intensity=1.15;R3.toneMappingExposure=1.6;SUN.set(-.5,.8,.3).normalize()}
   else{const s=skyFor(t);s.visible=true;scene.background=null;scene.environment=envFor(t);
     if(t==='day'){scene.fog.color.set(0xb4c4d6);scene.fog.near=450;scene.fog.far=3200;hemi.color.set(0xd6e6ff);hemi.groundColor.set(0x7d7468);hemi.intensity=.95;dl.color.set(0xfff2de);dl.intensity=2.6;R3.toneMappingExposure=.62}
     else{scene.fog.color.set(0x8a6a78);scene.fog.near=300;scene.fog.far=2400;hemi.color.set(0xb0a8ff);hemi.groundColor.set(0x504048);hemi.intensity=.6;dl.color.set(0xffa868);dl.intensity=2.2;R3.toneMappingExposure=1}}
@@ -5174,6 +5176,20 @@ function hudFlag(){if(raceState==='form')return['Formation lap · no overtaking 
   return null}
 const radioBW=small=>Math.min(small?290:340,W*.38);
 function radioLines(bw,small){ctx.font=F(700,small?12:13);const words=RADIO.t.split(' '),ls=[];let ln='';for(const w of words){const t2=ln?ln+' '+w:w;if(ctx.measureText(t2).width>bw-16){ls.push(ln);ln=w}else ln=t2}ls.push(ln);return ls}
+// running order down the left side, as on TV: position, team colour, driver, gap to the car ahead, tyre; rows slide when places change
+const TOWER={rows:[],t:0,y:new Map()};
+const towerOn=()=>isRace()&&SET.start==='grid'&&ai.length>1&&W>=1000&&H>=600&&!TOUCH&&!PITCAM;
+function tower(x,y0){const now=performance.now()/1000,rh=Math.min(18,Math.floor((H-y0-70)/(ai.length+1))),w=186,Tw=TOWER;
+  if(now-Tw.t>.25||Tw.t>now){Tw.t=now;const L=[car,...ai].sort((a,b)=>(a.out?1:0)-(b.out?1:0)||prog(b)-prog(a));let up=null;
+    Tw.rows=L.map((c,i)=>{const g=c.out?'OUT':c.pit?'PIT':i===0?(raceState==='race'?'Leader':''):raceState==='race'?fmtGap(timeGap(up,c,true)):'';if(!c.out)up=c;const p=(c.pen||0)+(c.post||0);return{c,i,g,ty:TY[c.tyre]||TY.M,p:p?'+'+p:''}})}
+  ctx.fillStyle='rgba(7,8,26,.72)';rr(x,y0,w,rh*Tw.rows.length+8,10);ctx.fill();ctx.textBaseline='middle';
+  for(const r of Tw.rows){const c=r.c,me=c===car,ty=y0+4+r.i*rh;let y=Tw.y.get(c)??ty;y+=(ty-y)*.14;if(Math.abs(ty-y)<.3)y=ty;Tw.y.set(c,y);const m=y+rh/2+.5;
+    if(me){ctx.fillStyle='rgba(255,46,136,.9)';ctx.fillRect(x+3,y+.5,w-6,rh-1)}ctx.globalAlpha=c.out?.45:1;
+    ctx.textAlign='right';ctx.font=F(700,11);ctx.fillStyle=me?'#fff':'#c9c6e6';ctx.fillText(r.i+1,x+22,m);ctx.fillStyle=me?ME.col||TEAMS[car.team].main:c.col;ctx.fillRect(x+27,y+3,3,rh-6);
+    ctx.textAlign='left';ctx.font=F(900,12);ctx.fillStyle='#f4f2ff';ctx.fillText(me?ME.code:c.code,x+35,m);if(r.p){ctx.font=F(700,9);ctx.fillStyle=me?'#fff':'#ff6d86';ctx.fillText(r.p+'s',x+66,m)}
+    ctx.textAlign='right';ctx.font=F(600,11);ctx.fillStyle=r.g==='PIT'?'#7fb8ff':me?'#fff':'#d9d6f5';ctx.fillText(r.g,x+w-24,m);
+    if(!c.out){ctx.strokeStyle=r.ty.col;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x+w-12,m-.5,5.4,0,7);ctx.stroke();ctx.textAlign='center';ctx.font=F(900,8);ctx.fillStyle='#fff';ctx.fillText(r.ty.n[0],x+w-12,m)}ctx.globalAlpha=1}
+  ctx.textBaseline='alphabetic'}
 function hud(){let radH=0;
   flagShown=state!=='start'&&!!hudFlag();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);if(state==='start'||state==='ceremony')return;
   const small=W<700||H<500||(W<1250&&SET.cam==='cockpit'),pad=Math.max(10,W*.012),top=pad+(small?0:0);if(RADIO)radH=18+radioLines(radioBW(small),small).length*(small?14:16)+4+6;
@@ -5187,6 +5203,7 @@ function hud(){let radH=0;
   const sw=(tw-24)/3;for(let s=0;s<3;s++){const x=pad+12+s*(sw+2),done=lapOn&&secCols[s];ctx.fillStyle=secCols[s]||'rgba(255,255,255,.18)';rr(x,sy,sw-2,4,2);ctx.fill();
     ctx.font=F(700,10);ctx.fillStyle='#b9b5dd';ctx.fillText('S'+(s+1)+(done?'':' best'),x,sy+17);ctx.font=F(900,small?13:15);ctx.fillStyle=done?secCols[s]:'#b26bff';const v=done?sec[s]:best.sec[s];ctx.fillText(isFinite(v)?v.toFixed(3):'––.–––',x,sy+33)}
   if(ideal){ctx.font=F(600,12);ctx.fillStyle='#b26bff';ctx.fillText('Ideal lap '+fmt(best.sec[0]+best.sec[1]+best.sec[2]),pad+12,sy+50)}
+  const TWR=towerOn(),SX=w=>TWR?W-pad-w:pad;if(TWR)tower(pad,sy+(ideal?66:50));
   // delta
   const stopShow=car.pit==='stop'||(car.lastStopAt!=null&&SIMT-car.lastStopAt<4&&car.pit);
   if(!B&&isRace()&&(stopShow||(lapOn&&pitLap))){const st=car.pit==='stop',t=st?car.pitE||0:car.lastStop||0;ctx.fillStyle='rgba(7,8,26,.78)';rr(W/2-78,top+50,156,34,10);ctx.fill();ctx.textAlign='center';
@@ -5218,7 +5235,7 @@ function hud(){let radH=0;
    for(const [,c] of CH){const w=ctx.measureText(c.txt).width+18;ctx.globalAlpha=c.a;ctx.fillStyle='rgba(7,8,26,.75)';rr(x0,cyc-12,w,18,9);ctx.fill();ctx.fillStyle=c.col;ctx.fillText(c.txt,x0+9,cyc+1);x0+=w+6}ctx.globalAlpha=1;
    if(raceState==='race'||raceState==='done'||raceState==='form'){let fl=hudFlag();if(fl);else if(vscT>0)fl=['VSC · delta '+(vscDelta>=0?'+':'')+vscDelta.toFixed(1)+' s · '+(car.vscHold?'stay behind '+car.vscHold.code:'no overtaking'),'#ffd23f','#07081a'];else if(giveBack)fl=['Give the place back to '+giveBack.o.code+' · '+Math.ceil(giveBack.t)+' s','#ff4d6d','#fff'];else if(car.blue)fl=['Blue flag · let '+car.blue.code+' by','#3d7bff','#fff'];else if(car.box&&!car.pit)fl=['Box this lap · '+TY[car.next].n+'s','#ff2e88','#fff'];else if((car.strikes||0)>=3)fl=['Black and white flag','#f4f2ff','#07081a'];
      flagShown=!!fl;if(fl){ctx.font=F(900,14);const fw=ctx.measureText(fl[0]).width+28;ctx.fillStyle=fl[1];rr(W/2-fw/2,top+88+(B?0:0),fw,26,8);ctx.fill();ctx.fillStyle=fl[2];ctx.textAlign='center';ctx.fillText(fl[0],W/2,top+106)}}}
-  {const ms=rcLog.filter(m=>time-m.t<9).slice(0,RADIO?2:3),KC={pen:'#ff4d6d',warn:'#ffd23f',note:'#9ec5ff',flag:'#ffd23f',ok:'#2fe38a',info:'#b9b5dd'};if(ms.length){const y0=top+(small?150:180)+radH+(radH?10:0);ctx.font=F(900,10);ctx.fillStyle='#ffd23f';ctx.textAlign='left';ctx.fillText('RACE CONTROL',pad+2,y0-4);ctx.font=F(700,12);ms.forEach((m,i)=>{const w=Math.min(ctx.measureText(m.text).width+20,W*.46),y=y0+i*23;ctx.fillStyle='rgba(7,8,26,.84)';rr(pad,y,w,20,6);ctx.fill();ctx.fillStyle=KC[m.kind]||KC.info;ctx.fillRect(pad,y,3,20);ctx.fillStyle='#f4f2ff';ctx.fillText(m.text,pad+10,y+14,w-14)})}}
+  {const ms=rcLog.filter(m=>time-m.t<9).slice(0,RADIO?2:3),KC={pen:'#ff4d6d',warn:'#ffd23f',note:'#9ec5ff',flag:'#ffd23f',ok:'#2fe38a',info:'#b9b5dd'};if(ms.length){const y0=(TWR?top+(small?125:212)+(small?82:108):top+(small?150:180))+radH+(radH?10:0);ctx.font=F(900,10);ctx.fillStyle='#ffd23f';ctx.textAlign=TWR?'right':'left';ctx.fillText('RACE CONTROL',TWR?W-pad-2:pad+2,y0-4);ctx.textAlign='left';ctx.font=F(700,12);ms.forEach((m,i)=>{const w=Math.min(ctx.measureText(m.text).width+20,W*.46),y=y0+i*23;ctx.fillStyle='rgba(7,8,26,.84)';rr(SX(w),y,w,20,6);ctx.fill();ctx.fillStyle=KC[m.kind]||KC.info;ctx.fillRect(SX(w),y,3,20);ctx.fillStyle='#f4f2ff';ctx.fillText(m.text,SX(w)+10,y+14,w-14)})}}
   const stv=car.stShow||0;if(!CKP){ctx.fillStyle='rgba(255,255,255,.15)';rr(W/2-80,cy-96-(car.slide>.15?18:0),160,6,3);ctx.fill();ctx.fillStyle='#f4f2ff';ctx.fillRect(W/2+stv*78-2,cy-98-(car.slide>.15?18:0),4,10)}
   // map
   const mw=small?100:170,mh=mw*1.25,mx=W-mw-pad,my=top;ctx.fillStyle='rgba(7,8,26,.7)';rr(mx,my,mw,mh,12);ctx.fill();
@@ -5238,7 +5255,7 @@ function hud(){let radH=0;
     line('Ahead',ah,gA,yy+(small?16:19));line('Behind',bh,gB,yy+(small?32:38))}
   if(raceState==='lights'){const n=Math.min(5,Math.floor(lightsT)),r=small?12:16,gx=W/2-(r*2.6*5)/2+r*1.3,gy=Math.max(H*.26,top+128)-(small?70:84);ctx.fillStyle='rgba(7,8,26,.85)';rr(gx-r*1.8,gy-r*1.6,r*2.6*5+r*1,r*3.2,12);ctx.fill();for(let i=0;i<5;i++){ctx.fillStyle=i<n?'#ff1e3c':'#2a2b38';ctx.beginPath();ctx.arc(gx+i*r*2.6,gy,r,0,6.3);ctx.fill()}}
   if(SET.steer==='tilt'&&tilt.on&&!tilt.got){ctx.fillStyle='#ffd23f';ctx.font=F(700,14);ctx.textAlign='center';ctx.fillText('Waiting for tilt sensor…',W/2,H*.4)}
-  const lcY=top+(small?148:178);if(RADIO){const bw=radioBW(small),x=pad,y=lcY;ctx.globalAlpha=clamp(RADIO.life*1.5,0,1);const ls=radioLines(bw,small);const lh=small?14:16,hh=18+ls.length*lh+4;
+  const lcY=TWR?top+(small?125:212)+(small?72:100):top+(small?148:178);if(RADIO){const bw=radioBW(small),x=SX(bw),y=lcY;ctx.globalAlpha=clamp(RADIO.life*1.5,0,1);const ls=radioLines(bw,small);const lh=small?14:16,hh=18+ls.length*lh+4;
     ctx.fillStyle='rgba(7,8,26,.84)';rr(x,y,bw,hh,8);ctx.fill();ctx.fillStyle='#ffcc00';ctx.fillRect(x,y,3,hh);ctx.font=F(900,10);ctx.textAlign='left';ctx.fillText('● RADIO · ENGINEER',x+9,y+12);ctx.fillStyle='#f4f2ff';ctx.font=F(700,small?12:13);ls.forEach((l,i)=>ctx.fillText(l,x+9,y+14+lh*(i+1)));ctx.globalAlpha=1;radH=hh+6}
   if(B){const y0=top+(small?46:52),hh=small?24:28;ctx.globalAlpha=clamp(B.t*1.5,0,1);ctx.font=F(900,small?13:15);const wa=ctx.measureText(B.a).width;ctx.font=F(600,small?12:13);let sb=B.b||'';const maxW=Math.min(W*.6,560);let wb=sb?ctx.measureText(' · '+sb).width:0;
     while(sb&&wa+wb+28>maxW&&sb.length>8){sb=sb.slice(0,-4)+'…';wb=ctx.measureText(' · '+sb).width}const bw=Math.min(maxW,wa+wb+28),bx=W/2-bw/2;
@@ -5421,7 +5438,7 @@ requestAnimationFrame(()=>requestAnimationFrame(()=>{const b=$('boot');if(b)b.cl
 }
 }
 </script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&window.self===window.top)addEventListener('load',()=>{const V='20261221152118',S=navigator.serviceWorker;let nv='';
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&window.self===window.top)addEventListener('load',()=>{const V='20261221152801',S=navigator.serviceWorker;let nv='';
 const go=()=>{if(!nv||nv===V||state!=='start')return;try{if(sessionStorage.getItem('f1upd')===nv)return;sessionStorage.setItem('f1upd',nv)}catch(e){return}location.reload()};
 S.addEventListener('message',e=>{if(e.data&&e.data.f1v){nv=e.data.f1v;go()}});
 S.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden){go();r.update().catch(()=>{})}})}).catch(()=>{});setInterval(go,5000)})</script>
