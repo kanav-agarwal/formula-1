@@ -1835,7 +1835,7 @@ function dmgSpeed(c){if(!c.broken&&!c.bent&&!c.punct&&!c.susp)return 1;const D=d
 function dmgLoss(c){const b=c.broken||{},bt=c.bent||{};let t=.9*(c.dmg||0);t+=(b.FWP?.6:bt.FWP?.25:0)+(b.FWN?.6:bt.FWN?.25:0)+(b.NOSE?.4:0)+(b.RW?2.6:bt.RW?.9:0)+(c.punct?9:0)+(c.susp?.5:0)+(c.pwrLoss||0)*14;return t}
 const posOf=c=>{let p=1;for(const o of[car,...ai])if(o!==c&&!o.out&&prog(o)>prog(c))p++;return p};
 function phys(c,thr,brk,st,dt,boost){
-  const D=dmgFx(c);st=clamp(st+D.pull*Math.min(1,c.v/30)*(c.pit?0:1),-1,1);const v=c.v,spin=Math.abs(c.yaw)>1.1,sf=surfAt(c),g=gripOf(c)*[1,.62,.45][sf],sm=!c.pit&&!neutral()&&raceState!=='form'&&inZone(c.idx);c.sm=sm;
+  const D=dmgFx(c);st=clamp(st+D.pull*Math.min(1,c.v/30)*(c.pit?0:1),-1,1);const v=c.v,spin=Math.abs(c.yaw)>1.1,sf=surfAt(c),g=gripOf(c)*[1,.62,.45][sf],sm=!c.pit&&!neutral()&&raceState!=='form'&&inZone(c.idx);c.sm=sm;c.brkA=brk;
   let extra=0;if(boost&&c.bat>0&&thr>.5&&!neutral()&&!c.pit){const k=v*3.6,tp=clamp((c.ovt?7100-20*k:k<340?1800-5*k:6900-20*k)/350,0,1);/* MGU-K power falls away with speed (FIA C5.2.8): from 290 km/h normally, only from 337 with Overtake on */extra=(c.ovt?3.4:2.3)*tp;c.bat=Math.max(0,c.bat-(c.ovt?.1:.13)*(.15+.85*tp)*dt);c.boosting=true}else c.boosting=false;
   if(raceState==='race'||raceState==='done')c.bat=Math.min(1,c.bat+(brk*.16+(thr<.1?.02:0))*((c.T&&c.T.ers)||1)*dt);
   const TT=c.T||TEAMS.RBR;if(c.cut>0)c.cut-=dt;else if(TT.flaws&&TT.flaws.includes('gearbox')&&thr>.5&&c.v>15&&Math.random()<dt*.05)c.cut=.35;
@@ -2804,12 +2804,41 @@ const SMK=[],smkTex=cnv(64,64,(g,w,h)=>{const r=g.createRadialGradient(w/2,h/2,2
 function puff(x,y,z,vx,vz,sz,col,life){if(SMK.length>90){const o=SMK.shift();scene.remove(o.s);o.s.material.dispose()}const s=new THREE.Sprite(new THREE.SpriteMaterial({map:smkTex,color:col||0x9a9a9a,transparent:true,depthWrite:false,opacity:.7}));s.position.set(x,y,z);s.scale.setScalar(sz);scene.add(s);SMK.push({s,vx,vz,t:0,life:life||1.6,sz})}
 function smokeTick(dt){for(const c of[car,...ai]){if(c.gone||c.pit==='stop')continue;const hot=(c.pwrLoss||0)>0||c.dmg>.7||c.failing>0;if(!hot||SET.gfx==='perf')continue;c.smT=(c.smT||0)-dt;if(c.smT<=0){c.smT=.07;const hx=Math.cos(c.h),hz=Math.sin(c.h);puff(c.x-hx*2.2,.7,c.z-hz*2.2,hx*c.v*.25,hz*c.v*.25,.8,c.failing>0?0x555555:0x8c8c8c,1.4)}}
   for(let k=SMK.length-1;k>=0;k--){const o=SMK[k];o.t+=dt;const f=o.t/o.life;o.s.position.x+=o.vx*dt;o.s.position.z+=o.vz*dt;o.s.position.y+=.9*dt;o.vx*=.96;o.vz*=.96;o.s.scale.setScalar(o.sz*(1+f*3));o.s.material.opacity=.6*(1-f);if(f>=1){scene.remove(o.s);o.s.material.dispose();SMK.splice(k,1)}}}
+// tyre smoke, lock-ups, dust and gravel spray: one cloud of soft points for all cars, and black marks where tyres lock or spin
+const TSN=1800,tsP=new Float32Array(TSN*3),tsC=new Float32Array(TSN*4),tsZ=new Float32Array(TSN),tsV=new Float32Array(TSN*3),tsL=new Float32Array(TSN),tsM=new Float32Array(TSN*3);let tsI=0,tsLive=0;
+const tsG=new THREE.BufferGeometry();tsG.setAttribute('position',new THREE.BufferAttribute(tsP,3));tsG.setAttribute('pc',new THREE.BufferAttribute(tsC,4));tsG.setAttribute('pz',new THREE.BufferAttribute(tsZ,1));
+const tsMat=new THREE.ShaderMaterial({uniforms:{uS:{value:600}},transparent:true,depthWrite:false,
+  vertexShader:'#include <common>\nattribute vec4 pc;attribute float pz;uniform float uS;varying vec4 vC;void main(){vec3 transformed=position;\n#include <project_vertex>\nfloat d=max(-mvPosition.z,.1);vC=pc;vC.a*=smoothstep(.7,2.6,d)*step(.001,pz);gl_PointSize=min(pz*uS/d,300.);}',
+  fragmentShader:'varying vec4 vC;void main(){vec2 q=gl_PointCoord-.5;float r=length(q)*2.;float a=vC.a*pow(max(0.,1.-r),1.1);if(a<.004)discard;gl_FragColor=vec4(vC.rgb,a);}'});
+const tsPts=new THREE.Points(tsG,tsMat);tsPts.frustumCulled=false;tsPts.renderOrder=4;scene.add(tsPts);
+const SKN=420,skM=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x050505,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),SKN),_skO=new THREE.Object3D();let skI=0;
+skM.frustumCulled=false;for(let k=0;k<SKN;k++){_skO.position.set(0,-50,0);_skO.scale.setScalar(.001);_skO.updateMatrix();skM.setMatrixAt(k,_skO.matrix)}scene.add(skM);
+function tsAdd(x,y,z,vx,vy,vz,sz,gr,life,r,g,b,a){const k=tsI;tsI=(tsI+1)%TSN;tsP[k*3]=x;tsP[k*3+1]=y;tsP[k*3+2]=z;tsV[k*3]=vx;tsV[k*3+1]=vy;tsV[k*3+2]=vz;tsZ[k]=sz;tsM[k*3]=gr;tsM[k*3+1]=life;tsM[k*3+2]=a;tsL[k]=life;tsC[k*4]=r;tsC[k*4+1]=g;tsC[k*4+2]=b;tsC[k*4+3]=a;tsLive=Math.max(tsLive,life)}
+function tyreFx(dt){const lt=SET.tod==='day'?.8:SET.tod==='sunset'?.55:.5,cx=camera.position.x,cz=camera.position.z,near2=(SET.gfx==='perf'?90:240)**2,rate=SET.gfx==='perf'?26:SET.gfx==='ultra'?95:70;
+  if(dt>0)for(const c of[car,...ai]){if(c.gone||c.pit==='stop'||c.v<1.5)continue;const dx=c.x-cx,dz=c.z-cz;if(dx*dx+dz*dz>near2)continue;
+    const v=c.v,br=c.brkA||0,yaw=Math.abs(c.yaw||0),sf=surfAt(c),hx=Math.cos(c.h+(c.yaw||0)),hz=Math.sin(c.h+(c.yaw||0));
+    // lock-ups: a front wheel stops for a moment in heavy braking, more often with cold or worn tyres or too much steering
+    if((c.lk||0)>0){c.lk-=dt;if(br<.35||v<9)c.lk=0}else if(br>.72&&v>16&&v<82&&!sf&&Math.random()<dt*(.09+(c.tState==='cold'||(c.temp??90)<74?.16:0)+(c.wear||0)*.2+(c.slide>.15?1.1:0))){c.lk=.22+Math.random()*.55;c.lkS=(KA[c.idx]||Math.random()-.5)>0?1:-1}
+    const W=[];if((c.lk||0)>0)W.push([1.72,.83*c.lkS,1,1]);
+    if(c.spin&&v<32){const q=clamp(1.15-v/32,.2,1)*(raceState==='race'&&c.lap<1&&v<22?1:.6);W.push([-1.65,.8,q,v<18],[-1.65,-.8,q,v<18])}
+    else if(yaw>.5&&v>7)W.push([-1.65,.8,1,1],[-1.65,-.8,1,1],[1.72,.83,.7,1],[1.72,-.83,.7,1]);
+    else if(c.slide>.28&&v>18&&!sf)W.push([1.72,(KA[c.idx]||0)>0?-.83:.83,Math.min(.7,c.slide),0]);
+    const put=(w,f)=>[c.x+hx*w[0]-hz*w[1],c.z+hz*w[0]+hx*w[1]];
+    if(sf&&v>7)for(const w of[[-1.65,.8],[-1.65,-.8],[1.72,.83],[1.72,-.83]]){const lat=c.lat+w[1];if(Math.abs(lat)<HWI[c.idx]+1)continue;let n=rate*(sf===2?1.1:.5)*Math.min(1,v/30)*dt;while(n>0){if(Math.random()<n){const[x,z]=put(w),j=.8+Math.random()*.3,G=sf===2;tsAdd(x,.15,z,hx*v*.75+(Math.random()-.5)*3,1.2+Math.random()*(G?2.2:1),hz*v*.75+(Math.random()-.5)*3,G?.7:.5,G?3.4:2.2,G?1.5:1,lt*j*(G?.86:.62),lt*j*(G?.74:.6),lt*j*(G?.55:.42),G?.6:.34)}n--}
+      if(sf===2&&Math.random()<rate*.5*dt){const[x,z]=put(w);tsAdd(x,.1,z,hx*v*.6+(Math.random()-.5)*5,2.5+Math.random()*3,hz*v*.6+(Math.random()-.5)*5,.07,0,.7,.45*lt,.4*lt,.32*lt,1)}}
+    if(!W.length)continue;
+    for(const w of W){const[x,z]=put(w);let n=rate*1.25*w[2]*dt;while(n>0){if(Math.random()<n){const j=lt*(.92+Math.random()*.16);tsAdd(x+(Math.random()-.5)*.3,.12,z+(Math.random()-.5)*.3,hx*v*.72+(Math.random()-.5)*2,.5+Math.random()*1.1,hz*v*.72+(Math.random()-.5)*2,.55,3+w[2]*2,.8+Math.random()*.9,j,j,j*1.02,.5*w[2])}n--}
+      if(w[3]&&!sf&&!c.pit){const L=c.skd||(c.skd={}),key=w[0]+','+w[1],o=L[key];if(!o||(x-o[0])**2+(z-o[1])**2>1){if(o&&(x-o[0])**2+(z-o[1])**2<16){const len=Math.hypot(x-o[0],z-o[1]);_skO.position.set((x+o[0])/2,.022,(z+o[1])/2);_skO.rotation.set(0,-Math.atan2(z-o[1],x-o[0]),0);_skO.scale.set(len+.1,1,w[0]>0?.24:.32);_skO.updateMatrix();skM.setMatrixAt(skI,_skO.matrix);skI=(skI+1)%SKN;skM.instanceMatrix.needsUpdate=true}L[key]=[x,z]}}}}
+  tsPts.visible=tsLive>0;if(tsLive<=0||dt<=0)return;tsLive-=dt;const dr=Math.pow(.13,dt);
+  for(let k=0;k<TSN;k++){if(tsL[k]<=0)continue;tsL[k]-=dt;if(tsL[k]<=0){tsZ[k]=0;continue}const j=k*3,f=1-tsL[k]/tsM[j+1],st=tsM[j]===0;if(st)tsV[j+1]-=9.8*dt;else{tsV[j]*=dr;tsV[j+2]*=dr;tsV[j+1]*=Math.pow(.6,dt);tsZ[k]+=tsM[j]*dt*(1-f*.5)}
+    tsP[j]+=tsV[j]*dt;tsP[j+1]=Math.max(.03,tsP[j+1]+tsV[j+1]*dt);tsP[j+2]+=tsV[j+2]*dt;tsC[k*4+3]=st?1-f*f:tsM[j+2]*Math.min(1,f*8)*(1-f)}
+  tsMat.uniforms.uS.value=H*(composer?1:gfxPR())*.5/Math.tan(camera.fov*Math.PI/360);for(const n of['position','pc','pz'])tsG.attributes[n].needsUpdate=true}
 // cars that run over loose parts kick them along, and a big piece can cut a tyre
 function debrisHits(){for(const d of DEB){if(!d.own||d.v.y>3)continue;const p=d.o.position;for(const c of[car,...ai]){if(c.out||c.pit||c.v<12)continue;const dx=p.x-c.x,dz=p.z-c.z;if(dx*dx+dz*dz>1.6)continue;if(time-(d.kT||-9)<.6)continue;d.kT=time;
     const hx=Math.cos(c.h),hz=Math.sin(c.h);d.rest=false;d.v.set(hx*c.v*.55+(Math.random()-.5)*4,2+Math.random()*3,hz*c.v*.55+(Math.random()-.5)*4);d.w.set((Math.random()-.5)*16,(Math.random()-.5)*16,(Math.random()-.5)*16);
     for(let k=0;k<6;k++)spark(p.x,p.z,hx*c.v*.5,hz*c.v*.5);if(raceState==='race'&&SET.dmg!=='off'&&Math.random()<.06)puncture(c,'W'+(Math.random()<.5?'F':'R')+(Math.random()<.5?'P':'N'));if(c===car)shake=Math.max(shake,.35)}}}
 function spark(x,z,vx,vz){const k=spI;spI=(spI+1)%SPK;spP[k*3]=x;spP[k*3+1]=.08;spP[k*3+2]=z;spV[k*3]=vx+(Math.random()-.5)*8;spV[k*3+1]=2+Math.random()*4;spV[k*3+2]=vz+(Math.random()-.5)*8;spL[k]=.2+Math.random()*.3}
-function debrisTick(dt){try{debrisHits()}catch(e){}try{smokeTick(dt)}catch(e){}for(let k=DEB.length-1;k>=0;k--){const d=DEB[k];d.t+=dt;if(!d.rest){d.v.y-=9.81*dt;d.o.position.addScaledVector(d.v,dt);_q3.setFromEuler(_e3.set(d.w.x*dt,d.w.y*dt,d.w.z*dt));d.o.quaternion.multiply(_q3);
+function debrisTick(dt){try{debrisHits()}catch(e){}try{smokeTick(dt)}catch(e){}try{if(state==='play')tyreFx(dt)}catch(e){console.warn('tyreFx',e.message)}for(let k=DEB.length-1;k>=0;k--){const d=DEB[k];d.t+=dt;if(!d.rest){d.v.y-=9.81*dt;d.o.position.addScaledVector(d.v,dt);_q3.setFromEuler(_e3.set(d.w.x*dt,d.w.y*dt,d.w.z*dt));d.o.quaternion.multiply(_q3);
       if(d.o.position.y<d.h){d.o.position.y=d.h;d.v.y=-d.v.y*.28;d.v.x*=.55;d.v.z*=.55;d.w.multiplyScalar(.45);if(Math.abs(d.v.y)<1&&Math.hypot(d.v.x,d.v.z)<.8)d.rest=true}}
     if(d.t>d.life){scene.remove(d.o);if(d.own)d.o.traverse(m=>m.geometry&&m.geometry.dispose());DEB.splice(k,1)}}}
 

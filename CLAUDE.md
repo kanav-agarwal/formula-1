@@ -114,6 +114,7 @@ Headless Chrome with SwiftShader:
 - `function phys(`: 120 Hz car physics shared by player and AI. `gripOf`, `dmgFx`/`dmgSpeed` (damage effects), `aLatD`/`aBrkD` (grip and braking limits).
 - `braking assist`: `assistBrake()` brakes only when the speed can't be shed in time for a corner ahead. It uses current grip and smoothed curvature `KS`. Race-control caps (VSC, SC, red flag, formation, double yellow) still use target speeds.
 - `timing:`: `stampPass`, `passTime`, `timeGap`. Each car stores the time it passed every 2 m point. Gap = how long ago the car ahead was where this car is now. Used by the HUD gaps, the engineer and the 1-second Overtake Mode check.
+- `tyre smoke, lock-ups, dust and gravel spray` (`tyreFx`, `tsAdd`): one point cloud for all cars plus 420 black tyre marks (`skM`). Looks only, no effect on the driving; lock-ups (`c.lk`) are more likely with cold or worn tyres. Test: `tests/agent_drive/tsmoke.py id`.
 - `running order` (`tower`, `TOWER`, `towerOn`): the TV-style tower under the lap panel in races on screens of 1000x600 and up without touch; radio and race control then move to the right side (`SX`). Pictures of a race in any view: `tests/agent_drive/tlook.py id cam secs...` (env `TOD VP DRV`).
 - Night light (`applyTOD`): floodlit, neutral white; the road and walls also glow a little.
 - `film-style grade`: post-processing (contrast, toning by time of day, vignette, speed blur). Runs only on Balanced/Ultra.
@@ -149,7 +150,7 @@ Headless Chrome with SwiftShader:
    - Updates: the service worker (written by `build.py`) opens the page from the network first (saved copy when offline or after 4 s); the page carries its build version and reloads itself for a newer one only on the menu. Test after a build: `tests/agent_drive/tupdate.py`.
    - Culling with hills: `hzY()` skips the ground-height shift for materials that are not displaced (full-screen effect quads, water). Without it the Balanced/Ultra effects went black where the ground at the map origin is not zero (Spa).
 3. **Track elevation.** In (see `track hills:`). Left: Suzuka's real crossover bridge (both roads meet at one level now), banking/camber, and crests making the car light.
-4. **More F1 26-style visuals:** sun glare, tyre smoke, heat haze, rain and spray, marshals.
+4. **More F1 26-style visuals:** lock-up sound, sun glare, heat haze, rain and spray, marshals.
 5. **Pit lanes.** Real shapes, garages, limit lines, Abu Dhabi's tunnel and per-circuit pit buildings are in (`PB` table under `// pit building:`: floors, glass Paddock Club levels, roof flat/canopy/wing/wing2/wave, towers, Monza's podium; pictures with `tpitcam.py id mid:wide`). Left: each building's exact length and height from the map footprints, roof detail, Shanghai's bridges over the straight.
 6. **Madring corners:** no official corner data has been published yet; replace `autoTurns()` there when it is.
 7. **Lap-1 traffic:** much better since AI cars leave room alongside; check with `tlap1.py` and tune `aiDrive` further with `src/tests/agent_drive/race.py` (with `lap.py` for one assisted lap per circuit; `src/tests/agent_vis/shot2.py` takes scenery screenshots and stats).
