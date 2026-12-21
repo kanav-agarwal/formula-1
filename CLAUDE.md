@@ -145,7 +145,7 @@ Headless Chrome with SwiftShader:
    - **Owner request: real cockpit view.** The in-car camera should look exactly like sitting in the car during a race: the driver's eye height and position, the steering wheel with its display and buttons, the driver's hands and gloves, the halo, mirrors and the cockpit sides, so you see what the driver sees.
 3. **Track elevation.** In (see `track hills:`). Left: Suzuka's real crossover bridge (both roads meet at one level now), banking/camber, and crests making the car light.
 4. **More F1 26-style visuals:** cockpit camera with halo, sun glare, tyre smoke, heat haze, rain and spray, marshals.
-5. **Pit lanes.** Real shapes, garages, limit lines and Abu Dhabi's tunnel are in. Still missing: pit buildings that look like each circuit's own (the garage block is generic).
+5. **Pit lanes.** Real shapes, garages, limit lines, Abu Dhabi's tunnel and per-circuit pit buildings are in (`PB` table under `// pit building:`: floors, glass Paddock Club levels, roof flat/canopy/wing/wing2/wave, towers, Monza's podium; pictures with `tpitcam.py id mid:wide`). Left: each building's exact length and height from the map footprints, roof detail, Shanghai's bridges over the straight.
 6. **Madring corners:** no official corner data has been published yet; replace `autoTurns()` there when it is.
 7. **Lap-1 traffic:** much better since AI cars leave room alongside; check with `tlap1.py` and tune `aiDrive` further with `src/tests/agent_drive/race.py` (with `lap.py` for one assisted lap per circuit; `src/tests/agent_vis/shot2.py` takes scenery screenshots and stats).
 8. **AI difficulty:** the new brake assist makes assisted laps faster, so the default AI level may need raising.
