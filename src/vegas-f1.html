@@ -1023,21 +1023,53 @@ const MAT={carbon:new THREE.MeshStandardMaterial({color:0xffffff,map:CF,vertexCo
   visor:new THREE.MeshPhysicalMaterial({color:0x0a0a10,roughness:.05,metalness:.6,clearcoat:1}),
   band:{S:new THREE.MeshBasicMaterial({color:0xe8202a}),M:new THREE.MeshBasicMaterial({color:0xf2c400}),H:new THREE.MeshBasicMaterial({color:0xf2f2f2})}};
 const liv={};// 2026 liveries are mostly satin; Red Bull and Cadillac run matte
-const FINISH={RBR:[.62,.12,.45],CAD:[.55,.2,.5],MER:[.32,.8,.12],FER:[.36,.7,.15]};
+const FINISH={RBR:[.28,.9,.08],CAD:[.55,.2,.5],MER:[.32,.8,.12],FER:[.3,.9,.08],AST:[.7,.05,.6],MCL:[.38,.6,.18]};
+// 2026 launch liveries (colour layout only, no logos or sponsor marks): layout number, then body, second, accent and fourth colour
+const LIV26={MER:[1,'#111214','#c3c7cc','#00a19b','#2b2d31'],FER:[2,'#ef1a2d','#f4f4f4','#ffd200','#b3001b'],MCL:[3,'#ff8000','#2a2c30','#2ec4b6','#ff8000'],RBR:[4,'#1b2350','#d1203b','#ffcc00','#34508f'],
+  RB:[5,'#f2f2f6','#1534cc','#d1203b','#0b1f7a'],ALP:[6,'#0a2c8c','#ff87bc','#f4f4f4','#0a2c8c'],WIL:[7,'#0d3b92','#f4f4f4','#00a3e0','#0d3b92'],AST:[8,'#0b5c45','#cedc00','#111111','#0b5c45'],
+  HAA:[9,'#f1f1f1','#e10600','#151515','#f1f1f1'],AUD:[10,'#a8aeb4','#e3001b','#121212','#c9ced3'],CAD:[11,'#e6e6e6','#141414','#8a8a90','#141414']};
 // The livery is painted per pixel in the car's own frame, so its edges stay sharp: carbon floor line, team colour, a rising flick along the sidepod with a pinstripe,
 // second colour on the spine, fin and nose tip, shut lines and cooling slots. Vertex red of -1 means "paint me"; anything else is a plain colour (helmet, scrapes).
 function liveryMat(team){if(!liv[team]){const f=FINISH[team]||[.4,.55,.2],T=TEAMS[team]||TEAMS.RBR,v=c=>{const h=hexC(c);return new THREE.Vector3(h[0],h[1],h[2])},m=liv[team]=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:f[0],metalness:.2,clearcoat:f[1],clearcoatRoughness:f[2],envMapIntensity:1.1});
-    m.onBeforeCompile=sh=>{sh.uniforms.lM={value:v(T.main)};sh.uniforms.lS={value:v(T.sec)};sh.uniforms.lA={value:v(T.acc)};sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCar;').replace('#include <begin_vertex>','#include <begin_vertex>\n vCar=position;');
+    const L=LIV26[team]||[0,T.main,T.sec,T.acc,T.main];m.onBeforeCompile=sh=>{const w=c=>{const q=new THREE.Color(c).convertSRGBToLinear();return new THREE.Vector3(q.r,q.g,q.b)},vv=L[0]?w:v;sh.uniforms.lM={value:vv(L[1])};sh.uniforms.lS={value:vv(L[2])};sh.uniforms.lA={value:vv(L[3])};sh.uniforms.lB={value:vv(L[4])};sh.uniforms.lT={value:L[0]};sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCar;').replace('#include <begin_vertex>','#include <begin_vertex>\n vCar=position;');
       sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-varying vec3 vCar;uniform vec3 lM,lS,lA;float ed(float d){float w=max(fwidth(d),1e-4);return smoothstep(-w,w,d);}float ln(float d,float h){float w=max(fwidth(d),1e-4);return 1.-smoothstep(h,h+w*1.5,abs(d));}`)
+varying vec3 vCar;uniform vec3 lM,lS,lA,lB;uniform float lT;float ed(float d){float w=max(fwidth(d),1e-4);return smoothstep(-w,w,d);}float ln(float d,float h){float w=max(fwidth(d),1e-4);return 1.-smoothstep(h,h+w*1.5,abs(d));}`)
       .replace('#include <color_fragment>',`float lv=clamp(-vColor.r,0.,1.);if(lv>0.){float x=vCar.x,y=vCar.y,z=abs(vCar.z);vec3 c=lM;
- float fl=y-(.43+.13*smoothstep(.3,-1.5,x)),sd=ed(z-.2)*ed(x+2.02)*ed(.75-x);c=mix(c,lS,sd*ed(-fl));c=mix(c,lA,sd*ln(fl-.012,.009));
- c=mix(c,lS,ed(y-.82-.1*smoothstep(-.4,-1.2,x))*ed(.055+.03*smoothstep(0.,-1.,x)-z)*ed(.04-x)*ed(x+2.03));
- float nz=x-2.36+z*1.6;c=mix(c,lS,ed(nz)*ed(x-2.1)*ed(.2-z));c=mix(c,lA,ln(nz+.03,.012)*ed(x-2.1)*ed(.2-z));
- float sp=ln(z-.1-.05*(1.9-x),.008)*ed(x-.95)*ed(2.2-x)*ed(y-.45);c=mix(c,lA,sp);
- if(x>2.3&&z>.2)c=mix(c,lS,ed(z-.6+(x-2.6)*.5));
- if(x<-2.03&&z>.47){float q=y-.78+(x+2.3)*.35;c=mix(c,lS,ed(-q));c=mix(c,lA,ln(q-.01,.009));}
- if(x<-2.32&&z<.485)c=mix(c,lS,.999);
+ float fl=y-(.43+.13*smoothstep(.3,-1.5,x)),sd=ed(z-.2)*ed(x+2.02)*ed(.75-x),nz=x-2.36+z*1.6;
+ float fw=ed(x-2.4)*ed(.36-y),rw=ed(-2.04-x),eng=ed(-.05-x)*ed(y-.72)*ed(x+2.05),fin=ed(.035-z)*ed(y-.9)*ed(-.42-x),pod=ed(z-.36)*ed(x+1.9)*ed(.75-x),cock=ed(.95-x)*ed(x+.35)*ed(.42-z)*ed(y-.72),spine=ed(y-.8)*ed(.2-z)*ed(.15-x)*ed(x+2.05),wing=max(fw,rw);
+ if(lT<.5){c=mix(c,lS,sd*ed(-fl));c=mix(c,lA,sd*ln(fl-.012,.009));
+  c=mix(c,lS,ed(y-.82-.1*smoothstep(-.4,-1.2,x))*ed(.055+.03*smoothstep(0.,-1.,x)-z)*ed(.04-x)*ed(x+2.03));
+  c=mix(c,lS,ed(nz)*ed(x-2.1)*ed(.2-z));c=mix(c,lA,ln(nz+.03,.012)*ed(x-2.1)*ed(.2-z));
+  float sp=ln(z-.1-.05*(1.9-x),.008)*ed(x-.95)*ed(2.2-x)*ed(y-.45);c=mix(c,lA,sp);
+  if(x>2.3&&z>.2)c=mix(c,lS,ed(z-.6+(x-2.6)*.5));
+  if(x<-2.03&&z>.47){float q=y-.78+(x+2.3)*.35;c=mix(c,lS,ed(-q));c=mix(c,lA,ln(q-.01,.009));}
+  if(x<-2.32&&z<.485)c=mix(c,lS,.999);}
+ else if(lT<1.5){/* Mercedes: black, silver and black stripes across the top of the sidepods, silver nose tip and fin edge, teal pinstripes */
+  c=mix(c,lS,pod*ed(y-.6)*ed(fract(x*5.)-.5)*ed(x+1.3));c=mix(c,lB,sd*ed(-fl));c=mix(c,lA,sd*ln(fl-.012,.008));
+  c=mix(c,lS,ed(nz)*ed(x-2.1)*ed(.2-z));c=mix(c,lA,ln(nz+.03,.012)*ed(x-2.1)*ed(.2-z));c=mix(c,lS,fin*ed(y-1.02+(x+.6)*.06));c=mix(c,lA,fin*ln(y-1.0+(x+.6)*.06,.012));
+  c=mix(c,lA,rw*ed(z-.47)*ed(y-.95));c=mix(c,lS,fw*ed(z-.86));}
+ else if(lT<2.5){/* Ferrari: bright red, white round the cockpit and over the engine cover */
+  c=mix(c,lS,max(cock,max(spine,fin*ed(y-.95))));c=mix(c,lS,eng*ed(y-.86+(x+.3)*.12));c=mix(c,lB,sd*ed(-fl)*.6);c=mix(c,lA,rw*ed(z-.47)*ed(y-1.05));c=mix(c,lS,ed(nz)*ed(x-2.1)*ed(.2-z)*.0);}
+ else if(lT<3.5){/* McLaren: papaya front and sides, anthracite rear, airbox and fin, teal hints */
+  float rear=ed(-.55-x+(y-.5)*.9)*ed(y-.55);c=mix(c,lS,max(rear,max(spine,fin)));c=mix(c,lS,ed(-1.75-x));c=mix(c,lA,ln(-.55-x+(y-.5)*.9,.01)*ed(y-.55));c=mix(c,lS,sd*ed(-fl)*ed(-.2-x));
+  c=mix(c,lA,fw*ln(z-.9,.02));c=mix(c,lS,rw*ed(y-1.0));}
+ else if(lT<4.5){/* Red Bull: gloss navy with a lighter blue woven pattern, red and yellow accents */
+  float jq=step(abs(fract(x*7.)-.5)+abs(fract(y*7.)-.5),.24);c=mix(c,lB,jq*.55*max(pod,eng));c=mix(c,lS,sd*ed(-fl));c=mix(c,lA,sd*ln(fl-.012,.009));
+  c=mix(c,lS,ed(nz)*ed(x-2.1)*ed(.2-z));c=mix(c,lA,ln(nz+.03,.012)*ed(x-2.1)*ed(.2-z));c=mix(c,lS,rw*ed(z-.47)*ed(.78-y));c=mix(c,lA,rw*ln(y-.8,.012)*ed(z-.47));}
+ else if(lT<5.5){/* Racing Bulls: white with deep blue sidepods and engine cover sides, red pinstripe */
+  c=mix(c,lS,sd*ed(-fl+.05));c=mix(c,lB,sd*ed(-fl-.04));c=mix(c,lA,sd*ln(fl-.06,.008));c=mix(c,lS,eng*ed(.92-y+(x+.3)*.1)*ed(z-.1));c=mix(c,lS,ed(nz)*ed(x-2.1)*ed(.2-z));c=mix(c,lS,wing*ed(z-.45));}
+ else if(lT<6.5){/* Alpine: blue front, pink rear sweeping forward along the sidepods, white pinstripe */
+  float d=-.25-x+(y-.45)*1.1;c=mix(c,lS,ed(d));c=mix(c,lA,ln(d+.03,.01));c=mix(c,lS,ed(nz)*ed(x-2.1)*ed(.2-z));c=mix(c,lS,fw*ed(z-.86));}
+ else if(lT<7.5){/* Williams: deep blue, light blue sidepods, white engine cover and wings */
+  c=mix(c,lA,pod*ed(fl-.03));c=mix(c,lS,max(spine,eng*ed(y-.86+(x+.3)*.12)));c=mix(c,lS,max(fin*ed(y-.92),wing*ed(y-.1)));c=mix(c,lS,ed(nz)*ed(x-2.1)*ed(.2-z)*.0);}
+ else if(lT<8.5){/* Aston Martin: matte racing green, lime pinstripes, black lower sides */
+  c=mix(c,lA,sd*ed(-fl));c=mix(c,lS,sd*ln(fl-.012,.008));c=mix(c,lS,ln(nz+.03,.01)*ed(x-2.1)*ed(.2-z));c=mix(c,lS,fin*ln(y-1.0+(x+.6)*.06,.012));c=mix(c,lS,wing*ln(z-.93,.015)*fw);c=mix(c,lS,rw*ln(y-1.1,.012));}
+ else if(lT<9.5){/* Haas: white, red airbox, engine cover, rear and front wing, a red stripe the whole length of each side */
+  c=mix(c,lS,max(max(spine,fin),eng*ed(y-.86+(x+.3)*.12)));c=mix(c,lS,ed(-1.8-x));c=mix(c,lS,fw);c=mix(c,lS,ln(y-.52+.05*smoothstep(0.,-1.5,x),.025)*ed(z-.25));c=mix(c,lA,sd*ed(-fl+.02));c=mix(c,lS,ed(nz)*ed(x-2.1)*ed(.2-z));}
+ else if(lT<10.5){/* Audi: titanium front, lava red and carbon black blocks at the rear */
+  float a1=-.45-x+(y-.5)*.7,a2=-1.25-x-(y-.5)*.9;c=mix(c,lS,ed(a1));c=mix(c,lA,ed(a2));c=mix(c,lA,ed(a1)*ed(-fl));c=mix(c,lB,ln(a1+.035,.012));c=mix(c,lS,ed(nz)*ed(x-2.1)*ed(.2-z)*.0);c=mix(c,lA,sd*ed(-fl)*ed(x+.4));}
+ else {/* Cadillac: white on the left, black on the right, chevrons where they meet */
+  float zs=vCar.z;c=mix(lM,lS,ed(zs));c=mix(c,lA,ln(zs,.006)*ed(y-.6));float ch=ln(fract(x*2.2-abs(zs)*1.6)-.5,.03)*ed(x+1.6)*ed(.6-x)*ed(y-.5)*ed(abs(zs)-.25);c=mix(c,mix(lS,lM,ed(zs)),ch*.8);}
  float seam=max(max(ln(x-1.28,.003),ln(x+.42,.003)),max(ln(x+1.12,.003),ln(x-.02,.002)*ed(y-.8)))*ed(z-.02);c*=1.-.55*seam*ed(2.-abs(x));
  float sl=ed(x+1.25)*ed(-.62-x)*ed(y-.6)*ed(.73-y)*ed(z-.07);c=mix(c,vec3(.015),sl*ed(fract(x*15.+y*5.)-.55)*.9);
  c=mix(vec3(.035,.037,.045),c,ed(y-.3+.06*smoothstep(1.5,2.4,x)+.5*step(2.3,x)+.5*step(x,-2.03)));

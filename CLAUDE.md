@@ -141,7 +141,7 @@ Headless Chrome with SwiftShader:
    - Water shader with Fresnel sky reflection; a distant skyline/hill ring to hide the edge of the map area.
    - Catch fencing, tyre/Tecpro barriers, painted run-off, pitched roofs and OSM building colours.
 2. **Car model.** Rebuilt (see `makeCar`). Left: a closer look at phones, cockpit view and each livery.
-   - **Owner request: real 2026 car designs.** Look up how each team's current car really looks (body shape, nose, sidepods, engine cover, wings, livery colour layout) and make every car match its real one as closely as possible. No team logos or sponsor marks: shapes and colour layouts only.
+   - **Real 2026 liveries: done.** `LIV26` gives each team its launch colour layout (layout number + four colours, painted per pixel in `liveryMat`, one branch per team; finish in `FINISH`), from the 2026 launch coverage. No logos. Pictures: `tests/agent_drive/tcars.py` -> `shots/cars_sheet.png`. Left: team-specific bodywork shapes (nose, sidepods, Ferrari's serrated fin).
    - **Owner request: real cockpit view.** The in-car camera should look exactly like sitting in the car during a race: the driver's eye height and position, the steering wheel with its display and buttons, the driver's hands and gloves, the halo, mirrors and the cockpit sides, so you see what the driver sees.
 3. **Track elevation.** In (see `track hills:`). Left: Suzuka's real crossover bridge (both roads meet at one level now), banking/camber, and crests making the car light.
 4. **More F1 26-style visuals:** cockpit camera with halo, sun glare, tyre smoke, heat haze, rain and spray, marshals.
