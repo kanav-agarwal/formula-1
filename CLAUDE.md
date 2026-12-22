@@ -139,6 +139,12 @@ Headless Chrome with SwiftShader:
 - Pit lane positions, garage order, limit lines and track heights: car positions from OpenF1 (2025 and 2026 race sessions).
 
 ## Open work (most wanted first)
+0. **Noted by the owner on 2026-12-21, not started (they said to only note them for now; wait for their go-ahead). Order: the three fixes, then rain, then buildings:**
+   - Cockpit view: move the steering wheel down a bit so more of the road shows.
+   - Steering feels too sensitive, and the car looks odd when it turns. Look at both the input response and how quickly the car model, wheel and camera react.
+   - Some tracks are far too bumpy; real F1 tracks are smooth. Smooth the track height (`F1ELEV` / `Hs`) and check any bump or kerb shake, on every circuit.
+   - Rain and spray. The game has no weather at all yet: it needs a setting, wet grip in `gripOf`, intermediate and wet tyres (`TY`, `TLIFE`, `planStrategy`, the engineer and AI tyre choice only know S/M/H), a wet-looking track, falling rain and spray behind cars.
+   - Better buildings: they still look plain next to F1 26 (see items 1 and 5 below for what is left).
 1. **Surroundings polish.** Real OpenStreetMap surroundings are live for 23 circuits (Las Vegas keeps its hand-made Strip). Left to do, from the visual audit:
    - Split building geometry into tiles so frustum culling works (Monaco/Baku/Singapore are ~550k triangles on Performance).
    - Water shader with Fresnel sky reflection; a distant skyline/hill ring to hide the edge of the map area.
