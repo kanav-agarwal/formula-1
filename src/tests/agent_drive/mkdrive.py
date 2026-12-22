@@ -6,7 +6,7 @@ window.__t={ev:s=>eval(s),scene,camera,car,ai,SET,P,K,best,TRK,N,DS,LEN,HW,WALL,
  get rs(){return raceState},get state(){return state},get B(){return B},get lapValid(){return lapValid},get lapOn(){return lapOn},get lapT(){return lapT},get laps(){return laps},get time(){return time},get rcAll(){return rcAll},
  // drive: steps physics + timing at 120Hz with a controllable autopilot; ap(c) returns wheel; rec(fn) called every step
  drive(sec,opt){opt=opt||{};const out=[];const G=opt.G||6;for(let k=0;k<sec*120;k++){const c=car;
-   if(opt.ap!==false){const la=Math.round((8+c.v*0.55)/2),j=(c.idx+la)%N;const off=opt.line?opt.line(c,j):0;const tx=PX[j]-Math.sin(HD[j])*off,tz=PZ[j]+Math.cos(HD[j])*off;const d=Math.atan2(tz-c.z,tx-c.x);let e=d-c.h;while(e>Math.PI)e-=2*Math.PI;while(e<-Math.PI)e+=2*Math.PI;P.wheel=Math.max(-1,Math.min(1,e*G))}
+   if(opt.ap!==false){const la=Math.round((8+c.v*0.55)/2),j=(c.idx+la)%N;const off=opt.line?opt.line(c,j):0;const tx=PX[j]-Math.sin(HD[j])*off,tz=PZ[j]+Math.cos(HD[j])*off;const d=Math.atan2(tz-c.z,tx-c.x);let e=d-c.h;while(e>Math.PI)e-=2*Math.PI;while(e<-Math.PI)e+=2*Math.PI;const w=Math.max(-1,Math.min(1,e*G));if(opt.keys){K.ArrowRight=opt.keyOn(w,1);K.ArrowLeft=opt.keyOn(w,-1)}else P.wheel=Math.sign(w)*Math.pow(Math.abs(w),1/1.4)}
    if(opt.ctl)opt.ctl(c,k/120);
    const v0=c.v,h0=c.h;time+=1/120;step(1/120);timing(1/120);if(B){B.t-=1/120;if(B.t<=0)B=null}
    if(opt.rec)opt.rec(c,v0,h0,k/120,out)}

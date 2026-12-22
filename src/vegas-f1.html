@@ -500,16 +500,23 @@ const ELV=(()=>{const R=(window.F1ELEV||{})[TRK.id];if(!R||!ENV||window.NOHILLS)
   for(let i=0;i<N;i++){const t=i/N*n,k=Math.floor(t),f=t-k;a[i]=(R[k%n]*(1-f)+R[(k+1)%n]*f)/10}
   const sg=24/DS,K=Math.ceil(sg*3),w=[];for(let k=-K;k<=K;k++)w.push(Math.exp(-.5*(k/sg)**2));const ws=w.reduce((x,y)=>x+y);
   for(let i=0;i<N;i++){let t=0;for(let k=-K;k<=K;k++)t+=a[(i+k+N)%N]*w[k+K];b[i]=t/ws}
+  // F1 tracks are smooth: wherever the heights would push a car at racing speed by more than about a quarter of a g (a third more in a dip), it is noise in the
+  // measurements more than road, so ease it out there and leave the hills themselves alone
+  {const D=5,G1=11,kw=[];for(let k=-G1;k<=G1;k++)kw.push(Math.exp(-.5*(k/5)**2));const kt=kw.reduce((x,y)=>x+y),bl=a=>{const o=new Float32Array(N);for(let i=0;i<N;i++){let t=0;for(let k=-G1;k<=G1;k++)t+=a[(i+k+N)%N]*kw[k+G1];o[i]=t/kt}return o};
+    for(let it=0;it<150;it++){let mx=0;const w=new Float32Array(N);for(let i=0;i<N;i++){const g=VP[i]*VP[i]*(b[(i+D)%N]-2*b[i]+b[(i-D+N)%N])/(D*DS)**2/9.81,r=Math.abs(g)/(g>0?.33:.25);mx=Math.max(mx,r);w[i]=clamp((r-.8)*3,0,1)}if(mx<1.05)break;
+      const W=bl(w),B=bl(b);for(let i=0;i<N;i++)b[i]+=Math.min(1,W[i]*1.5)*(B[i]-b[i])}}
   // on the same level as the map's ground heights
   const tz=ENV.e.tz;if(tz&&tz.length){let m=0;for(let k=0;k<tz.length;k++)m+=tz[k]-b[Math.floor(k/tz.length*N)];m/=tz.length;for(let i=0;i<N;i++)b[i]+=m}
   // where the track crosses itself (Suzuka) both roads meet at one level
   {const G=new Map(),key=(x,z)=>Math.floor(x/16)+','+Math.floor(z/16),P=[];for(let i=0;i<N;i+=2){const k=key(PX[i],PZ[i]);if(!G.has(k))G.set(k,[]);G.get(k).push(i)}
     const far=Math.round(150/DS);for(let i=0;i<N;i+=2){const cx=Math.floor(PX[i]/16),cz=Math.floor(PZ[i]/16);for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++)for(const j of G.get((cx+u)+','+(cz+v))||[]){if(j<=i)continue;const d=Math.min(j-i,N-j+i);if(d<far)continue;const h=Math.hypot(PX[i]-PX[j],PZ[i]-PZ[j]);if(h<10)P.push([h,i,j])}}
     P.sort((x,y)=>x[0]-y[0]);const used=[],sb=150/DS;for(const [h,i,j] of P){if(used.some(u=>Math.min(Math.abs(u-i),N-Math.abs(u-i))<far||Math.min(Math.abs(u-j),N-Math.abs(u-j))<far))continue;used.push(i,j);const d=(b[i]-b[j])/2;
-      for(let k=0;k<N;k++){const di=Math.min(Math.abs(k-i),N-Math.abs(k-i)),dj=Math.min(Math.abs(k-j),N-Math.abs(k-j));b[k]+=-d*Math.exp(-.5*(di/sb)**2)+d*Math.exp(-.5*(dj/sb)**2)}}}
+      for(let k=0;k<N;k++){const di=Math.min(Math.abs(k-i),N-Math.abs(k-i)),dj=Math.min(Math.abs(k-j),N-Math.abs(k-j));b[k]+=-d*Math.exp(-.5*(di/sb)**2)+d*Math.exp(-.5*(dj/sb)**2)}
+      // and both run level through the crossing, so neither road has the other's slope as a step across it
+      const s8=80/DS;for(const c of[i,j]){const m=(b[(c+4)%N]-b[(c-4+N)%N])/8;for(let o=-300;o<=300;o++)b[(c+o+N)%N]-=m*o*Math.exp(-.5*(o/s8)**2)}}}
   return b})();
 const HZGL=`uniform sampler2D hzT;uniform vec4 hzB;uniform vec2 hzN;
-float hzS(vec2 c){vec4 t=texture2D(hzT,(c+.5)/hzN);return(floor(t.r*255.+.5)*256.+floor(t.g*255.+.5)-32768.)*.01;}
+float hzS(vec2 c){vec4 t=texture2D(hzT,(c+.5)/hzN);return(floor(t.r*255.+.5)*256.+floor(t.g*255.+.5)-32768.+floor(t.b*255.+.5)/256.)*.01;}
 float hzH(vec2 p){vec2 g=clamp((p-hzB.xy)*hzB.zw,vec2(0.),hzN-1.001),i=floor(g),f=g-i;return mix(mix(hzS(i),hzS(i+vec2(1.,0.)),f.x),mix(hzS(i+vec2(0.,1.)),hzS(i+vec2(1.,1.)),f.x),f.y);}
 `;
 if(ELV){
@@ -752,19 +759,24 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
   if(ELV){const t0=performance.now(),cs=4,RX=Math.min(1024,Math.ceil(BW/cs)+1),RZ=Math.min(1024,Math.ceil(BD/cs)+1),cx=BW/(RX-1),cz=BD/(RZ-1),V=new Float32Array(RX*RZ),Fx=new Uint8Array(RX*RZ),Dm=new Float32Array(RX*RZ).fill(1e9);
     // fixed: the map's ground far from the track, the track (a little wider than the road) and the pit lane; the rest is filled smoothly in between
     for(let j=0;j<RZ;j++)for(let i=0;i<RX;i++){const x=B0x+i*cx,z=B0z+j*cz;if(trackDist(x,z)>320){const k=j*RX+i;V[k]=rawH(x,z)*edgeF(x,z);Fx[k]=1}}
-    const st=Math.min(cx,cz)*.45,put=(x,z,y,d)=>{const i=Math.round((x-B0x)/cx),j=Math.round((z-B0z)/cz);if(i<0||j<0||i>=RX||j>=RZ)return;const k=j*RX+i;if(d<Dm[k]){Dm[k]=d;V[k]=y;Fx[k]=2}};
+    const st=Math.min(cx,cz)*.45,
+      // each grid point gets the road's height exactly level with it: taking the nearest track point's height as it was made every slope a staircase
+      put=(x,z,o,px,pz,hx,hz,y0,y1,y2)=>{const i=Math.round((x-B0x)/cx),j=Math.round((z-B0z)/cz);if(i<0||j<0||i>=RX||j>=RZ)return;const k=j*RX+i,dx=B0x+i*cx-px,dz=B0z+j*cz-pz,d=Math.hypot(dx,dz)+o;
+        if(d<Dm[k]){const a=Math.max(-1,Math.min(1,(dx*hx+dz*hz)/DS));Dm[k]=d;V[k]=y1+(a>0?(y2-y1)*a:(y0-y1)*-a);Fx[k]=2}};
     for(let i=0;i<N;i++){const hx=Math.cos(HD[i]),hz=Math.sin(HD[i]),w=HWI[i]+3,wl=Math.max(w,Math.min(70,WL_[i]+5)),wr=Math.max(w,Math.min(70,WR_[i]+5));
       // level right out past the walls, so they don't ripple; a road or pit lane nearby still keeps its own height
-      for(let l=-wl;l<=wr+.01;l+=st)put(PX[i]-hz*l,PZ[i]+hx*l,ELV[i],Math.abs(l)+(Math.abs(l)>w?100:0))}
-    for(let q=0;q<QN;q++){const hx=Math.cos(QH[q]),hz=Math.sin(QH[q]),w=HWP+1.5;for(let l=-w;l<=w+.01;l+=st)put(QX[q]-hz*l,QZ[q]+hx*l,ELV[QI[q]],60+Math.abs(l))}
+      for(let l=-wl;l<=wr+.01;l+=st)put(PX[i]-hz*l,PZ[i]+hx*l,Math.abs(l)>w?100:0,PX[i],PZ[i],hx,hz,ELV[(i+N-1)%N],ELV[i],ELV[(i+1)%N])}
+    // the pit road takes the height of the track beside it, smoothed because the nearest track point can jump along
+    const ELQ=(()=>{let a=Array.from({length:QN},(_,q)=>ELV[QI[q]]);for(let t=0;t<3;t++)a=a.map((v,q)=>{let s=0,n=0;const r=Math.min(6,q,QN-1-q);for(let k=-r;k<=r;k++){s+=a[q+k];n++}return s/n});return a})();
+    for(let q=0;q<QN;q++){const hx=Math.cos(QH[q]),hz=Math.sin(QH[q]),w=HWP+1.5;for(let l=-w;l<=w+.01;l+=st)put(QX[q]-hz*l,QZ[q]+hx*l,60,QX[q],QZ[q],hx,hz,ELQ[Math.max(0,q-1)],ELQ[q],ELQ[Math.min(QN-1,q+1)])}
     // multigrid: solve coarse, refine
     const lv=[{V,F:Fx,X:RX,Z:RZ}];while(lv[lv.length-1].X>40&&lv[lv.length-1].Z>40){const f=lv[lv.length-1],X=Math.ceil(f.X/2),Z=Math.ceil(f.Z/2),v2=new Float32Array(X*Z),F2=new Uint8Array(X*Z);
       for(let j=0;j<Z;j++)for(let i=0;i<X;i++){let t=0,n=0,t2=0,n2=0;for(let b=0;b<2;b++)for(let a=0;a<2;a++){const ii=2*i+a,jj=2*j+b;if(ii>=f.X||jj>=f.Z)continue;const k=jj*f.X+ii;if(f.F[k]===2){t2+=f.V[k];n2++}else if(f.F[k]){t+=f.V[k];n++}}const k=j*X+i;if(n2){v2[k]=t2/n2;F2[k]=2}else if(n){v2[k]=t/n;F2[k]=1}}
       lv.push({V:v2,F:F2,X,Z})}
     const relax=(L,it)=>{const{V,F,X,Z}=L;for(let t=0;t<it;t++)for(let j=0;j<Z;j++)for(let i=0;i<X;i++){const k=j*X+i;if(F[k])continue;let a=0,n=0;if(i>0){a+=V[k-1];n++}if(i<X-1){a+=V[k+1];n++}if(j>0){a+=V[k-X];n++}if(j<Z-1){a+=V[k+X];n++}V[k]+=1.85*(a/n-V[k])}};
     relax(lv[lv.length-1],300);for(let l=lv.length-2;l>=0;l--){const f=lv[l],c=lv[l+1];for(let j=0;j<f.Z;j++)for(let i=0;i<f.X;i++){const k=j*f.X+i;if(!f.F[k])f.V[k]=c.V[(j>>1)*c.X+(i>>1)]}relax(f,l===0?24:40)}
-    // 1 cm steps in an 8-bit texture (two bytes): read the same way here and in the shaders
-    const Q=new Float32Array(RX*RZ),D=new Uint8Array(RX*RZ*4);for(let k=0;k<RX*RZ;k++){const q=Math.max(0,Math.min(65535,Math.round(V[k]*100)+32768));Q[k]=(q-32768)/100;D[4*k]=q>>8;D[4*k+1]=q&255;D[4*k+3]=255}
+    // 1 cm steps plus a fraction in an 8-bit texture (three bytes): read the same way here and in the shaders
+    const Q=new Float32Array(RX*RZ),D=new Uint8Array(RX*RZ*4);for(let k=0;k<RX*RZ;k++){const q=Math.max(0,Math.min(65535,Math.round((V[k]*100+32768)*256)/256)),w=Math.floor(q);Q[k]=(q-32768)/100;D[4*k]=w>>8;D[4*k+1]=w&255;D[4*k+2]=Math.round((q-w)*256);D[4*k+3]=255}
     const T=new THREE.DataTexture(D,RX,RZ,THREE.RGBAFormat,THREE.UnsignedByteType);T.magFilter=T.minFilter=THREE.NearestFilter;T.generateMipmaps=false;T.flipY=false;T.needsUpdate=true;
     HZU.hzT.value=T;HZU.hzB.value.set(B0x,B0z,1/cx,1/cz);HZU.hzN.value.set(RX,RZ);
     Hs=(x,z)=>{const gx=Math.max(0,Math.min(RX-1.001,(x-B0x)/cx)),gz=Math.max(0,Math.min(RZ-1.001,(z-B0z)/cz)),i=gx|0,j=gz|0,fx=gx-i,fz=gz-j,k=j*RX+i;return(Q[k]*(1-fx)+Q[k+1]*fx)*(1-fz)+(Q[k+RX]*(1-fx)+Q[k+RX+1]*fx)*fz};
@@ -1183,7 +1195,7 @@ function makeCar(teamId,ghost,no){const T=TEAMS[teamId]||TEAMS.RBR,g=new THREE.G
   scene.add(g);return g}
 // per frame: wheels roll and steer, wings open in straight mode
 const _f1=new THREE.Matrix4(),_f2=new THREE.Matrix4();
-function carTick(c,m,dt){const u=m.userData.wu;if(!u)return;u.spin.value=(u.spin.value+c.v/HUB[2]*dt)%(Math.PI*2);const st=c===car?(car.stShow||0)*.3/(1+car.v*.02):clamp((KA[c.idx]||0)*5,-.25,.25);u.steer.value+=(st-u.steer.value)*Math.min(1,dt*12);
+function carTick(c,m,dt){const u=m.userData.wu;if(!u)return;u.spin.value=(u.spin.value+c.v/HUB[2]*dt)%(Math.PI*2);const st=c===car?lerp((car.stShow||0)*.3,clamp((car.kst||0)*5+(car.stShow||0)*.015,-.36,.36),clamp(car.v/12,0,1)):clamp((KA[c.idx]||0)*5,-.25,.25);u.steer.value+=(st-u.steer.value)*Math.min(1,dt*12);
   const o=m.userData.open||0,w=c.sm&&!c.out?1:0,n=o+(w-o)*Math.min(1,dt*9);if(Math.abs(n-o)<1e-4&&m.userData.flSet)return;m.userData.open=n;m.userData.flSet=1;
   for(const f of m.userData.flaps){const F=f.userData.flap==='F',hx=F?2.6:-2.42,hy=F?.2:1.02;f.matrix.makeTranslation(hx,hy,0).multiply(_f1.makeRotationZ((F?.26:.52)*n)).multiply(_f2.makeTranslation(-hx,-hy,0));f.matrixWorldNeedsUpdate=true}}
 const SHADOW_MAT=new THREE.MeshBasicMaterial({map:cnv(128,64,(g,w,h)=>{const r=g.createRadialGradient(w/2,h/2,4,w/2,h/2,w/2);r.addColorStop(0,'rgba(0,0,0,.75)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,w,h)}),transparent:true,depthWrite:false});
@@ -1216,12 +1228,12 @@ function cockRig(g){const T=TEAMS[car.team]||TEAMS.RBR,LV6=LIV26[car.team]||[0,T
     put('dark',G.box,[.25,.25,.27],M(.735,.7,sd*.165,.012,.07,.06,0,sd*.5,0));for(let k=0;k<3;k++)put('metal',G.cyl,k===1?[.7,.05,.04]:[.35,.36,.38],M(.727,.722-k*.02,sd*.163,.006,.012,.006,0,0,Math.PI/2));
     put('soft',tube([[.86,.68,sd*.03],[.8,.62,sd*.09],[.82,.55,sd*.15]],.006,12),[.05,.05,.055])}
   put('dark',limb([[.87,.715,-.12],[.875,.742,0],[.87,.715,.12]],[[.02,.03],[.028,.045],[.02,.03]],10,16),[.3,.3,.32]);
-  put('dark',limb([[.7,.7,0],[.78,.67,0],[.92,.61,0]],[[.026,.026],[.03,.03],[.045,.04]],14,8),[.4,.4,.42]);
+  put('dark',limb([[.7,.669,0],[.78,.642,0],[.92,.595,0]],[[.026,.026],[.03,.03],[.045,.04]],14,8),[.4,.4,.42]);
   // legs under the wheel, almost lost in the dark
-  for(const sd of[-1,1])put('cloth',limb([[.3,.5,sd*.1],[.62,.56,sd*.1],[.95,.5,sd*.075]],[[.07,.07],[.062,.062],[.045,.045]],12,12),lin(LV6[1],.3));
+  for(const sd of[-1,1])put('cloth',limb([[.3,.475,sd*.1],[.62,.522,sd*.1],[.95,.48,sd*.075]],[[.07,.07],[.062,.062],[.045,.045]],12,12),lin(LV6[1],.3));
   flush(R,{dark,soft,metal,cloth});
   // ---- the wheel: 28 cm across, tilted to face the driver's eyes; WS turns with the steering
-  const W0=new THREE.Group();W0.position.set(.635,.703,0);W0.rotation.y=-Math.PI/2;R.add(W0);const W1=new THREE.Group();W1.rotation.x=-.36;W0.add(W1);const WS=new THREE.Group();W1.add(WS);R.userData.wheel=WS;W0.updateMatrix();W1.updateMatrix();R.userData.mb=W0.matrix.clone().multiply(W1.matrix);
+  const W0=new THREE.Group();W0.position.set(.635,.672,0);W0.rotation.y=-Math.PI/2;R.add(W0);const W1=new THREE.Group();W1.rotation.x=-.36;W0.add(W1);const WS=new THREE.Group();W1.add(WS);R.userData.wheel=WS;W0.updateMatrix();W1.updateMatrix();R.userData.mb=W0.matrix.clone().multiply(W1.matrix);
   const sh=new THREE.Shape(),O=[[-.082,.078],[.082,.078],[.106,.066],[.113,.045],[.104,.02],[.1,-.012],[.106,-.042],[.094,-.066],[.055,-.083],[-.055,-.083],[-.094,-.066],[-.106,-.042],[-.1,-.012],[-.104,.02],[-.113,.045],[-.106,.066]];
   O.forEach((p,k)=>{const n=O[(k+1)%O.length],m=[(p[0]+n[0])/2,(p[1]+n[1])/2];k?sh.quadraticCurveTo(p[0],p[1],m[0],m[1]):sh.moveTo(m[0],m[1])});sh.quadraticCurveTo(O[0][0],O[0][1],(O[0][0]+O[1][0])/2,(O[0][1]+O[1][1])/2);
   put('dark',new THREE.ExtrudeGeometry(sh,{depth:.02,bevelEnabled:true,bevelThickness:.004,bevelSize:.003,bevelSegments:3,curveSegments:6}),[2.2,2.2,2.3],M(0,0,-.018,1,1,1));
@@ -1252,7 +1264,7 @@ function cockRig(g){const T=TEAMS[car.team]||TEAMS.RBR,LV6=LIV26[car.team]||[0,T
     flush(H,{cloth,soft});
     const A=new THREE.Group();R.add(A);const rib=[],pr=[];for(let k=0;k<=24;k++){const t=k/24;pr.push([0,Math.sin(t*2.6)*-.012,-.02+t*.46]);const r=.0305+.03*Math.pow(t,.8);rib.push([r+(k>4?Math.sin(k*2.1+sd)*.0016+Math.sin(k*.9)*.0014:0),r*.94])}
     put('cloth',limb(pr,rib,18,72),SL6);put('cloth',limb([[0,0,-.03],[0,-.001,.0],[0,-.002,.035]],[[.031,.029],[.0345,.0325],[.036,.034]],18,8),GL.map(v=>v*.8));put('cloth',limb([[0,-.0015,.016],[0,-.0018,.026]],[[.0372,.0352],[.0376,.0356]],18,2),AC6);flush(A,{cloth});
-    R.userData.arms.push({H,A,sd,w:V(sd*.036,-.078,.07),e:V(.24,.545,sd*.3)})}
+    R.userData.arms.push({H,A,sd,w:V(sd*.036,-.078,.07),e:V(.24,.52,sd*.3)})}
   // live mirrors: the view behind, split left and right, reversed as a mirror shows it
   if(SET.gfx!=='perf'){MIRRT=MIRRT||new THREE.WebGLRenderTarget(384,128);MIRC=MIRC||new THREE.PerspectiveCamera(34,3,.5,900);
     for(const sd of[-1,1]){const pg=new THREE.PlaneGeometry(.158,.055),uv=pg.attributes.uv;for(let k=0;k<uv.count;k++)uv.setX(k,sd<0?1-uv.getX(k)*.5:.5-uv.getX(k)*.5);const mm=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({map:MIRRT.texture}));mm.position.set(.731,.885,sd*.52);mm.rotation.y=-Math.PI/2;R.add(mm)}}
@@ -1276,7 +1288,7 @@ function wheelFace(L,T){const W=1536,H=1152,k=W/.24,t=cnv(W,H,g=>{g.fillStyle='#
 // wrists follow the grips; each forearm points back to an elbow that stays by the driver's side
 const _aw=new THREE.Vector3(),_ad=new THREE.Vector3(),_az=new THREE.Vector3(0,0,1),_am=new THREE.Matrix4();
 function poseArms(R){const th=R.userData.wheel.rotation.z;for(const a of R.userData.arms){a.H.rotation.z=-th*.3;_aw.copy(a.w).applyAxisAngle(_az,-th*.3).add(a.H.position).applyMatrix4(_am.makeRotationZ(th)).applyMatrix4(R.userData.mb);_ad.copy(a.e).sub(_aw).normalize();a.A.position.copy(_aw);a.A.quaternion.setFromUnitVectors(_az,_ad)}}
-function cockTick(dt){const R=carM.userData.rig;if(!R||SET.cam!=='cockpit'||PITCAM)return;const wh=R.userData.wheel,tw=-clamp((car.stShow||0)*2.6/(1+Math.pow(car.v/38,1.5)),-1.95,1.95);wh.rotation.z+=(tw-wh.rotation.z)*Math.min(1,dt*14);poseArms(R);
+function cockTick(dt){const R=carM.userData.rig;if(!R||SET.cam!=='cockpit'||PITCAM)return;const wh=R.userData.wheel,tw=-clamp((car.stShow||0)*2.4/(1+Math.pow(car.v/38,1.5)),-1.95,1.95);wh.rotation.z+=(tw-wh.rotation.z)*Math.min(1,dt*14);poseArms(R);
   const r=car.rpm||0,now=performance.now(),SL=R.userData.sl,lim=r>.985,fl=lim&&(now/70|0)%2;SL.forEach((m,k)=>{const on=r>.76+k*.0153&&!fl;on?(k<5?m.color.setRGB(.15,1.7,.35):k<10?m.color.setRGB(2,.1,.1):m.color.setRGB(.3,.45,2.2)):m.color.setHex(0x0b0b0d)});
   const hf=car.blue?'#2f6bff':hudFlag()?.[1],bl=(now/220|0)%2;R.userData.fl.forEach(m=>{if(hf&&bl)m.color.set(hf).multiplyScalar(1.6);else m.color.setHex(0x0b0b0d)});
   const D=WDISP;if(D&&(D.n-=dt)<=0){D.n=.08;const g=D.g,t=(s,x,y,sz,c,al)=>{g.font='bold '+sz+'px Arial';g.fillStyle=c;g.textAlign=al||'left';g.fillText(s,x,y)},bx=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)},b=clamp(car.bat??1,0,1),ty=TY[car.tyre]||TY.M,pit=car.pit;
@@ -1316,7 +1328,7 @@ const SELS={
  traffic:{l:'Traffic',o:[['off','Off','Just you and your ghost.'],['light','Light','8 cars lapping around you.'],['busy','Busy','16 cars: learn to get through traffic.']]},
  ghost:{l:'Ghost car',o:[[true,'On','A purple ghost drives your best lap.'],[false,'Off','No ghost.']]},
  steer:{l:'Steering',o:TOUCH?[['tilt','Tilt','Turn the phone like a steering wheel.'],['touch','Touch','Drag on the left pad to steer.']]:[['keys','Keyboard','Arrow keys or WASD.'],['tilt','Tilt','For phones: turn the phone like a wheel.'],['touch','Touch','Drag on screen to steer.']]},
- sens:{l:'Steering sensitivity',o:[[15,'Very quick','Full lock at 15° of tilt.'],[22,'Quick','Full lock at 22° of tilt.'],[30,'Normal','Full lock at 30° of tilt.'],[40,'Relaxed','Full lock at 40° of tilt.']]},
+ sens:{l:'Steering sensitivity',o:[[15,'Very quick','Reacts at once. Tilt: full lock at 15°.'],[22,'Quick','A little sharper than normal. Tilt: full lock at 22°.'],[30,'Normal','Smooth and steady. Tilt: full lock at 30°.'],[40,'Relaxed','The gentlest steering. Tilt: full lock at 40°.']]},
  invert:{l:'Tilt direction',o:[[false,'Normal','Tilt right to turn right.'],[true,'Reversed','For phones that read tilt the other way.']]},
  assist:{l:'Driving assist',o:[['off','Off','You control throttle and brakes.'],['brake','Auto brake','Brakes for you if you arrive too fast.'],['full','Auto pedals','Throttle and brakes are automatic and a bit cautious; you steer.']]},
  tod:{l:'Time of day',o:[['day','Day','Desert sun, sharp shadows and a clear sky.'],['sunset','Sunset',VEGAS?'Golden hour as the Strip lights come on.':'Golden hour, long shadows.'],['night','Night',VEGAS?'The real Las Vegas GP: under the lights.':NIGHTGP?'The real '+TRK.gp+': under the floodlights.':'A night race under temporary floodlights.']]},
@@ -1688,7 +1700,7 @@ addEventListener('keyup',e=>{K[e.code]=false});addEventListener('blur',()=>{for(
 const P={gas:0,brk:0,wheel:0};
 function pad(el,key){el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture&&el.setPointerCapture(e.pointerId);el.classList.add('on');P[key]=1});const up=()=>{el.classList.remove('on');P[key]=0};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)}
 pad($('gas'),'gas');pad($('brk'),'brk');{const bp=$('boostPad');bp.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();P.boost=P.boost?0:1;bp.classList.toggle('on',!!P.boost);bp.textContent=P.boost?'Boost on':'Boost'})}
-{const wp=$('wheelpad');let id=null,x0=0,y0=0;wp.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;x0=e.clientX;y0=e.clientY;wp.setPointerCapture&&wp.setPointerCapture(id);wp.classList.add('on')});wp.addEventListener('pointermove',e=>{if(e.pointerId===id){const dx=e.clientX-x0,dy=e.clientY-y0,lx=stageRot===90?dy:stageRot===270?-dy:stageRot===180?-dx:dx;P.wheel=clamp(lx/(Math.min(W*.18,140)),-1,1)}});const up=()=>{id=null;P.wheel=0;wp.classList.remove('on')};wp.addEventListener('pointerup',up);wp.addEventListener('pointercancel',up)}
+{const wp=$('wheelpad');let id=null,x0=0,y0=0;wp.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;x0=e.clientX;y0=e.clientY;wp.setPointerCapture&&wp.setPointerCapture(id);wp.classList.add('on')});wp.addEventListener('pointermove',e=>{if(e.pointerId===id){const dx=e.clientX-x0,dy=e.clientY-y0,lx=stageRot===90?dy:stageRot===270?-dy:stageRot===180?-dx:dx;P.wheel=clamp(lx/(Math.min(W*.18,140)*Math.sqrt((SET.sens||30)/30)),-1,1)}});const up=()=>{id=null;P.wheel=0;wp.classList.remove('on')};wp.addEventListener('pointerup',up);wp.addEventListener('pointercancel',up)}
 function resetTrack(){const i=car.idx;car.x=PX[i];car.z=PZ[i];car.h=HD[i];car.v=0;lapValid=false;banner('Back on track','This lap won’t count')}
 function pv(id){document.querySelectorAll('#pause .pview').forEach(v=>v.classList.toggle('on',v.id===id))}
 function bgAudio(off){const a=audio.ac;try{if(off){speechSynthesis.cancel();if(a&&a.state==='running')a.suspend()}else if(a&&a.state==='suspended')a.resume()}catch(e){}}
@@ -1850,7 +1862,7 @@ function phys(c,thr,brk,st,dt,boost){
   if(spin){k*=.3;c.v=Math.max(0,c.v-6*dt)}
   {const t=TY[c.tyre]||TY.M,lg=Math.min(4.5,Math.abs(k)*c.v*c.v/9.81),tgt=60+(SET.trackT==='warm'?10:0)+t.heat+((c.T&&c.T.heat)||0)+14*lg+26*(brk>.2?1:0)+40*c.slide+(c.spin?25:0)-(c.pit?25:0);c.temp=(c.temp??BLANKET)+(tgt-(c.temp??BLANKET))*Math.min(1,.1*dt);
    if(raceState==='race'||raceState==='done')c.wear=Math.min(1,(c.wear||0)+wearMul()*t.w*((c.T&&c.T.tw)||1)*c.v*dt/LEN*(1+c.slide*2+(c.spin?1:0))*(1+.04*Math.max(0,c.temp-t.hi)))}
-  c.h+=k*c.v*dt+c.yaw*dt;c.yaw*=Math.exp(-2.2*dt);
+  c.kst=k;c.h+=k*c.v*dt+c.yaw*dt;c.yaw*=Math.exp(-2.2*dt);
   const fx=Math.cos(c.h),fz=Math.sin(c.h);c.x+=(fx*c.v-fz*c.sv)*dt;c.z+=(fz*c.v+fx*c.sv)*dt;c.sv*=Math.exp(-4*dt);
   let bi=c.idx,bd=1e18;for(let o=-25;o<=25;o++){const i=(c.idx+o+N)%N,d=(PX[i]-c.x)**2+(PZ[i]-c.z)**2;if(d<bd){bd=d;bi=i}}if(c.pit){const q=c.q=qNear(c.x,c.z,c.q-12,c.q+14),i=QI[q];c.ql=(-(c.x-QX[q])*Math.sin(QH[q])+(c.z-QZ[q])*Math.cos(QH[q]))*PS;c.py=QV[q];/* never back over the line by a rounding step */if(((i-c.prev+N)%N)<N/2||((c.prev-i+N)%N)>3)bi=i;else bi=c.prev}else c.py=0;c.idx=bi;stampPass(c,bi,dt);
   const rx=-Math.sin(HD[bi]),rz=Math.cos(HD[bi]),pl=c.lat;c.lat=(c.x-PX[bi])*rx+(c.z-PZ[bi])*rz;c.wall=false;c.wallV=0;if(dt>0&&Math.abs(c.lat-pl)<3)c.latV=c.latV*.85+.15*(c.lat-pl)/dt;
@@ -2043,10 +2055,14 @@ function step(dt){
   let thr=0,brk=0,st=0;
   const kb=(K.ArrowUp||K.KeyW?1:0),kbB=(K.ArrowDown||K.KeyS||K.Space?1:0),kbS=(K.ArrowRight||K.KeyD?1:0)-(K.ArrowLeft||K.KeyA?1:0);
   const rawThr=Math.max(kb,P.gas);thr=rawThr;brk=Math.max(kbB,P.brk);
-  if(SET.steer==='tilt'&&tilt.got&&!tilt.blocked){let s=clamp(angDiff((tilt.raw-tilt.center)*Math.PI/180,0)/(SET.sens*Math.PI/180),-1,1);if(SET.invert)s=-s;tilt.val+=(s-tilt.val)*.35;st=Math.sign(tilt.val)*Math.pow(Math.abs(tilt.val),1.25)}
-  else if(SET.steer==='touch'||(SET.steer==='tilt'&&tilt.blocked))st=P.wheel;
-  if(kbS){car.steer+=clamp(kbS-car.steer,-dt*4,dt*4);st=car.steer}else if(!st){car.steer*=Math.pow(.001,dt);if(SET.steer==='keys')st=car.steer}
-  const v=car.v;let ahead=vscT>0?vscRef((car.idx+Math.round((v*.35+4)/DS))%N):VP[(car.idx+Math.round((v*.35+4)/DS))%N]*Math.sqrt(gripOf(car))*dmgSpeed(car);if(vscT>0){const f=vscFollow(car);ahead=Math.max(4,Math.min(ahead,f.cap));car.vscHold=f.who&&f.cap<vscRef(car.idx)*.97?f.who:null}else car.vscHold=null;
+  if(SET.steer==='tilt'&&tilt.got&&!tilt.blocked){let s=clamp(angDiff((tilt.raw-tilt.center)*Math.PI/180,0)/(SET.sens*Math.PI/180),-1,1);if(SET.invert)s=-s;tilt.val+=(s-tilt.val)*Math.min(1,dt/.05);st=Math.sign(tilt.val)*Math.pow(Math.abs(tilt.val),1.5)}
+  else if(SET.steer==='touch'||(SET.steer==='tilt'&&tilt.blocked))st=Math.sign(P.wheel)*Math.pow(Math.abs(P.wheel),1.4);// gentle round the middle, full lock still at the end
+  const v=car.v;
+  // keys: the wheel is wound on progressively, slower at speed, and comes back quickly; it stops at the limit of grip instead of asking for more
+  if(kbS){const back=car.steer*kbS<0,r=back?5.5:2.7*30/(SET.sens||30)/(1+v/110);car.steer+=clamp(kbS*.88-car.steer,-dt*r,dt*r);st=car.steer}else if(!st){car.steer*=Math.pow(.001,dt);if(SET.steer==='keys')st=car.steer}
+  // a car takes a moment to answer the wheel
+  st=car.stL=(car.stL||0)+(st-(car.stL||0))*Math.min(1,dt/.075);
+let ahead=vscT>0?vscRef((car.idx+Math.round((v*.35+4)/DS))%N):VP[(car.idx+Math.round((v*.35+4)/DS))%N]*Math.sqrt(gripOf(car))*dmgSpeed(car);if(vscT>0){const f=vscFollow(car);ahead=Math.max(4,Math.min(ahead,f.cap));car.vscHold=f.who&&f.cap<vscRef(car.idx)*.97?f.who:null}else car.vscHold=null;
   {const sc=scCap(car);if(sc!=null){ahead=Math.min(ahead,sc);car.vscHold=car.scWho||null}if(redMode)ahead=Math.min(ahead,.45*VP[car.idx]);if(raceState==='form')ahead=Math.min(ahead,formCap(car)*1.15);const yy=raceState==='race'&&!car.pit&&yAt(car.idx);if(yy&&yy.dbl)ahead=Math.min(ahead,.85*VP[car.idx])}
   const aheadC=VP[(car.idx+Math.round((v*.35+4)/DS))%N]*Math.sqrt(gripOf(car))*dmgSpeed(car);
   // race-control speed caps (VSC, Safety Car, red flag, formation lap, double yellow) still use their target speed
@@ -2844,9 +2860,10 @@ function debrisTick(dt){try{debrisHits()}catch(e){}try{smokeTick(dt)}catch(e){}t
 
 // ---------- camera & sync ----------
 const camPos=new THREE.Vector3(),look=new THREE.Vector3(),_pcv=new THREE.Vector3();let camInit=false,PITCAM=false;
+const lean=(c,dt)=>{const a=c.pit||c.out?0:clamp(c.v*c.v*(c.kst||0)/9.81,-5,5);c.roll=(c.roll||0)+(-a*.0032-(c.roll||0))*Math.min(1,dt*7);return c===car&&SET.cam==='cockpit'?0:c.roll};// the body leans out of the corner a little
 function sync(dt,time){
-  carM.position.set(car.x,(car.lift||0)+(car.py||0),car.z);carM.rotation.set(0,-car.h,pyPitch(car),'YXZ');setBand(car);carTick(car,carM,dt);for(const c of ai)setBand(c);try{updateCrews(dt)}catch(e){console.error(e)}try{pitLights()}catch(e){}try{marshalsTick(dt)}catch(e){console.error(e)}if(window.GANTRY){const n=raceState==='lights'?Math.min(5,Math.floor(lightsT)):0;if(n!==sync.gl){sync.gl=n;for(const [l,k] of GANTRY)l.material.color.setHex(k<n?0xff1a1a:0x2a0606)}}
-  for(const c of ai){const dd=Math.hypot(c.x-camera.position.x,c.z-camera.position.z),vis=dd<700&&!c.gone;c.m.visible=vis;if(vis){c.m.position.set(c.x,(c.lift||0)+(c.py||0),c.z);c.m.rotation.set(0,-c.h,pyPitch(c),'YXZ');if(dd<260)carTick(c,c.m,dt);if(c.tag)c.tag.visible=dd>16&&dd<160&&!c.out}}
+  carM.position.set(car.x,(car.lift||0)+(car.py||0),car.z);carM.rotation.set(lean(car,dt),-car.h,pyPitch(car),'YXZ');setBand(car);carTick(car,carM,dt);for(const c of ai)setBand(c);try{updateCrews(dt)}catch(e){console.error(e)}try{pitLights()}catch(e){}try{marshalsTick(dt)}catch(e){console.error(e)}if(window.GANTRY){const n=raceState==='lights'?Math.min(5,Math.floor(lightsT)):0;if(n!==sync.gl){sync.gl=n;for(const [l,k] of GANTRY)l.material.color.setHex(k<n?0xff1a1a:0x2a0606)}}
+  for(const c of ai){const dd=Math.hypot(c.x-camera.position.x,c.z-camera.position.z),vis=dd<700&&!c.gone;c.m.visible=vis;if(vis){c.m.position.set(c.x,(c.lift||0)+(c.py||0),c.z);c.m.rotation.set(lean(c,dt),-c.h,pyPitch(c),'YXZ');if(dd<260)carTick(c,c.m,dt);if(c.tag)c.tag.visible=dd>16&&dd<160&&!c.out}}
   if(state==='start'){carM.children.forEach(o=>o.visible=true);const shot=Math.floor(time/9)%3,tt=time%9,fx=Math.cos(car.h),fz=Math.sin(car.h),rx=-fz,rz=fx;
     if(shot===0){const a=time*.18,r=7.5;camera.position.set(car.x+Math.cos(a)*r,1.9+Math.sin(time*.3)*.4,car.z+Math.sin(a)*r);camera.lookAt(car.x,.6,car.z)}
     else if(shot===1){const d=10.5-tt*.55;camera.position.set(car.x+fx*d+rx*3.4,.5,car.z+fz*d+rz*3.4);camera.lookAt(car.x-fx*.6,.55,car.z-fz*.6)}
@@ -2858,13 +2875,15 @@ function sync(dt,time){
   if(PITCAM){const bx=car.boxAt,h=QH[bx],[ax,az]=qAt(bx,BOXO),f0=Math.cos(h),f1=Math.sin(h),r0=-f1,r1=f0,e=car.pit==='stop'?car.pitE||0:0,d=8.2-Math.min(1.4,e*.45),l=-PS*4.9;
     _pcv.set(ax+f0*d+r0*l,3.3,az+f1*d+r1*l);if(!camInit){camPos.copy(_pcv);camInit=true}camPos.lerp(_pcv,Math.min(1,dt*4));camera.position.copy(camPos);
     look.set(ax+f0*.2+r0*PS*.35,.5,az+f1*.2+r1*PS*.35);camera.lookAt(look);carM.children.forEach(o=>o.visible=!o.userData.rig)}
-  else if(SET.cam==='chase'){const tp=new THREE.Vector3(car.x-fx*7.5,2.4+pyAt(car,-7),car.z-fz*7.5);if(!camInit){camPos.copy(tp);camInit=true}camPos.lerp(tp,Math.min(1,dt*8));camera.position.copy(camPos);camera.position.y+=sh;look.set(car.x+fx*10,1.1+pyAt(car,10),car.z+fz*10);camera.lookAt(look)}
+  else if(SET.cam==='chase'){/* the camera turns after the car, not with it, so you see the car turn in and the view stays calm; it drops back a little with speed */
+    if(!camInit){car.camH=car.h;car.camD=7.5+Math.min(4.5,car.v*.055);camInit=true}car.camH+=angDiff(car.h,car.camH)*(1-Math.exp(-dt*5.5));car.camD+=(7.5+Math.min(4.5,car.v*.055)-car.camD)*(1-Math.exp(-dt*2.5));
+    const ch=Math.cos(car.camH),cs=Math.sin(car.camH),d=car.camD;camPos.set(car.x-ch*d,2.4+d*.03+pyAt(car,-7),car.z-cs*d);camera.position.copy(camPos);camera.position.y+=sh;look.set(car.x+ch*10,1.1+pyAt(car,10),car.z+cs*10);camera.lookAt(look)}
   else if(SET.cam==='tcam'){camera.position.set(car.x-fx*.9,1.55+car.py+sh,car.z-fz*.9);look.set(car.x+fx*20,.9+(car.py?pyAt(car,20):0),car.z+fz*20);camera.lookAt(look);camInit=false}
   else{/* the driver's eyes: low in the cockpit behind the wheel; the head leans with cornering and braking forces and shakes over kerbs */
     const H=HEAD;H.ax+=(((car.v-(H.pv??car.v))/Math.max(dt,1e-3))-H.ax)*Math.min(1,dt*6);H.pv=car.v;const dh=angDiff(car.h,H.ph??car.h);H.ph=car.h;H.ay+=(car.v*dh/Math.max(dt,1e-3)-H.ay)*Math.min(1,dt*6);
     // looking slightly down, as drivers do, and turning toward the corner ahead
     const ah=(car.idx+Math.round((10+car.v*.55)/DS))%N,wy=car.pit||car.v<4?0:clamp(angDiff(HD[ah],car.h)*.5,-.24,.24);H.yaw+=(wy-H.yaw)*Math.min(1,dt*3.2);H.b+=dt*(20+car.v*.5);
-    const vb=Math.min(1,car.v/85)*.0011*(Math.sin(H.b*2.3)+Math.sin(H.b*3.7+1)*.6),lx=-clamp(H.ay,-60,60)*.0009,lf=clamp(H.ax,-60,30)*.0007,rx=-fz,rz=fx,ex=.2+lf,ey=.872+car.py+sh*.2+vb-Math.abs(lf)*.15;camera.position.set(car.x+fx*ex+rx*lx,ey,car.z+fz*ex+rz*lx);
+    const vb=Math.min(1,car.v/85)*.0011*(Math.sin(H.b*2.3)+Math.sin(H.b*3.7+1)*.6),lx=-clamp(H.ay,-60,60)*.0009,lf=clamp(H.ax,-60,30)*.0007,rx=-fz,rz=fx,ex=.2+lf,ey=.895+car.py+sh*.2+vb-Math.abs(lf)*.15;camera.position.set(car.x+fx*ex+rx*lx,ey,car.z+fz*ex+rz*lx);
     const lh=car.h+H.yaw;look.set(car.x+Math.cos(lh)*20,ey-3.7+(car.py?pyAt(car,20)-car.py:0),car.z+Math.sin(lh)*20);const roll=clamp(H.ay,-60,60)*.0005+vb*.6;camera.up.set(-rx*roll,1,-rz*roll).normalize();camera.lookAt(look);camInit=false}
   if(SET.cam!=='cockpit'||PITCAM)camera.up.set(0,1,0);
   {const nr=SET.cam==='cockpit'&&!PITCAM?.1:.2;if(camera.near!==nr){camera.near=nr;camera.updateProjectionMatrix()}}// the cockpit sides are closer than 20 cm
