@@ -33,6 +33,11 @@ def build(pwa):
     s=s.replace(a,'<script>'+ENVLOADER.replace('</script>','<\\/script>')+'</script>' if pwa else '')
     a='<script src="texb64.js"></script>';assert a in s
     s=s.replace(a,'<script>'+open(R+'/texb64.js').read()+'</script>')
+    # the loading screen is drawn before the game starts: the game's own script waits as plain text and is run once a frame has been painted
+    a='<script>\n{\nconst $=id=>';assert s.count(a)==1
+    s=s.replace(a,'<script type="text/plain" id="game">\n{\nconst $=id=>')
+    s=s.replace('</body>',"""<script>(()=>{let d=0;const go=()=>{if(d++)return;const g=document.getElementById('game'),s=document.createElement('script');s.textContent=g.textContent;g.remove();document.body.append(s)};requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(go,0)));setTimeout(go,document.hidden?0:400)})()</script>
+</body>""")
     if pwa:
         # updates: the page knows its own version; a newer worker tells it so, and it reloads from the menu only, once per version
         s=s.replace('</body>',"""<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&window.self===window.top)addEventListener('load',()=>{const V='VERSION',S=navigator.serviceWorker;let nv='';
