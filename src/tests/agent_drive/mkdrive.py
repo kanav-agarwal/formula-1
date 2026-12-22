@@ -2,7 +2,7 @@ import os
 R=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace('\\','/')
 s=open(R+'/vegas-f1.html',encoding='utf-8').read()
 hook=r"""
-window.__t={ev:s=>eval(s),scene,camera,car,ai,SET,P,K,best,TRK,N,DS,LEN,HW,WALL,WL_,WR_,XING,GRV,KA,KS,PX,PZ,HD,VP,VL,VF,surfAt,START_I,PIT_IN,PIT_OUT,PIT_BOX,PIT_LAT,PS,turnIdx,TLAB,corners,phys,step,assistBrake,gripOf,timing,
+window.__t={ev:s=>eval(s),scene,camera,car,ai,SET,P,K,best,TRK,N,DS,LEN,HW,WALL,WL_,WR_,XING,PAV,GRS,OUTS,KA,KS,PX,PZ,HD,VP,VL,VF,surfAt,START_I,PIT_IN,PIT_OUT,PIT_BOX,PIT_LAT,PS,turnIdx,TLAB,corners,phys,step,assistBrake,gripOf,timing,
  get rs(){return raceState},get state(){return state},get B(){return B},get lapValid(){return lapValid},get lapOn(){return lapOn},get lapT(){return lapT},get laps(){return laps},get time(){return time},get rcAll(){return rcAll},
  // drive: steps physics + timing at 120Hz with a controllable autopilot; ap(c) returns wheel; rec(fn) called every step
  drive(sec,opt){opt=opt||{};const out=[];const G=opt.G||6;for(let k=0;k<sec*120;k++){const c=car;

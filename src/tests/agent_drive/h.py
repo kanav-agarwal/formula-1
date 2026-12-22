@@ -12,6 +12,7 @@ async def load(b,t,mode='practice',extra=None):
     pg.set_default_timeout(120000);await pg.add_init_script("localStorage.setItem('lvf1set',"+json.dumps(json.dumps(st))+");window.__FREEZE=true")
     await pg.goto('file:///'+R+'/dbg_drive.html')
     if pg.errs: print(t,'PAGE ERROR',pg.errs[:2],flush=True)
+    if await pg.evaluate("()=>!window.__t"): raise SystemExit(t+': the page did not start')
     await pg.click('[data-go=%s]'%mode);await pg.click('[data-start=%s]'%mode);await pg.wait_for_function("()=>__t.state==='play'")
     return pg
 def run(main):

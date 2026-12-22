@@ -7,7 +7,7 @@ async def main(b):
     await pg.add_init_script("localStorage.setItem('lvf1set',"+json.dumps(json.dumps({'track':t,'gfx':'bal','tod':'day','steer':'touch','assist':'full','voice':False,'eng':False,'cam':'chase','gridN':21,'laps':5,'form':False}))+");window.__FREEZE=true")
     await pg.goto('file:///'+R+'/dbg_drive.html');await pg.click('[data-go=race]');await pg.click('[data-start=race]');await pg.wait_for_function("()=>__t.state==='play'");sheet=Image.new('RGB',(1920,1080))
     # each case: how the car is held while __t.drive steps the game and draws the particles
-    cases=[("race start","const i=(N-120)%N;car.v=9;","car.spin=true;for(const c of ai)c.spin=true"),("lock-up","putCarT(Math.round(N*.3),0,45)","car.brkA=1;car.lk=.5;car.lkS=1"),("gravel","putCarT(Math.round(N*.3),HWI[Math.round(N*.3)]+4,32);GRV[car.idx]=1","car.spin=false;for(let k=-5;k<30;k++)GRV[(car.idx+k+N)%N]=1"),("spin","putCarT(Math.round(N*.5),0,30)","car.yaw=1.6")]
+    cases=[("race start","const i=(N-120)%N;car.v=9;","car.spin=true;for(const c of ai)c.spin=true"),("lock-up","putCarT(Math.round(N*.3),0,45)","car.brkA=1;car.lk=.5;car.lkS=1"),("gravel","putCarT(Math.round(N*.3),HWI[Math.round(N*.3)]+4,32);GRS[1][car.idx]=1;PAV[1][car.idx]=2.4","car.spin=false;for(let k=-5;k<30;k++)GRV[(car.idx+k+N)%N]=1"),("spin","putCarT(Math.round(N*.5),0,30)","car.yaw=1.6")]
     await pg.evaluate("()=>__t.ev(`window.putCarT=(i,l,v)=>{car.idx=i;car.x=PX[i]-Math.sin(HD[i])*l;car.z=PZ[i]+Math.cos(HD[i])*l;car.h=HD[i];car.lat=l;car.v=v;car.yaw=0;camInit=false}`)")
     for k,(n,a,hold) in enumerate(cases):
         await pg.evaluate("a=>__t.ev(a)",a)
