@@ -91,7 +91,10 @@ Headless Chrome with SwiftShader:
   - Figures are jointed (`crewFig`, poses in `PO`, `setP`). The hands are placed with two-bone IK (`reach`/`grip`) onto wheel guns, tyres and jack handles.
   - The timeline from the stop is in `PC`. `crewLift(c)` sets how high the car sits on the jacks. Lights go green only when release is allowed (`c.held` marks an unsafe-release hold).
   - The crew runs out of the garage as the car approaches (new tyres in blankets) and walks back in afterwards; then `dropCrew` removes it.
-  - `PITCAM`: a TV shot from the pit wall during the player's stop. The HUD shows the stationary time instead of the lap delta. `pitLap` marks in-laps and out-laps: the delta reads IN LAP / PIT LANE / OUT LAP and the ghost is hidden.
+  - Driving in the pit lane yourself (`SET.pitdrv`: `self`, the default, or `auto`; `manPit()`): `pitControls(c,dt,man)` still does the pedals (limiter, braking for the box, queues, exit light) while the player steers. `pitSteer` keeps the car pointing along the lane with hands off, helps over the last 9 m into the box and keeps it off standing cars and other crews. The player must be `ALIGN` (1.4 m) toward the garages or `arriveBox` counts the box as missed (`c.miss`, drive on and come round again); more than 0.6 m off centre costs time. Staying on the track side of the entry wall cancels the stop. Cues: `pitGuide` (green line on the ground, follows Braking hints), `pitHint` (text and arrow), release light beside the stop timer.
+  - `pitWant(c,q,...)` is where a car belongs across the pit road: past the garages in the far half of the fast lane (`laneBase`), swinging in and straightening before its own crew, straight ahead past them before swinging out. Crew step aside for any moving car (`MV` in `animCrew`) and stay out for the second car of a double stack (`C.next`).
+  - Tests: `agent_drive/tmanpit.py ids|all [good,hands,miss,stay,auto]` (steers like a person; counts wall touches and time any crew member is under a moving car), `agent_drive/tmanview.py id [cam] [tod]` (nine pictures through a stop, `shots/manview_<id>_<cam>.png`). `h.py` sets `pitdrv:'auto'` unless a test asks otherwise.
+  - `PITCAM`: a TV shot from the pit wall during the player's stop, only with the automatic pit lane and not in the cockpit view. The HUD shows the stationary time instead of the lap delta. `pitLap` marks in-laps and out-laps: the delta reads IN LAP / PIT LANE / OUT LAP and the ghost is hidden.
   - `window.TSC` slows the game down for tests.
 - `marshals and recovery`: every stopped car (and, under a VSC or Safety Car, every field of debris) is an incident in `INCS` (`addInc`, `incTick`).
   - Marshals in orange sweep up debris; a crane behind the barrier lifts the car over it (`marshalsTick`, built only near the camera). The car is recovered when the incident ends, then race control announces "Track clear".
@@ -149,7 +152,7 @@ Headless Chrome with SwiftShader:
    - Rain and spray. The game has no weather at all yet: it needs a setting, wet grip in `gripOf`, intermediate and wet tyres (`TY`, `TLIFE`, `planStrategy`, the engineer and AI tyre choice only know S/M/H), a wet-looking track, falling rain and spray behind cars.
    - Better buildings: they still look plain next to F1 26 (see items 1 and 5 below for what is left).
    - Added by the owner on 2026-12-22, for later:
-     - Pit lane: the player steers in the pit lane while the speed limiter holds the speed; keep the driver's view there (now it switches to a TV shot); much more realistic garage interiors; cars must not drive over the crew's legs; more realism generally.
+     - Pit lane: steering it yourself, keeping your own view and cars clear of the crew's legs are done (2026-12-22). Left: much more realistic garage interiors.
      - A short clip of the best overtake on the results page.
      - A better first loading screen.
 1. **Surroundings polish.** Real OpenStreetMap surroundings are live for 23 circuits (Las Vegas keeps its hand-made Strip). Left to do, from the visual audit:

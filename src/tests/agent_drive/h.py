@@ -6,7 +6,7 @@ ARGS=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe
 async def load(b,t,mode='practice',extra=None):
     pg=await b.new_page(viewport={'width':320,'height':180});pg.errs=[];pg.on('pageerror',lambda e:pg.errs.append(str(e)))
     await pg.route('**/three.min.js',lambda r:r.fulfill(path=R+'/vend/package/build/three.min.js',content_type='application/javascript'))
-    st={'track':t,'gfx':'perf','tod':'day','steer':'touch','assist':'full','voice':False,'eng':False}
+    st={'track':t,'gfx':'perf','tod':'day','steer':'touch','assist':'full','voice':False,'eng':False,'pitdrv':'auto'}
     if extra: st.update(extra)
     # settings go in before the game starts, so one load is enough; frozen from the start: no frames are drawn that the test does not ask for
     pg.set_default_timeout(120000);await pg.add_init_script("localStorage.setItem('lvf1set',"+json.dumps(json.dumps(st))+");window.__FREEZE=true")
