@@ -578,6 +578,11 @@ const ELV=(()=>{const R=(window.F1ELEV||{})[TRK.id];if(!R||!ENV||window.NOHILLS)
       for(let k=0;k<N;k++){const di=Math.min(Math.abs(k-i),N-Math.abs(k-i)),dj=Math.min(Math.abs(k-j),N-Math.abs(k-j));b[k]+=-d*Math.exp(-.5*(di/sb)**2)+d*Math.exp(-.5*(dj/sb)**2)}
       // and both run level through the crossing, so neither road has the other's slope as a step across it
       const s8=80/DS;for(const c of[i,j]){const m=(b[(c+4)%N]-b[(c-4+N)%N])/8;for(let o=-300;o<=300;o++)b[(c+o+N)%N]-=m*o*Math.exp(-.5*(o/s8)**2)}}}
+  // where another part of the track runs right behind the garages (Monaco's harbour road) it is brought up to the pit lane's level, easing in and out: the measured
+  // difference is 2.5 m across a few metres, which bent the garages and the working lane downhill
+  if(TRK.id==='mc-1929'){const need=new Map();for(let q=0;q<QN;q++){const y=b[QI[q]];for(let i=0;i<N;i++){const a=Math.abs(i-QI[q]),g=Math.min(a,N-a);if(g*DS<300)continue;const d=Math.hypot(PX[i]-QX[q],PZ[i]-QZ[q]);if(d<22&&(!need.has(i)||need.get(i)[0]>d))need.set(i,[d,y-b[i]])}}
+    const L=[...need].map(([i,v])=>[i,v[1]]),R2=190/DS,of=new Float32Array(N);if(L.length)for(let i=0;i<N;i++){let s=0,w=0,m=1e9;for(const [j,v] of L){const a=Math.abs(i-j),g=Math.min(a,N-a);m=Math.min(m,g);const k=Math.exp(-.5*(g/(12/DS))**2)+1e-9/(1+g);s+=v*k;w+=k}if(m<R2)of[i]=s/w*(.5+.5*Math.cos(Math.PI*m/R2))}
+    for(let i=0;i<N;i++)b[i]+=of[i]}
   return b})();
 const HZGL=`uniform sampler2D hzT;uniform vec4 hzB;uniform vec2 hzN;
 float hzS(vec2 c){vec4 t=texture2D(hzT,(c+.5)/hzN);return(floor(t.r*255.+.5)*256.+floor(t.g*255.+.5)-32768.+floor(t.b*255.+.5)/256.)*.01;}
@@ -1310,18 +1315,28 @@ function garBuild(G){const {W,D,k}=G,id=TEAM_ORDER[k],T=TEAMS[id],pos=[],uv=[],c
     sol(cyl(.09,.42),W/2-.35,.24,.35,'#d0211c');sol(cyl(.09,.42),-W/2+.35,.24,.35,'#d0211c');// fire extinguishers
     // ---- the people themselves (yaw 0: facing the back wall)
     const seg=(a,b,r0,r1,c)=>{const v=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),l=v.length(),g=new THREE.CylinderGeometry(r1,r0,l,8);g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize())));sol(g,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,c);g.dispose()};
-    people.forEach(([x,d,yaw,sit,c,pose],i)=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),P=(a,y,f)=>[x+a*cy+f*sy,y,d-a*sy+f*cy],hy=sit?.62:.94,skin=['#e2b293','#8d5a3b','#c98f6b','#f0c7a8'][(i+k)%4],tr='#1b1c22',hair=['#2a1c14','#0f0d0c','#6b4a2b','#3b3b3f'][(i*3+k)%4];
+    /* each part remembers how it moves: 1 body, 2 head, 3 hands on a keyboard */const pv=[],pp=pos.length;let kd=1,PH=0,PC=[0,0],BY=0;const mv=k=>{for(let n=pv.length/4,e=(pos.length-pp)/3;n<e;n++)pv.push(PC[0],PC[1],PH,kd);kd=k};G.pp=pp;G.pv=pv;
+    people.forEach(([x,d,yaw,sit,c,pose],i)=>{mv(1);PH=(i*2.399+k*1.7)%6.283+(sit?10:0);{const a0=pos.length;sol(cyl(.001,.001,3),x,.01,d,'#000');PC=[pos[a0],pos[a0+2]]}const cy=Math.cos(yaw),sy=Math.sin(yaw),P=(a,y,f)=>[x+a*cy+f*sy,y,d-a*sy+f*cy],hy=sit?.62:.94,skin=['#e2b293','#8d5a3b','#c98f6b','#f0c7a8'][(i+k)%4],tr='#1b1c22',hair=['#2a1c14','#0f0d0c','#6b4a2b','#3b3b3f'][(i*3+k)%4];
       if(sit){sol(cyl(.2,.07),x,.52,d,'#17181c');sol(cyl(.03,.46,6),x,.27,d,'#8c9099');sol(cyl(.22,.03),x,.05,d,'#3a3c44')}
       for(const s of[-1,1]){if(sit){seg(P(s*.1,.62,0),P(s*.13,.6,.4),.085,.065,tr);seg(P(s*.13,.6,.4),P(s*.13,.08,.36),.06,.045,tr);seg(P(s*.13,.05,.3),P(s*.13,.05,.52),.05,.045,'#e8e8ea')}else{seg(P(s*.1,.94,0),P(s*.12,.5,.01),.09,.068,tr);seg(P(s*.12,.5,.01),P(s*.12,.09,-.01),.064,.045,tr);seg(P(s*.12,.05,-.07),P(s*.13,.05,.17),.05,.045,'#e8e8ea')}
-        const S=P(s*.2,hy+.5,0);if(pose==='type'){const E=P(s*.24,hy+.23,.14);seg(S,E,.052,.043,c);seg(E,P(s*.12,.84,.45),.038,.03,skin);sol(sph(.042),...P(s*.12,.84,.47),skin)}else{const E=P(s*.27,hy+.24,.07);seg(S,E,.052,.043,c);seg(E,P(-s*.1,hy+.3+s*.025,.19),.04,.032,skin);sol(sph(.042),...P(-s*.12,hy+.3+s*.025,.19),skin)}}
+        const S=P(s*.2,hy+.5,0);if(pose==='type'){const E=P(s*.24,hy+.23,.14);seg(S,E,.052,.043,c);mv(3);seg(E,P(s*.12,.84,.45),.038,.03,skin);sol(sph(.042),...P(s*.12,.84,.47),skin);mv(1)}else{const E=P(s*.27,hy+.24,.07);seg(S,E,.052,.043,c);seg(E,P(-s*.1,hy+.3+s*.025,.19),.04,.032,skin);sol(sph(.042),...P(-s*.12,hy+.3+s*.025,.19),skin)}}
       const t=new THREE.CylinderGeometry(.19,.15,.54,12);sol(t,...P(0,hy+.27,0),c,0,yaw,0,[1,1,.62]);t.dispose();sol(sph(.19),...P(0,hy+.52,0),c,0,yaw,0,[1.12,.32,.62]);seg(P(0,hy+.55,0),P(0,hy+.66,.01),.05,.05,skin);
-      sol(sph(.1),...P(0,hy+.75,.015),skin,0,yaw,0,[.88,1.15,1]);if(i%3!==1){sol(sph(.106),...P(0,hy+.785,0),i%3?hair:m0,0,yaw,0,[.92,.85,1.02]);if(i%3===0)sol(cyl(.085,.015),...P(0,hy+.79,.1),m0,0,yaw,0,[.9,1,1.2])}else sol(sph(.107),...P(0,hy+.79,-.012),hair,0,yaw,0,[.92,.95,1]);
-      sol(new THREE.TorusGeometry(.112,.012,5,12,Math.PI),...P(0,hy+.77,0),'#111216',0,yaw,0);for(const s of[-1,1])sol(cyl(.042,.035,10),...P(s*.1,hy+.75,0),'#111216',0,yaw,Math.PI/2)})}
+      mv(2);sol(sph(.1),...P(0,hy+.75,.015),skin,0,yaw,0,[.88,1.15,1]);if(i%3!==1){sol(sph(.106),...P(0,hy+.785,0),i%3?hair:m0,0,yaw,0,[.92,.85,1.02]);if(i%3===0)sol(cyl(.085,.015),...P(0,hy+.79,.1),m0,0,yaw,0,[.9,1,1.2])}else sol(sph(.107),...P(0,hy+.79,-.012),hair,0,yaw,0,[.92,.95,1]);
+      sol(new THREE.TorusGeometry(.112,.012,5,12,Math.PI),...P(0,hy+.77,0),'#111216',0,yaw,0);for(const s of[-1,1])sol(cyl(.042,.035,10),...P(s*.1,hy+.75,0),'#111216',0,yaw,Math.PI/2)});mv(1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-  const t=garSheet(k),m=new THREE.MeshBasicMaterial({map:t,vertexColors:true,side:THREE.DoubleSide});G.tri=pos.length/9;G.mesh=new THREE.Mesh(g,m);GARM.push(m);G.mesh.userData.garage=1;garLight(m);scene.add(G.mesh)}
+  const t=garSheet(k),m=new THREE.MeshBasicMaterial({map:t,vertexColors:true,side:THREE.DoubleSide});G.tri=pos.length/9;
+  if(G.pv&&G.pv.length){const n=G.pp/3,cut=(a,s)=>{const at=g.attributes[a];const o=new THREE.BufferAttribute(at.array.slice(n*s),s);g.setAttribute(a,new THREE.BufferAttribute(at.array.slice(0,n*s),s));return o},g2=new THREE.BufferGeometry();g2.setAttribute('position',cut('position',3));g2.setAttribute('uv',cut('uv',2));g2.setAttribute('color',cut('color',3));g2.setAttribute('pv',new THREE.Float32BufferAttribute(G.pv,4));
+    const m2=new THREE.MeshBasicMaterial({map:t,vertexColors:true,side:THREE.DoubleSide});m2.onBeforeCompile=garMove;GARM.push(m2);garLight(m2);G.men=new THREE.Mesh(g2,m2);G.men.userData.garage=1;scene.add(G.men);G.pv=null}
+G.mesh=new THREE.Mesh(g,m);GARM.push(m);G.mesh.userData.garage=1;garLight(m);scene.add(G.mesh)}
+// the staff are alive: they shift their weight, breathe, look round and type (all in the vertex shader)
+const GART={value:0},garMove=s=>{s.uniforms.gT=GART;s.vertexShader='attribute vec4 pv;uniform float gT;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+{float st=step(8.,pv.z),ph=pv.z,y=max(0.,transformed.y-mix(.25,.62,st));
+if(pv.w>1.5&&pv.w<2.5){float a=clamp(sin(gT*.41+ph*2.7)*2.6+sin(gT*.17+ph)*.8,-1.,1.)*mix(.6,.38,st),c=cos(a),n=sin(a);vec2 q=transformed.xz-pv.xy;transformed.xz=pv.xy+vec2(q.x*c-q.y*n,q.x*n+q.y*c);}
+float w=mix(.034,.02,st)*y;transformed.x+=w*sin(gT*.55+ph);transformed.z+=w*sin(gT*.43+ph*1.9);transformed.y+=.004*y*sin(gT*1.5+ph);
+if(pv.w>2.5&&transformed.y>.8)transformed.y+=.011*abs(sin(gT*9.+ph+pv.x*3.+transformed.x*17.))*step(-.25,sin(gT*.7+ph*3.));}`)};
 const garLight=m=>m.color.setScalar(SET.tod==='night'?.95:SET.tod==='sunset'?1.15:1.85);
 // build one room at a time as the camera comes near, hide the far ones
-let garQ=0;function garTick(all){const c=camera.position;if(!all&&(garQ=(garQ+1)%6))return;for(const m of GARM)garLight(m);for(const G of GARS){const d=Math.hypot(QX[G.bx]-c.x,QZ[G.bx]-c.z);if(!G.mesh&&d<420){garBuild(G);if(!all)return}else if(G.mesh)G.mesh.visible=d<520}}
+let garQ=0;function garTick(all){const c=camera.position;GART.value=performance.now()/1000%10000;if(!all&&(garQ=(garQ+1)%6))return;for(const m of GARM)garLight(m);for(const G of GARS){const d=Math.hypot(QX[G.bx]-c.x,QZ[G.bx]-c.z);if(!G.mesh&&d<420){garBuild(G);if(!all)return}else if(G.mesh){G.mesh.visible=d<520;if(G.men)G.men.visible=d<260}}}
 
 // ---------- car ----------
 // ---------- car model: 2026-style F1 car built from simple parts, merged per material ----------
