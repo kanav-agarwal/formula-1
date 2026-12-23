@@ -331,6 +331,7 @@ window.bootFill=function(id,hold){const $=i=>document.getElementById(i),B=$('boo
   $('bTip').textContent=tips[Math.floor(Math.random()*tips.length)]};bootFill();
 </script>
 <script src="pits.js"></script>
+<script src="lines.js"></script>
 <script src="envdata.js"></script>
 <script>
 window.addEventListener('error',e=>{const d=document.getElementById('err');if(d){d.style.display='grid';d.innerHTML='<p>Something went wrong starting the sim: '+String(e.message).replace(/[<>&]/g,'')+'</p>'}});
@@ -402,21 +403,31 @@ const HWI=new Float32Array(N);{const T=TWID[TRK.id]||[14.4],tix=l=>{const k=(TRK
 const BARR={'az-2016':{t:[['8','10',6.5]]},'mx-1962':{t:[['12','16',2.4]]},'br-1940':{t:[['13','15',2.6]]},'sa-2021':{f:5},'us-2023':{f:4.8},'mc-1929':{f:4.6},'sg-2008':{f:4.6},'nl-1948':{f:4}};
 const WHI=new Float32Array(N),FHI=new Float32Array(N);{const B=BARR[TRK.id]||{},wh=STREET||TRK.type==='park'?1.1:.95,fh=B.f||(STREET?4.4:TRK.type==='park'?4:3.4),tix=l=>{const k=(TRK.tn||[]).findIndex(t=>t[1]===l);return k<0?-1:Math.round(TRK.tn[k][0]*N)%N};
   WHI.fill(wh);FHI.fill(fh);for(const [a,b,h] of B.t||[]){const ia=tix(a),ib=tix(b);if(ia<0||ib<0)continue;const pre=Math.round(60/DS),len=((ib-ia+N)%N)+2*pre;for(let k=0;k<=len;k++){const i=(ia-pre+k+N)%N;WHI[i]=h;FHI[i]=h>3?h:Math.max(fh,h+2)}}}
-// racing line: lateral offsets RLO (m, + = right) inside +/- (half-width - 1.2), found by repeatedly pulling every point towards the
-// midpoint of its neighbours (which straightens the path) and clamping it to the track; VPR is its speed profile for the AI
-const RLO=new Float32Array(N),VPR=new Float32Array(N);
+// racing line: lateral offsets RLO (m, + = right) inside +/- (half-width - 1.2), the path that bends as little as possible: every point is moved to
+// where the change of direction along the path is smallest, coarse steps first, and clamped to the track (the shortest path, used before, pivots at the apex and is slow); VPR is its speed profile for the AI
+const RLO=new Float32Array(N),VPR=new Float32Array(N);const LNK=[N,GS,...[.1,.3,.5,.7,.9].map(f=>Math.round(HWI[Math.floor(f*N)]*100)),Math.round(BNK.reduce((a,b)=>a+Math.abs(b),0))].join('/');
 {const W=i=>HWI[i]-1.2,nx=new Float32Array(N),nz=new Float32Array(N);for(let i=0;i<N;i++){nx[i]=-Math.sin(HD[i]);nz[i]=Math.cos(HD[i])}
-  for(const sp of[12,6,3])for(let it=0;it<160;it++)for(let i=0;i<N;i++){const a=(i-sp+N)%N,b=(i+sp)%N,
-    ax=PX[a]+nx[a]*RLO[a],az=PZ[a]+nz[a]*RLO[a],bx=PX[b]+nx[b]*RLO[b],bz=PZ[b]+nz[b]*RLO[b],mx=(ax+bx)/2,mz=(az+bz)/2;
-    const t=(mx-PX[i])*nx[i]+(mz-PZ[i])*nz[i];RLO[i]=clamp(RLO[i]+(t-RLO[i])*.5,-W(i),W(i))}
-  for(let r=0;r<3;r++){const o=Float32Array.from(RLO);for(let i=0;i<N;i++){let t=0;for(let k=-4;k<=4;k++)t+=o[(i+k+N)%N];RLO[i]=t/9}}
-  const X=new Float32Array(N),Z=new Float32Array(N),H=new Float32Array(N);for(let i=0;i<N;i++){X[i]=PX[i]+nx[i]*RLO[i];Z[i]=PZ[i]+nz[i]*RLO[i]}
-  for(let i=0;i<N;i++){const a=(i+1)%N,b=(i-1+N)%N;H[i]=Math.atan2(Z[a]-Z[b],X[a]-X[b])}
-  const raw=new Float32Array(N);for(let i=0;i<N;i++){const a=(i+1)%N,b=(i-1+N)%N;raw[i]=angDiff(H[a],H[b])/Math.max(.5,Math.hypot(X[a]-X[b],Z[a]-Z[b]))}
-  for(let i=0;i<N;i++){let m=0;for(let k=-3;k<=3;k++){let t=0;for(let q=-3;q<=3;q++)t+=raw[(i+k+q+N)%N];m=Math.max(m,Math.abs(t/7))}const k=m;VPR[i]=k>.0048*GS?Math.min(VMAX,Math.sqrt((20.601*GS+BKA*Math.abs(BNK[i]))/(k-.0047088*GS))):VMAX}
+  const qx=Float32Array.from(PX),qz=Float32Array.from(PZ);
+  const L=(window.F1LINE||{})[TRK.id],LOK=L&&L.k===LNK&&!window.NOLINE;if(!LOK)for(const [sp,n] of[[24,220],[12,220],[6,260],[3,260]])for(let it=0;it<n;it++)for(let q=0;q<N;q++){const i=it&1?N-1-q:q,a=(i-sp+N)%N,b=(i+sp)%N,a2=(i-2*sp+N)%N,b2=(i+2*sp)%N,
+    t=((4*(qx[a]+qx[b])-qx[a2]-qx[b2])/6-PX[i])*nx[i]+((4*(qz[a]+qz[b])-qz[a2]-qz[b2])/6-PZ[i])*nz[i],r=RLO[i]=clamp(RLO[i]+(t-RLO[i])*.9,-W(i),W(i));qx[i]=PX[i]+nx[i]*r;qz[i]=PZ[i]+nz[i]*r}
+  const smooth=(A,w,n)=>{for(let r=0;r<n;r++){const o=Float32Array.from(A);let t=0;for(let k=-w;k<=w;k++)t+=o[(k+N)%N];for(let i=0;i<N;i++){A[i]=t/(2*w+1);t+=o[(i+w+1)%N]-o[(i-w+N)%N]}}return A};smooth(RLO,4,3);
+  // corner speeds along the line that lies f[i] of the way from the middle of the road to that path
+  const prof=f=>{const X=new Float32Array(N),Z=new Float32Array(N),H=new Float32Array(N),raw=new Float32Array(N),V=new Float32Array(N);for(let i=0;i<N;i++){X[i]=PX[i]+nx[i]*RLO[i]*f[i];Z[i]=PZ[i]+nz[i]*RLO[i]*f[i]}
+    for(let i=0;i<N;i++){const a=(i+1)%N,b=(i-1+N)%N;H[i]=Math.atan2(Z[a]-Z[b],X[a]-X[b])}
+    for(let i=0;i<N;i++){const a=(i+1)%N,b=(i-1+N)%N;raw[i]=angDiff(H[a],H[b])/Math.max(.5,Math.hypot(X[a]-X[b],Z[a]-Z[b]))}
+    for(let i=0;i<N;i++){let m=0;for(let k=-3;k<=3;k++){let t=0;for(let q=-3;q<=3;q++)t+=raw[(i+k+q+N)%N];m=Math.max(m,Math.abs(t/7))}const k=m;V[i]=k>.0048*GS?Math.min(VMAX,Math.sqrt((20.601*GS+BKA*Math.abs(BNK[i]))/(k-.0047088*GS))):VMAX}return V};
+  // lines.js holds the quickest line of every circuit, worked out beforehand (tools/make_lines.py); this path is where that starts, and what is used without it
+  if(LOK){const q=L.r.length,g=k=>L.r[(k+q)%q]/100;for(let i=0;i<N;i++){const t=i/N*q,k=Math.floor(t),f=t-k,a=g(k-1),b=g(k),c=g(k+1),d=g(k+2);RLO[i]=clamp(b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a))),-W(i),W(i))}}
+  else if(TRK.id)smooth(RLO,2,1);
+  VPR.set(prof(new Float32Array(N).fill(1)));
   for(let r=0;r<2;r++)for(let i=N-1;i>=0;i--){const n=VPR[(i+1)%N];VPR[i]=Math.min(VPR[i],Math.sqrt(n*n+2*aBrkF(n)*.85*DS))}}
 VP.set(VL);for(let r=0;r<2;r++)for(let i=N-1;i>=0;i--){const n=VP[(i+1)%N];VP[i]=Math.min(VP[i],Math.sqrt(n*n+2*aBrkF(n)*.85*DS))}
 const VF=new Float32Array(VP);for(let r=0;r<2;r++)for(let i=0;i<N;i++){const p=VF[(i-1+N)%N];VF[i]=Math.min(VF[i],Math.sqrt(p*p+2*Math.max(.5,aEngF(p))*DS))}
+// AIK: how much of the line's corner speed the AI uses here, so that it is equally strong everywhere: at skill .97 (the best cars at the normal level) its lap on the
+// racing line takes AIT times as long (in this simple sum; the cars themselves are about 6% quicker) as a perfect lap down the middle of the road, which is what the driving assists follow (tests/agent_drive/tpace.py)
+const AIT=1.075+({'ae-2009':-1.4,'at-1969':0.9,'au-1953':1.2,'be-1925':-1.0,'ca-1978':2.1,'cn-2004':0.9,'es-1991':1.9,'es-2026':-1.0,'gb-1948':0.7,'hu-1986':1.5,'it-1922':2.1,'jp-1962':0.7,'mc-1929':-0.6,'mx-1962':1.7,'nl-1948':0.4,'qa-2004':0.8,'sa-2021':0.4,'us-2012':-1.6,'us-2022':0.7,'us-2023':-0.4}[TRK.id]||0)/100,/* the small numbers: measured correction per circuit, in % of a lap */AIK=(()=>{const lap=k=>{const V=new Float32Array(N);for(let i=0;i<N;i++)V[i]=VPR[i]<VMAX-.5?VPR[i]*k:VMAX;for(let r=0;r<2;r++)for(let i=0;i<N;i++){const p=V[(i-1+N)%N];V[i]=Math.min(V[i],Math.sqrt(p*p+2*Math.max(.5,aEngF(p))*DS))}
+  for(let i=N-1;i>=0;i--){const n=V[(i+1)%N];V[i]=Math.min(V[i],Math.sqrt(n*n+2*aBrkF(n)*.85*DS))}let t=0;for(let i=0;i<N;i++)t+=DS/V[i];return t};let m=0;for(let i=0;i<N;i++)m+=DS/VF[i];let a=.6,b=1.15;for(let q=0;q<11;q++){const c=(a+b)/2;if(lap(c*.97)>m*AIT)a=c;else b=c}return(a+b)/2})();
+for(let i=0;i<N;i++)if(VPR[i]<VMAX-.5)VPR[i]*=AIK;
 const nearest=(x,z)=>{let bi=0,bd=1e18;for(let i=0;i<N;i+=2){const d=(PX[i]-x)**2+(PZ[i]-z)**2;if(d<bd){bd=d;bi=i}}return bi};
 // corner numbers: Las Vegas uses the official turns; elsewhere corners are found from the curvature (peaks that turn the car at least ~15 degrees)
 function autoTurns(){const A=KA.map(Math.abs),out=[];
@@ -2831,21 +2842,22 @@ function finishRace(){if(raceState==='done')return;raceState='done';const rows=[
 function aiDrive(c,dt){
   if(raceState==='race'&&!c.box&&!c.pit){const left=RL-c.lap,need=needStop(c);if((need&&c.lap>=0&&((c.stopLap&&c.lap>=c.stopLap)||c.lap>=stopBy(c)))||(c.wear>.62&&left>1)||(c.pen>0&&c.wear>.4&&left>3)||((vscT>4||scMode==='out')&&need&&left>2&&c.wear>.15)||(left>1&&dmgLoss(c)*(left-1)>20)){c.box=true;let n=tyreFor(left);if(need&&n===c.tyre)n=n==='M'?(left*TY.S.w*1.15*wearMul()<.75?'S':'H'):'M';c.next=n}}
   if(c.pit){const [t,b,s2]=pitControls(c,dt);phys(c,t,b,s2,dt,false);return}
-  const rl=RLO[c.idx];let tgt=rl+c.pref*.25,cap=Infinity;const LEN_=N*DS;let chase=false,yieldTo=false,busy=false,moved=false,side=false,lo=-99,hi=99;
+  /* ln: how much of the racing line's swing across the road this car uses. Side by side with others it keeps to a flatter line instead of sweeping across them */const ln=c.ln??1,rl=RLO[c.idx]*ln;let abr=false;let tgt=rl+c.pref*.25,cap=Infinity;const LEN_=N*DS;let chase=false,yieldTo=false,busy=false,moved=false,side=false,lo=-99,hi=99;
   for(const o of[car,...ai]){if(o===c)continue;let d=((o.idx-c.idx+N)%N)*DS;if(d>LEN_/2)d-=LEN_;const dl=o.lat-c.lat;
-    if(Math.abs(d)<25&&Math.abs(dl)<5)busy=true;if(Math.abs(d)<7&&Math.abs(dl)<5)side=true;
+    if(Math.abs(d)<25&&Math.abs(dl)<5)busy=true;if(Math.abs(d)<7&&Math.abs(dl)<5)side=true;if(Math.abs(d)<18&&Math.abs(dl)>1.4&&Math.abs(dl)<9&&!o.pit&&!o.out)abr=true;
     if(d>-9&&d<13&&Math.abs(dl)>1.2&&Math.abs(dl)<7&&!o.pit&&!o.out){const lt=o.lat+(o===car?clamp((o.latV||0)*.35,-2,2):0);/* the player may be moving across: give way early */if(dl>0)hi=Math.min(hi,lt-2.5);else lo=Math.max(lo,lt+2.5)}// room to leave for a car alongside, in metres across the track
     if(d>0&&d<40&&Math.abs(dl)<2.8&&o.v<c.v+1.5){const l=o.lat-3.8,r=o.lat+3.8,hwS=HWI[c.idx]-1.4,okL=l>-hwS,okR=r<hwS;
       if(okL||okR){moved=true;tgt=okL&&okR?(Math.abs(l-c.lat)<Math.abs(r-c.lat)?l:r):okL?l:r}if(d<14)cap=Math.min(cap,o.v-(okL||okR?0:1.5)+d*.05)}
     if(d>0&&d<60&&Math.abs(dl)<2.3&&c.v>o.v)cap=Math.min(cap,o.v+Math.max(0,(d-8)*.35));// time to contact: settle in behind before reaching it
     if(Math.abs(d)<6&&Math.abs(dl)<2.6){tgt=o.lat-Math.sign(dl||1)*2.6;moved=true}// side by side: hold a full car width
     if(d>0&&d<c.v*1.3)chase=true;if(d<0&&d>-55&&prog(o)-prog(c)>N*.5&&!o.pit)yieldTo=true}
+  c.ln=ln+((abr?.35:1)-ln)*Math.min(1,dt*(abr?2.2:.5));
   if(busy&&!moved)tgt=c.lat;
   if(yieldTo)tgt=c.lat>0?5.5:-5.5;if(neutral()||raceState==='form')tgt=c.unlap?(rl>0?-1:1)*(HWI[c.idx]-1.5):c.lat;if(c.box&&((PE0-c.idx+N)%N)*DS<260)tgt=PS*(HWI[c.idx]-1.4);
   let squeeze=false;const to=clamp(tgt,-(HWI[c.idx]-1.2),HWI[c.idx]-1.2)-rl;c.lane+=(to-c.lane)*Math.min(1,dt*(Math.abs(to-c.lane)>2?3:1.4));
-  const la=Math.round((5+c.v*.3)/DS),j=(c.idx+la)%N,aim=(()=>{const e=HWI[j]-1.1;let a=clamp(RLO[j]+c.lane,-e,e);/* the racing line swings across the track into a corner: never follow it into a car alongside */if(lo>hi){a=(lo+hi)/2;squeeze=true}else{if(a<lo||a>hi)squeeze=true;a=clamp(a,lo,hi)}return clamp(a,-e,e)})(),tx=PX[j]-Math.sin(HD[j])*aim,tz=PZ[j]+Math.cos(HD[j])*aim;
+  const la=Math.round((5+c.v*.3)/DS),j=(c.idx+la)%N,aim=(()=>{const e=HWI[j]-1.1;let a=clamp(RLO[j]*ln+c.lane,-e,e);/* the racing line swings across the track into a corner: never follow it into a car alongside */if(lo>hi){a=(lo+hi)/2;squeeze=true}else{if(a<lo||a>hi)squeeze=true;a=clamp(a,lo,hi)}return clamp(a,-e,e)})(),tx=PX[j]-Math.sin(HD[j])*aim,tz=PZ[j]+Math.cos(HD[j])*aim;
   const st=clamp(angDiff(Math.atan2(tz-c.z,tx-c.x),c.h)*6,-1,1);
-  const li=(c.idx+Math.round((c.v*.22+4)/DS))%N;/* alongside another car or off the line it needs the tighter line's speed: eased in, so a car closing up behind never sees it brake for nothing */c.tight=clamp((c.tight||0)+(side||squeeze||Math.abs(c.lat-RLO[c.idx])>2.5?dt*1.2:-dt*1.5),0,1);const vl=VPR[li]+(Math.min(VPR[li],VP[li]*1.03)-VPR[li])*c.tight;let base=vscT>0?vscRef(li):(vl<VMAX-.5?vl*c.skill:VMAX*1.2)*Math.sqrt(gripOf(c))*dmgSpeed(c);// skill only slows corners; straights are power-limited
+  const li=(c.idx+Math.round((c.v*.22+4)/DS))%N;/* alongside another car or off the line it needs the tighter line's speed: eased in, so a car closing up behind never sees it brake for nothing */c.tight=clamp((c.tight||0)+(side||squeeze||ln<.7||Math.abs(c.lat-RLO[c.idx])>2.5?dt*1.2:-dt*1.5),0,1);const vl=VPR[li]+(Math.min(VPR[li],VP[li]*1.03)-VPR[li])*c.tight;let base=vscT>0?vscRef(li):(vl<VMAX-.5?vl*c.skill:VMAX*1.2)*Math.sqrt(gripOf(c))*dmgSpeed(c);// skill only slows corners; straights are power-limited
   if(vscT>0)cap=Math.min(cap,vscFollow(c).cap);
   {const sc=scCap(c);if(sc!=null){base=Math.min(base,.8*VP[li]);cap=Math.min(cap,sc)}if(redMode)cap=Math.min(cap,.45*VP[li]);if(c.box&&!c.pit)cap=Math.min(cap,pitApproach(c));if(raceState==='form')cap=Math.min(cap,formCap(c));const yC=raceState==='race'&&yAt(li);if(yC){base*=yC.dbl?.86:.96;for(const o of[car,...ai]){if(o===c||!isRunning(o))continue;const d=((o.idx-c.idx+N)%N)*DS;if(d>0&&d<30)cap=Math.min(cap,o.v+.3)}}}
   if(c.giveBack){const o=c.giveBack.o;if(prog(c)<prog(o)||o.out){if(!o.out)rc('Position returned · '+nm(c)+' let '+nm(o)+' back through','ok');c.giveBack=null}else{cap=Math.min(cap,o.v*.75);tgt=c.lat>0?5.5:-5.5;c.giveBack.t-=dt;if(c.giveBack.t<=0){givePen(c,'T',5,scMode?'Overtaking under the Safety Car':'Overtaking under the VSC');c.vscAhead.delete(o);c.giveBack=null}}}
