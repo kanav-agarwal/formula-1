@@ -919,6 +919,12 @@ const geoW=(lat,lon)=>{const o=TRK.o||[0,0];return[(lon-o[0])*111320*Math.cos(o[
 const SPH=(()=>{const w=geoW(36.12077,-115.16217);return{x:w[0],z:w[1],r:52}})();
 const STRIP=VEGAS?[turnIdx[11],turnIdx[13]]:[0,0],onStrip=i=>((i-STRIP[0]+N)%N)<=((STRIP[1]-STRIP[0]+N)%N);
 // ---------- real surroundings from OpenStreetMap + elevation (envdata.js); falls back to generic scenery when missing ----------
+// where each real pit building starts and ends (metres along the pit road, from the map: tests/agent_drive/tpitfoot.py); PBR = the same as path samples, never shorter than
+// the garages, and it stops where the pit road bends away from the line of the garages. PBZ: 4 m squares it covers, kept free of the map's own buildings
+const PBL={'qa-2004':[564,960],'au-1953':[266,510],'ae-2009':[228,600],'ca-1978':[140,480],'az-2016':[342,670],'cn-2004':[308,628],'bh-2002':[180,576],'gb-1948':[428,808],'us-2012':[320,680],'at-1969':[388,692],'hu-1986':[462,774],'nl-1948':[244,424],
+  'it-1922':[260,588],'be-1925':[236,600],'mx-1962':[218,522],'br-1940':[398,790],'jp-1962':[252,608],'us-2022':[204,512],'es-1991':[426,722],'sg-2008':[256,584]}[TRK.id],
+  PBR=(()=>{let a=PIT.rA-2,b=PIT.rB+2;if(PBL){const f=(q,e)=>Math.abs(angDiff(QH[q],QH[e]))<.12&&QV[q]>-.05;for(const t=Math.max(6,Math.round(PBL[0]/DS));a>t&&f(a-1,PIT.rA);)a--;for(const t=Math.min(QN-8,Math.round(PBL[1]/DS));b<t&&f(b+1,PIT.rB);)b++}return[Math.max(0,a),Math.min(QN-1,b)]})(),PBZ=new Set();
+if(PBL)for(let q=PBR[0];q<=PBR[1];q++)for(let l=OUTO-2;l<OUTO+27;l+=2){const [x,z]=qAt(q,l);PBZ.add(Math.round(x/4)+','+Math.round(z/4))}
 if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
   const e=E.e,B0x=gx(e.x0),B1x=gx(e.x1),B0z=gz(e.y1),B1z=gz(e.y0),BW=B1x-B0x,BD=B1z-B0z;window.ENVEXT=[B0x,B1x,B0z,B1z];
   // distance from the circuit on a raster (chamfer transform), used to keep the ground flat beside the track
@@ -1045,7 +1051,7 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
     new THREE.MeshStandardMaterial({map:facS,emissive:0xffffff,emissiveMap:facSE,emissiveIntensity:.8,roughness:.92,vertexColors:true})];
   for(const m of MATS)m.side=THREE.DoubleSide;
   const GEO=[[],[],[],[],[],[],[],[],[]].map(()=>({p:[],u:[],c:[]})),col=new THREE.Color();let nB=0,nS=0;
-  const blocked=(x,z,k,mh)=>{if(k===8&&mh>7)return false;if(!nearTrack(x,z,WMAX+36))return false;const sd=trackSide(x,z);return sd.s===PS&&inPitRange(sd.i)&&sd.d<WALL+(STREET?30:36)||onPitRoad(x,z,9)};
+  const blocked=(x,z,k,mh)=>{if(PBZ.has(Math.round(x/4)+','+Math.round(z/4)))return true;if(k===8&&mh>7)return false;if(!nearTrack(x,z,WMAX+36))return false;const sd=trackSide(x,z);return sd.s===PS&&inPitRange(sd.i)&&sd.d<WALL+(STREET?30:36)||onPitRoad(x,z,9)};
   // how far behind the wall a building has to stay: room for the fence and the marshals, and for the main grandstand beside the start straight
   const roomB=(i,s)=>s===-PS&&((i-(N-155)+N)%N)<160?(STREET?17:29):STREET?1.5:4;
   // a building whose outline reaches over the wall is cut back to it (it used to be left out, which emptied the streets of Monaco and Baku); null when little would be left of it
@@ -1060,6 +1066,9 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
     for(let q=0;q<Q.length;q++){const a=Q[q],b=Q[(q+1)%Q.length],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3));for(let t=0;t<n;t++)if(nearWall(a[0]+(b[0]-a[0])*t/n,a[1]+(b[1]-a[1])*t/n,STREET?.35:1.5))return null}return Q};
   // a mapped grandstand: stepped tiers rising away from the track under a cantilevered roof, closed at the back and sides
   const quadG=(G2,a,b,c,d,uv,cl)=>{G2.p.push(...a,...b,...c,...a,...c,...d);const[u0,u1,v0,v1]=uv;G2.u.push(u0,v0,u1,v0,u1,v1,u0,v0,u1,v1,u0,v1);for(let t=0;t<6;t++)G2.c.push(cl.r,cl.g,cl.b)};
+  // back and side walls of a stand: concrete at the foot, a coloured band, light cladding above (a, b = the two bottom corners)
+  const cladW=(P3,a,b,y0,y1)=>{const L=[[0,.3,new THREE.Color(.36,.36,.35)],[.3,.36,new THREE.Color(VIBE.adc?VIBE.adc[0][0]:'#20409a').convertSRGBToLinear()],[.36,.66,new THREE.Color(.6,.61,.62)],[.66,.68,new THREE.Color(.3,.3,.31)],[.68,1,new THREE.Color(.66,.67,.68)]],H=y1-y0;
+    for(const [f,g,c] of L)quadG(GEO[3],P3(a,y0+H*f),P3(b,y0+H*f),P3(b,y0+H*g),P3(a,y0+H*g),[0,0,0,0],c)};
   const stand6=(pts,y0,h,cx,cz)=>{let bl=0,ux=1,uz=0;for(let q=0;q<pts.length;q++){const a=pts[q],c2=pts[(q+1)%pts.length],L=Math.hypot(c2[0]-a[0],c2[1]-a[1]);if(L>bl){bl=L;ux=(c2[0]-a[0])/L;uz=(c2[1]-a[1])/L}}
     let vx=-uz,vz=ux;const ts=trackSide(cx,cz);if((PX[ts.i]-cx)*vx+(PZ[ts.i]-cz)*vz<0){vx=-vx;vz=-vz}
     let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(const p2 of pts){const du=(p2[0]-cx)*ux+(p2[1]-cz)*uz,dv=(p2[0]-cx)*vx+(p2[1]-cz)*vz;u0=Math.min(u0,du);u1=Math.max(u1,du);v0=Math.min(v0,dv);v1=Math.max(v1,dv)}
@@ -1071,8 +1080,8 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
     for(let t=0;t<K;t++){const vf=v1-t*D/K,vb=v1-(t+1)*D/K,yt=y0+1.4+(H-4)*(t+1)/K;
       quadG(SG,P3(u0,vf,yp),P3(u1,vf,yp),P3(u1,vf,yt),P3(u0,vf,yt),[0,Lu,0,.25],W);quadG(SG,P3(u0,vf,yt),P3(u1,vf,yt),P3(u1,vb,yt),P3(u0,vb,yt),[0,Lu,.3,.95],W);yp=yt}
     const yr=yp+4.2;// back and side walls up to the roof, roof reaching out over the front rows
-    quadG(FG,P3(u0,v0,y0),P3(u1,v0,y0),P3(u1,v0,yr),P3(u0,v0,yr),[0,Lu*1.3,0,(yr-y0)/25.6],Cc);
-    for(const u of[u0,u1])quadG(FG,P3(u,v1,y0),P3(u,v0,y0),P3(u,v0,yr),P3(u,v1,y0+1.4),[0,D/12,0,(yr-y0)/25.6],Cc);
+    cladW((u,y)=>P3(u,v0,y),u0,u1,y0,yr);
+    for(const u of[u0,u1])quadG(RG,P3(u,v1,y0),P3(u,v0,y0),P3(u,v0,yr),P3(u,v1,y0+1.4),[0,0,0,0],new THREE.Color(.5,.51,.52));
     for(const u of[u0,u1]){const a=P3(u,v1,y0+1.4),b=P3(u,v0,yp),c=P3(u,v0,yr);RG.p.push(...a,...b,...c);RG.u.push(0,0,0,0,0,0);for(let t=0;t<3;t++)RG.c.push(.62,.61,.58)}
     const vr=v1-D*.12;quadG(RG,P3(u0-.6,v0-.4,yr),P3(u1+.6,v0-.4,yr),P3(u1+.6,vr,yr-.6),P3(u0-.6,vr,yr-.6),[0,0,0,0],new THREE.Color(.93,.93,.92));
     quadG(RG,P3(u0-.6,vr,yr-.6),P3(u1+.6,vr,yr-.6),P3(u1+.6,vr,yr-1.4),P3(u0-.6,vr,yr-1.4),[0,0,0,0],new THREE.Color(.75,.12,.14));return true};
@@ -1085,10 +1094,13 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
     const H=Math.max(6,Math.min(26,h)),K=Math.max(3,Math.min(18,Math.round((hi-lo)/1.7))),SG=GEO[4],FG=GEO[0],RG=GEO[3],W=new THREE.Color(1,1,1),Cc=new THREE.Color('#9a968e'),Rc=new THREE.Color(.93,.93,.92),hy=t=>y0+1.4+(H-4)*t/K,cut=(c,f)=>c[1]+(c[2]-c[1])*f;
     for(let k=0;k+1<best.length;k++){const a=best[k],b=best[k+1],u0=k*3*DS/16,u1=(k+1)*3*DS/16;quadG(FG,at(a[0],a[1],y0),at(b[0],b[1],y0),at(b[0],b[1],hy(0)),at(a[0],a[1],hy(0)),[u0,u1,0,.06],Cc);
       for(let t=0;t<K;t++){const f=t/K,g2=(t+1)/K;quadG(SG,at(a[0],cut(a,f),hy(t)),at(b[0],cut(b,f),hy(t)),at(b[0],cut(b,f),hy(t+1)),at(a[0],cut(a,f),hy(t+1)),[u0,u1,0,.25],W);quadG(SG,at(a[0],cut(a,f),hy(t+1)),at(b[0],cut(b,f),hy(t+1)),at(b[0],cut(b,g2),hy(t+1)),at(a[0],cut(a,g2),hy(t+1)),[u0,u1,.3,.95],W)}
-      quadG(FG,at(a[0],a[2],y0),at(b[0],b[2],y0),at(b[0],b[2],hy(K)+1.2),at(a[0],a[2],hy(K)+1.2),[u0,u1,0,H/25.6],Cc)}
+      cladW((c,y)=>at(c[0],c[2],y),a,b,y0,hy(K)+1.2)}
     for(const c of[best[0],best[best.length-1]])quadG(RG,at(c[0],c[1],y0),at(c[0],c[2],y0),at(c[0],c[2],hy(K)+1.2),at(c[0],c[1],hy(0)),[0,0,0,0],Rc);return true};
   let AX=null;const fillA=()=>{for(const G of GEO){G.a=G.a||[];for(let v=G.a.length/2;v<G.p.length/3;v++)G.a.push(AX?AX[0]:G.p[3*v],AX?AX[1]:G.p[3*v+2])}AX=null};
-  for(const b of E.b){fillA();const[k,h0,mh,r]=b;let pts=[];for(let q=0;q<r.length;q+=2)pts.push([gx(r[q]),gz(r[q+1])]);if(pts.length<3)continue;
+  // Shanghai's two wing bridges, their towers and the main grandstand are built by hand further down ('Shanghai's wings')
+  const SKB=TRK.id==='cn-2004'?new Set([41,42,56,57,60,142,143,144,145,146,147,148,149,150,189,190,191].map(k=>E.b[k])):null;
+  if(SKB){const p=(u,v)=>{const q=(PIT.rA+PIT.rB)>>1,c=qAt(q,0),h=QH[q];return[c[0]+Math.cos(h)*u-Math.sin(h)*PS*v,c[1]+Math.sin(h)*u+Math.cos(h)*PS*v]};for(let u=-194;u<120;u+=40){const L=[p(u,-36),p(u+38.6,-36),p(u+38.6,-66),p(u,-66)],cx=(L[0][0]+L[2][0])/2,cz=(L[0][1]+L[2][1])/2;AX=[cx,cz];if(stand6(L,terrH(cx,cz)-.4,27,cx,cz)){nS++;ENVB.push([cx,cz,25,L])}fillA()}}
+  for(const b of E.b){if(SKB&&SKB.has(b))continue;fillA();const[k,h0,mh,r]=b;let pts=[];for(let q=0;q<r.length;q+=2)pts.push([gx(r[q]),gz(r[q+1])]);if(pts.length<3)continue;
     let cx=0,cz=0;for(const p of pts){cx+=p[0]/pts.length;cz+=p[1]/pts.length}
     if(!(k===8&&mh>7)&&nearTrack(cx,cz,WMAX+90)){const f=fitB(pts,cx,cz);if(!f)continue;if(f!==pts){pts=f;cx=cz=0;for(const p of pts){cx+=p[0]/pts.length;cz+=p[1]/pts.length}}}
     // every edge is checked every 4 m, so a long wall can't cross the track between its corners
@@ -1202,9 +1214,9 @@ const pitT=cnv(256,128,(g,w,h)=>{g.fillStyle='#6d6b78';g.fillRect(0,0,w,h);g.fil
     for(const [m,G] of B){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(G.u,2));g.computeVertexNormals();scene.add(new THREE.Mesh(g,m))}window.__TST=got}
   if(!VEGAS&&!ENV){const slow=corners.filter(c=>c.i>60&&c.i<N-200).sort((a,b)=>a.v-b.v).slice(0,STREET?2:4);for(const c of slow){const sd=KA[c.i]>0?-1:1;stand2(c.i-50,c.i+15,sd,(sd>0?WR_[c.i]:WL_[c.i])+4+(GRASS?4:0),18,11)}}
   // pit building: shaped after each circuit's own (floors, glass Paddock Club levels, roof, tower), following the pit lane
-  {const PB={'au-1953':{lv:3,gl:2,col:'#e9e9e6',roof:'canopy',can:3},'cn-2004':{lv:3,gl:2,col:'#d8dce0',roof:'wing2',can:6,amp:7},'jp-1962':{lv:2,gl:1,col:'#e4e4e0',roof:'flat',can:1.5},
+  {const PB={'au-1953':{lv:2,gl:1,col:'#e9e9e6',roof:'canopy',can:3},'cn-2004':{lv:3,gl:2,col:'#d8dce0',roof:'flat',can:6,L0:7},'jp-1962':{lv:2,gl:1,col:'#e4e4e0',roof:'flat',can:1.5},
       'us-2022':{lv:2,gl:1,col:'#f2f2f2',roof:'flat',can:2},'ca-1978':{lv:3,gl:2,col:'#f0f0ee',roof:'canopy',can:5},'mc-1929':{lv:2,gl:1,col:'#5b5f66',roof:'flat',can:1,L0:5},
-      'es-1991':{lv:3,gl:2,col:'#efefea',roof:'flat',can:2,tower:{at:1,h:30,w:12}},'at-1969':{lv:3,gl:2,col:'#cfd3d8',roof:'wave',can:6,amp:2.5},'gb-1948':{lv:3,gl:2,col:'#d7dbe0',roof:'wing',can:8,amp:6},
+      'es-1991':{lv:3,gl:2,col:'#efefea',roof:'flat',can:2,tower:{at:1,h:30,w:12}},'at-1969':{lv:3,gl:2,col:'#cfd3d8',roof:'wave',can:6,amp:2.5},'gb-1948':{lv:3,gl:2,col:'#d7dbe0',roof:'wing',can:8,amp:12},
       'hu-1986':{lv:3,gl:2,col:'#f2f2f0',roof:'canopy',can:7},'nl-1948':{lv:2,gl:1,col:'#3a3d44',roof:'flat',can:2},'it-1922':{lv:3,gl:1,col:'#b9bcc0',roof:'flat',can:1,pod:1,tower:{at:0,h:22,w:9}},
       'es-2026':{lv:3,gl:2,col:'#e6e6e6',roof:'canopy',can:4},'az-2016':{lv:2,gl:1,col:'#e9e6df',roof:'flat',can:1.5},'us-2012':{lv:3,gl:2,col:'#d9d6d0',roof:'canopy',can:5,tower:{at:1,h:26,w:11}},
       'mx-1962':{lv:3,gl:2,col:'#cfd2d6',roof:'flat',can:3},'br-1940':{lv:3,gl:1,col:'#f0f0ee',roof:'canopy',can:4},'us-2023':{lv:4,gl:3,col:'#f4f4f2',roof:'flat',can:3},
@@ -1226,9 +1238,10 @@ const pitT=cnv(256,128,(g,w,h)=>{g.fillStyle='#6d6b78';g.fillRect(0,0,w,h);g.fil
     const P3=(q,o,y)=>{const a=qAt(q,o);return[a[0],y,a[1]]};
     const quad=(m,a,b,c,d,ua,ub,va,vb)=>add(m,[...a,...b,...c,...a,...c,...d],[ua,va,ub,va,ub,vb,ua,va,ub,vb,ua,vb]);
     // where the building can stand: room behind the garages, clear of the track
-    const ST=3,room=[];for(let q=Math.max(0,PIT.rA-2);q<Math.min(QN-1,PIT.rB+2);q+=ST){let dep=0;for(const D of[24,20,16,12,9,6]){let ok=true;for(const k of[0,ST])for(let l=2;l<=D&&ok;l+=2){const p=qAt(Math.min(QN-1,q+k),F+l);if(nearTrack(p[0],p[1],HW+5))ok=false}if(ok){dep=D;break}}room.push([q,dep])}
+    const ST=3,room=[];for(let q=PBR[0];q<PBR[1];q+=ST){let dep=0;for(const D of[24,20,16,12,9,6]){let ok=true;for(const k of[0,ST])for(let l=2;l<=D&&ok;l+=2){const p=qAt(Math.min(QN-1,q+k),F+l);if(nearTrack(p[0],p[1],HW+5))ok=false}if(ok){dep=D;break}}room.push([q,dep])}
     for(let k=0;k<room.length;k++){let m=room[k][1];for(let j=Math.max(0,k-2);j<=Math.min(room.length-1,k+2);j++)m=Math.min(m,room[j][1]||m);room[k][2]=room[k][1]?m:0}
-    const runs=[];let cur=null;for(const r of room){if(r[2]>=6){if(!cur){cur=[];runs.push(cur)}cur.push(r)}else cur=null}
+    const dkM=new THREE.MeshStandardMaterial({color:0x3c3f45,roughness:.9,side:THREE.DoubleSide}),acM=new THREE.MeshStandardMaterial({color:new THREE.Color(VIBE.adc?VIBE.adc[0][0]:'#1c49b8').convertSRGBToLinear(),roughness:.6,side:THREE.DoubleSide});
+    const RB=[];const runs=[];let cur=null;for(const r of room){if(r[2]>=6){if(!cur){cur=[];runs.push(cur)}cur.push(r)}else cur=null}
     const big=runs.reduce((a,b)=>b.length>a.length?b:a,[]);
     for(const run of runs){if(run.length<2)continue;const L=(run[run.length-1][0]-run[0][0])*DS,s0=run[0][0];
       const rh=q=>{const t=(q-s0)*DS/Math.max(1,L);return HT+(PB.roof==='wing'?PB.amp*Math.sin(Math.PI*t):PB.roof==='wing2'?PB.amp*Math.pow(Math.abs(Math.cos(Math.PI*t)),3):PB.roof==='wave'?PB.amp*Math.sin(t*L/70*Math.PI*2):0)};
@@ -1248,14 +1261,40 @@ const pitT=cnv(256,128,(g,w,h)=>{g.fillStyle='#6d6b78';g.fillRect(0,0,w,h);g.fil
         quad(rfM,P3(q0,F-PB.can,t0),P3(q1,F-PB.can,t1),P3(q1,dd1+.6,t1),P3(q0,dd0+.6,t0),0,1,0,1);quad(slM,P3(q0,F-PB.can,t0-.7),P3(q1,F-PB.can,t1-.7),P3(q1,F-PB.can,t1),P3(q0,F-PB.can,t0),0,1,0,1);
         // between the top floor and a raised roof
         quad(faM,P3(q0,F,HT),P3(q1,F,HT),P3(q1,F,Math.max(HT,t1)),P3(q0,F,Math.max(HT,t0)),0,1,0,1)}
+      // on the roof: parapets, cooling units, skylights, aerials and flags; struts under a canopy that reaches over the lane; glass balustrades along the floors
+      {const hs=k=>{const x=Math.sin(k*91.7+3.1)*43758.5453;return x-Math.floor(x)},bx=(q,o,y,lx,ly,lz,c)=>{const i=Math.min(QN-2,Math.floor(q)),f=Math.min(1,q-i),p=qAt(i,o),r=qAt(i+1,o);RB.push([p[0]+(r[0]-p[0])*f,y,p[1]+(r[1]-p[1])*f,-QH[i],lx,ly,lz,c])};let n=0;
+        for(let k=0;k<run.length-1;k++){const [q,,d]=run[k],t=rh(q+1.5),t2=rh(q+3),sl=Math.abs(t2-rh(q)),flat=sl<.35;n++;
+          for(const o of[F-PB.can+.15,F+d+.4])if(flat)bx(q+1.5,o,t+.45,ST*DS+.1,.9,.16,'#c9ccd0');
+          if(PB.can>=3&&k%2===0)bx(q,F-PB.can/2,t-.85,.22,.45,PB.can,'#8d9298');
+          for(let l=1;l<PB.lv;l++)bx(q+1.5,F-.86,L0H+(l-1)*LH+.85,ST*DS+.05,1.05,.05,'#9db4c0');
+          if(!flat)continue;const r=hs(n);
+          if(d>8&&r<.42){const o=F+3.5+hs(n+50)*(d-7),w=1.8+hs(n+9)*1.6;bx(q+1.5,o,t+.75,w,1.5,2.2,'#a9adb2');bx(q+1.5,o,t+1.56,w*.7,.14,1.5,'#4b4f55')}
+          else if(d>10&&r<.6)bx(q+1.5,F+d*.5,t+.22,3.6,.44,d*.35,'#6f8797');
+          else if(r<.66){bx(q+1,F+2.5,t+3,.09,6,.09,'#d6d8da');bx(q+1,F+2.5,t+4.4,.06,.06,1.5,'#d6d8da')}
+          else if(d>10&&r<.72){bx(q+1.5,F+d*.65,t+1.5,4.2,3,3.4,PB.col);bx(q+1.5,F+d*.65,t+3.08,4.6,.18,3.8,'#8d9298')}
+          if(k%6===3){bx(q,F-PB.can+.5,t+3.2,.08,6.4,.08,'#e6e6e6');bx(q+.55,F-PB.can+.5,t+5.6,1.5,1,.05,['#ffffff','#101014','#d8202a','#1c49b8','#ffd23f'][n%5])}}}
       // the two ends
-      for(const [q,,d] of[run[0],run[run.length-1]]){const t=rh(q);quad(faM,P3(q,F-.6,0),P3(q,F+d,0),P3(q,F+d,t),P3(q,F-.6,t),0,d/8,0,t/8)}
+      // floors, windows, a service door and a tall panel in the circuit's colour
+      for(const [e,[q,,d]] of[[-1,run[0]],[1,run[run.length-1]]]){const t=rh(q),h=QH[q],out=(m,a,b,y0,y1,z,u)=>{const f=(o,y)=>{const p=P3(q,o,y);p[0]+=Math.cos(h)*e*z;p[2]+=Math.sin(h)*e*z;return p};quad(m,f(a,y0),f(b,y0),f(b,y1),f(a,y1),0,u||1,0,1)};
+        quad(faM,P3(q,F-.6,0),P3(q,F+d,0),P3(q,F+d,t),P3(q,F-.6,t),0,d/8,0,t/8);out(dkM,F-.6,F+d,0,.9,.06);if(d<8)continue;
+        out(acM,F+.6,F+2.6,.9,HT-.5,.1);out(shM,F+d*.55,F+d*.55+6,0,GARH+.9,.08,1);
+        for(let l=1;l<PB.lv;l++){const y=L0H+(l-1)*LH;out(glM,F+3.4,F+d-1.2,y+1,y+LH-.6,.08,(d-4.6)/8);out(slM,F-.9,F+d+.2,y-.2,y+.3,.35)}}
       // Monza: the podium hangs over the pit lane in the middle of the building
       if(PB.pod&&run===big){const qm=run[run.length>>1][0];for(const [a,b,y0,y1] of[[F-7,F,8,8],[F-7,F,9.4,9.4],[F-7,F-7,8,9.6]])quad(slM,P3(qm-5,a,y0),P3(qm+5,a,y0),P3(qm+5,b,y1),P3(qm-5,b,y1),0,1,0,1)}
       // tower (race control / VIP): at one end of the longest block
       if(PB.tower&&run===big){const T=PB.tower,[q]=T.at?run[run.length-1]:run[0],c=qAt(q,F+T.w/2+1),hd=QH[Math.min(QN-1,q)],tw=new THREE.Mesh(new THREE.BoxGeometry(T.w,T.h,T.w),glM);tw.position.set(c[0],T.h/2,c[1]);tw.rotation.y=-hd;scene.add(tw);
         for(let y=8;y<T.h;y+=8){const b=new THREE.Mesh(new THREE.BoxGeometry(T.w+.8,.5,T.w+.8),slM);b.position.set(c[0],y,c[1]);b.rotation.y=-hd;scene.add(b)}
         const cap=T.tent?new THREE.Mesh(new THREE.ConeGeometry(T.w*.95,T.w*.7,4),slM):new THREE.Mesh(new THREE.BoxGeometry(T.w+3,1.2,T.w+3),rfM);cap.position.set(c[0],T.h+(T.tent?T.w*.35:.6),c[1]);cap.rotation.y=-hd+(T.tent?Math.PI/4:0);scene.add(cap)}}
+    if(RB.length){const m=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({roughness:.7}),RB.length),M4=new THREE.Matrix4(),q4=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),v=new THREE.Vector3(),s=new THREE.Vector3(),c=new THREE.Color();
+      RB.forEach((r,k)=>{m.setMatrixAt(k,M4.compose(v.set(r[0],r[1],r[2]),q4.setFromAxisAngle(Y,r[3]),s.set(r[4],r[5],r[6])));m.setColorAt(k,c.set(r[7]).convertSRGBToLinear())});m.frustumCulled=false;m.userData.pitBuilding=1;scene.add(m)}
+    // Shanghai's wings: two lens-shaped bridges 24.5 to 35 m up, across the whole straight at either end of the garages, on round towers (sizes and places from the map)
+    if(TRK.id==='cn-2004'){const q=(PIT.rA+PIT.rB)>>1,c=qAt(q,0),h=QH[q],sv=new THREE.MeshStandardMaterial({color:0xe4e7ea,roughness:.35,metalness:.35,side:THREE.DoubleSide,envMapIntensity:.7}),red=new THREE.MeshStandardMaterial({color:0xb81f2a,roughness:.5}),
+        at=(u,v,y)=>[c[0]+Math.cos(h)*u-Math.sin(h)*PS*v,y,c[1]+Math.sin(h)*u+Math.cos(h)*PS*v],put=(m,u,v,y)=>{const p=at(u,v,y);m.position.set(...p);m.rotation.y=-h;m.castShadow=true;scene.add(m)};
+      for(const uc of[146.5,-215.5]){const V0=-84,V1=58,NV=28,NR=20,S=[],W=[];
+        const pt=(i,j)=>{const f=i/NV*2-1,w=17.5*Math.pow(Math.max(0,1-Math.pow(Math.abs(f),3.2)),.5)+.3,a=j/NR*Math.PI*2,y=29.6+Math.abs(f)**2.5*1.6+5.2*Math.pow(Math.max(0,1-f*f*f*f),.6)*Math.sin(a)*(Math.sin(a)<0?.75:1);return at(uc+Math.cos(a)*w,V0+(V1-V0)*i/NV,y)};
+        for(let i=0;i<NV;i++)for(let j=0;j<NR;j++){const a=pt(i,j),b=pt(i+1,j),d=pt(i+1,j+1),e=pt(i,j+1),gl=(j%10===0||j%10===9)&&i>2&&i<NV-3;(gl?W:S).push(a,b,d,e)}
+        for(let k=0;k<S.length;k+=4)quad(sv,S[k],S[k+1],S[k+2],S[k+3],0,1,0,1);for(let k=0;k<W.length;k+=4)quad(glM,W[k],W[k+1],W[k+2],W[k+3],0,.7,0,1);
+        const T=(v,r,H)=>{put(new THREE.Mesh(new THREE.CylinderGeometry(r,r,H,28,1),glM),uc,v,H/2);for(let y=5;y<H;y+=5)put(new THREE.Mesh(new THREE.CylinderGeometry(r+.35,r+.35,.55,28,1),slM),uc,v,y);put(new THREE.Mesh(new THREE.CylinderGeometry(r+.2,r+.2,1.2,28,1),red),uc,v,.6)};T(27,13,27);T(-76,6,27)}}
     for(const [m,G] of GB){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(G.u,2));g.computeVertexNormals();const me=new THREE.Mesh(g,m);me.userData.pitBuilding=1;scene.add(me)}
     window.__PB=[runs.length,big.length,PB]}}
 
