@@ -5,7 +5,7 @@ from common import newpage,setup,start,ARGS
 from playwright.async_api import async_playwright
 async def main(ids):
     async with async_playwright() as p:
-        b=await p.chromium.launch(args=ARGS+['--autoplay-policy=no-user-gesture-required'])
+        b=await p.chromium.launch(args=['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']+['--autoplay-policy=no-user-gesture-required'])
         for t in ids:
             pg=await newpage(b);await setup(pg,800,assist='full',voice=True,eng=True,sound=True,laps=3,gridN=19,track=t,cere=True);ev=pg.evaluate
             st=lambda:ev("window.__ev(\"[state,raceState,audio.ac.state,+audio.ac.currentTime.toFixed(1),audio.riv.filter(v=>v.c).length,Math.round(audio.rpm),car.gear]\")")

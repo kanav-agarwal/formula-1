@@ -675,7 +675,7 @@ const PAV=[new Float32Array(N),new Float32Array(N)],GRS=[new Uint8Array(N),new U
 const surfAt=c=>{if(!GRASS||c.pit||XING[c.idx])return 0;const s=c.lat>0?1:0,a=Math.abs(c.lat)-HWI[c.idx],p=PAV[s][c.idx];if(a<p)return 0;return GRS[s][c.idx]&&a>p+.6&&!pitOn(c.idx,s?1:-1)?2:1};
 
 // lights stand every 16 samples (32 m) on alternating sides: brighter pools under each, dimmer between
-let ROADM=null,RUNM=null,WALLM=null;const POOL=new Float32Array(N);for(let i=0;i<N;i++){const d=i%16,a=Math.exp(-d*d/32)+Math.exp(-(16-d)*(16-d)/32);POOL[i]=NIGHTGP?.94+.06*a:1}
+const MIR={uMir:{value:new THREE.Vector2(0,0)}},WATT={value:0};let ROADM=null,RUNM=null,WALLM=null;const POOL=new Float32Array(N);for(let i=0;i<N;i++){const d=i%16,a=Math.exp(-d*d/32)+Math.exp(-(16-d)*(16-d)/32);POOL[i]=NIGHTGP?.94+.06*a:1}
 const poolC=i=>{const b=POOL[i];return[b*.98,b*.98,b]};const poolMul=c=>i=>{const b=POOL[i];return[c[0]*b,c[1]*b,c[2]*b]};
 function ribbon(off1,off2,y1,y2,step,mat,vfn,filter){
   const pos=[],uv=[],col=[];for(let i=0;i<N;i+=step){const j=(i+step)%N;if(filter&&!filter(i))continue;
@@ -962,8 +962,13 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
       let wet=0,n=0;for(let k=0;k<200;k++){const t=k/200,P=[[e.x0+(e.x1-e.x0)*t,e.y0+2],[e.x0+(e.x1-e.x0)*t,e.y1-2],[e.x0+2,e.y0+(e.y1-e.y0)*t],[e.x1-2,e.y0+(e.y1-e.y0)*t]];for(const p of P){n++;if(inWater(p[0],p[1]))wet++}}
       gm.userData.sea=wet/n>.25;window.ENVSEA=gm.userData.sea;gm.material.color.set(gm.userData.sea?'#163a52':base).multiplyScalar(gm.userData.sea?1:.9);if(gm.userData.sea)gm.position.y=-.4}}
   // water surfaces: lakes, rivers, harbours and the sea
-  if(E.w.length){const wc=cnv(256,256,(q,w,h)=>{const im=q.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=Math.sin(x*.19+Math.sin(y*.07)*2)*.5+Math.sin(y*.23+x*.05)*.5,k=(y*w+x)*4;im.data[k]=128+a*30;im.data[k+1]=128+Math.cos(x*.11+y*.17)*30;im.data[k+2]=255;im.data[k+3]=255}q.putImageData(im,0,0)});wc.wrapS=wc.wrapT=THREE.RepeatWrapping;wc.repeat.set(1/40,1/40);
-    const wm=new THREE.MeshStandardMaterial({color:0x0e2f45,roughness:.2,metalness:0,envMapIntensity:.6,normalMap:wc,normalScale:new THREE.Vector2(.35,.35)});const pos=[],uv=[];
+  if(E.w.length){const WV=[];for(let k=0;k<22;k++){const f=2+k*.9,a=1.1+(k*2.39%1.9-.95);WV.push([Math.round(Math.cos(a)*f),Math.round(Math.sin(a)*f),7/f,k*1.7])}
+    const wc=cnv(256,256,(q,w,h)=>{const im=q.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let a=0,c=0;const k=(y*w+x)*4;for(const [fx,fy,am,ph] of WV){const p=(x*fx+y*fy)/256*6.2832+ph,q=Math.cos(p)*am;a+=q*fx;c+=q*fy}im.data[k]=128+clamp(a*1.9,-120,120);im.data[k+1]=128+clamp(c*1.9,-120,120);im.data[k+2]=255;im.data[k+3]=255}q.putImageData(im,0,0)});wc.wrapS=wc.wrapT=THREE.RepeatWrapping;wc.repeat.set(1/40,1/40);
+    const wm=new THREE.MeshStandardMaterial({color:0x0b3a4c,roughness:.15,metalness:0,envMapIntensity:.5,normalMap:wc,normalScale:new THREE.Vector2(.35,.35)});
+    // two layers of small waves run across each other and flatten out with distance; the sky is reflected more the flatter you look at it, and shallow angles hide the green-blue depth
+    wm.onBeforeCompile=s=>{s.uniforms.wT=WATT;s.fragmentShader='uniform float wT;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`float wD=length(vViewPosition);vec2 wA=texture2D(normalMap,vUv*2.3+wT*vec2(.021,.013)).xy*2.-1.,wB=texture2D(normalMap,vUv.yx*.83+wT*vec2(-.011,.016)).xy*2.-1.,wC=texture2D(normalMap,vUv*.17+wT*vec2(.003,-.002)).xy*2.-1.;
+      vec2 wN=(wA*.55/(1.+wD*.012)+wB*.6/(1.+wD*.004)+wC*.35)*.24;normal=normalize((viewMatrix*vec4(wN.x,1.,wN.y,0.)).xyz);diffuseColor.rgb*=.75+.9*clamp(wC.x+wB.y*.6,-.5,.8);float wF=pow(1.-max(0.,dot(normalize(vViewPosition),normal)),4.);diffuseColor.rgb*=1.-.6*wF;`)};
+    const pos=[],uv=[];
     E.w.forEach((r,wi)=>{const pts=[];for(let k=0;k<r.length;k+=2)pts.push(new THREE.Vector2(gx(r[k]),gz(r[k+1])));if(THREE.ShapeUtils.isClockWise(pts))pts.reverse();const tri=THREE.ShapeUtils.triangulateShape(pts,[]);
       const y=WY[wi];for(const t of tri)for(const k of[t[0],t[2],t[1]]){pos.push(pts[k].x,y,pts[k].y);uv.push(pts[k].x,pts[k].y)}});
     const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));wg.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));wg.computeVertexNormals();wm.userData.noHZ=true;const wmsh=new THREE.Mesh(wg,wm);wmsh.receiveShadow=true;scene.add(wmsh);
@@ -1784,7 +1789,7 @@ function buildAudio(ac){const A=audio;A.ac=ac;A.lon=SND.on.map(r=>engLoop(ac,r,1
   const osc=(type,f)=>{const o=ac.createOscillator(),g=gn(ac,0,A.bus);o.type=type;o.frequency.value=f;o.connect(g);o.start();return{f:o.frequency,g:g.gain}},
     noise=(type,f,Q,to)=>{const s=ac.createBufferSource(),b=bq(ac,type,f,Q),g=gn(ac,0,to||A.bus);s.buffer=nb;s.loop=true;s.connect(b);b.connect(g);s.start(0,Math.random()*1.9);return{f:b.frequency,g:g.gain}};
   A.turbo=osc('sine',6000);A.mesh=osc('triangle',4000);A.mgu=osc('triangle',1500);A.air=noise('bandpass',700,.5);A.tyre=noise('bandpass',1050,2.4);A.road=noise('lowpass',240,.6);A.scrape=noise('bandpass',2900,.9);A.crowd=noise('bandpass',850,.7);
-  A.kerb=osc('sawtooth',80);
+  A.kerb=osc('sawtooth',80);A.lock=noise('bandpass',1500,9);A.lock2=noise('bandpass',2650,14);A.lockT=osc('triangle',760);
   // rivals: a few engine voices handed to whoever is nearest
   A.riv=[];for(let k=0;k<(TOUCH?4:6);k++){const v={c:null,f:0};v.out=gn(ac,0);v.pan=ac.createStereoPanner?ac.createStereoPanner():gn(ac,1);v.out.connect(v.pan);v.pan.connect(A.duck);v.pan.connect(A.send);v.lp=bq(ac,'lowpass',5000,.4);v.lp.connect(v.out);v.e2=bq(ac,'peaking',2300,1,3);v.e2.connect(v.lp);v.e1=bq(ac,'peaking',520,1,3);v.e1.connect(v.e2);
     v.e=makeEngine(ac,v.e1,[1,3],[1]);v.e.g.gain.value=1;v.s={rpm:SND.idle,load:0,cut:0,dop:1};A.riv.push(v)}
@@ -1821,6 +1826,9 @@ function sndTick(dt){const A=audio;if(!A.eng){gearTick(car);return}const ac=A.ac
   const kw=car.out?0:brakeK>.15&&v>18&&(car.bat??1)<.999?brakeK*.034:car.boosting?.02:0;set(A.mgu.f,700+v*34,.03);set(A.mgu.g,kw*(chase||ext?.6:1),.05);
   set(A.air.f,380+v*13,.1);set(A.air.g,(chase?.1:.17)*Math.pow(v/90,2)*(ext?.3:1),.08);set(A.road.g,sf?Math.min(1,v/25)*(sf===2?1.5:.9):.1*Math.min(1,v/60),.05);
   const sq=Math.max(car.slide||0,brakeK>.95&&v>20?.12:0)*Math.min(1,v/18);set(A.tyre.f,820+v*6+sq*260,.05);set(A.tyre.g,sf?0:Math.min(.5,sq*.75),.04);
+  // a locked wheel: the tyre screeches, dropping in pitch as the car slows, and you hear the cars around you do it too
+  {let lk=!car.pit&&(car.lk||0)>0?1:0,lv=v;if(!lk)for(const c of ai){if(!((c.lk||0)>0)||c.out||c.gone)continue;const d=Math.hypot(c.x-camera.position.x,c.z-camera.position.z);if(d<70&&.55*(1-d/70)>lk){lk=.55*(1-d/70);lv=c.v}}const w=1+.05*Math.sin(time*47)+.03*Math.sin(time*113),k=lk*Math.min(1,lv/14);
+    set(A.lock.f,(980+lv*11)*w,.015);set(A.lock2.f,(2100+lv*17)/w,.015);set(A.lockT.f,(560+lv*6.5)*w,.015);set(A.lock.g,1.5*k,lk?.018:.05);set(A.lock2.g,1.1*k,lk?.018:.05);set(A.lockT.g,.035*k,lk?.02:.05)}
   const onK=!car.pit&&!sf&&Math.abs(car.lat)+.9>HWI[car.idx]&&Math.abs(KA[car.idx])>.003&&v>8;set(A.kerb.f,clamp(v/.55,20,160),.02);set(A.kerb.g,onK?.11:0,.02);
   set(A.scrape.g,wallT>0&&v>3?Math.min(.5,v/60):0,.03);if(shake>A.sh+.12){const J=shake;burst(.9*J,0,'lowpass',170,.8,.22);burst(.7*J,0,'bandpass',1500,.5,.16);burst(.35*J,.04,'bandpass',4200,.7,.3)}A.sh=shake;
   const ds=Math.abs(((car.idx-START_I+N+N/2)%N)-N/2)*DS;set(A.crowd.g,(ds<500?(1-ds/500)*(raceState==='lights'?.05:raceState==='done'?.11:.018):0)+(raceState==='done'?.02:0),.4);
@@ -3009,6 +3017,11 @@ const CLOUDS=new THREE.Group();scene.add(CLOUDS);
   let cx=0,cz=0;for(let i=0;i<N;i+=10){cx+=PX[i];cz+=PZ[i]}cx/=N/10;cz/=N/10;
   for(let k=0;k<46;k++){const m=new THREE.SpriteMaterial({map:tex[k%4],fog:false,depthWrite:false,transparent:true,opacity:.85,toneMapped:false}),s2=new THREE.Sprite(m),a=rnd()*6.283,d=1000+rnd()*1700,sc=280+rnd()*420;
     s2.position.set(cx+Math.cos(a)*d,330+rnd()*480+d*.05,cz+Math.sin(a)*d);s2.scale.set(sc,sc*.5,1);s2.renderOrder=-1;CLOUDS.add(s2)}}
+// mirage: far ahead, at a flat angle, hot tarmac reflects the sky in shimmering patches
+  if(ROADM){const pre=ROADM._obc||(Object.prototype.hasOwnProperty.call(ROADM,'onBeforeCompile')?ROADM.onBeforeCompile:null);ROADM.onBeforeCompile=s=>{if(pre)pre(s);Object.assign(s.uniforms,MIR);s.fragmentShader='uniform vec2 uMir;\n'+s.fragmentShader.replace('#include <tonemapping_fragment>',`if(uMir.x>0.){float mD=length(vViewPosition);if(mD>50.){vec3 mV=vViewPosition/mD;float mG=dot(mV,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec2 mP=(vec4(-vViewPosition,0.)*viewMatrix).xz+cameraPosition.xz;
+    float mN=sin(mP.x*.061+mP.y*.043+uMir.y*.5)+sin(mP.x*-.037+mP.y*.083-uMir.y*.7)+.6*sin((mP.x+mP.y)*.31+uMir.y*4.);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.75,2.,2.2),uMir.x*.85*(1.-smoothstep(.01,.04,mG))*smoothstep(55.,150.,mD)*smoothstep(-.8,1.1,mN));}}
+#include <tonemapping_fragment>`)}}
 // physical sky for day and sunset
 let SKY=null;const SUN=new THREE.Vector3(),envCache={};
 function skyFor(t){if(!THREE.Sky)return null;if(!SKY){SKY=new THREE.Sky();SKY.scale.setScalar(3500);scene.add(SKY)}const u=SKY.material.uniforms;
@@ -3061,24 +3074,35 @@ function todTick(){if(todNow!==(SET.tod||'night')+SET.gfx)applyTOD();if(dl.castS
 
 
 // film-style grade: contrast curve, saturation, split toning by time of day, vignette, lens fringing, grain, and radial blur at speed
-const GRADE={uniforms:{tDiffuse:{value:null},uT:{value:0},uSpd:{value:0},uSat:{value:1.12},uCon:{value:1.12},uSh:{value:new THREE.Vector3(.98,1,1.04)},uHi:{value:new THREE.Vector3(1.04,1.01,.96)},uVig:{value:.32},uCA:{value:.0016},uGr:{value:.025}},
+const GRADE={uniforms:{tDiffuse:{value:null},uT:{value:0},uSpd:{value:0},uSat:{value:1.12},uCon:{value:1.12},uSh:{value:new THREE.Vector3(.98,1,1.04)},uHi:{value:new THREE.Vector3(1.04,1.01,.96)},uVig:{value:.32},uCA:{value:.0016},uGr:{value:.025},uSun:{value:new THREE.Vector4(0,0,0,1.78)},uSunC:{value:new THREE.Vector3(1,.9,.7)},uHz:{value:new THREE.Vector3(0,.5,0)},tDepth:{value:null},uNF:{value:new THREE.Vector2(.2,4000)}},
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`uniform sampler2D tDiffuse;uniform float uT,uSpd,uSat,uCon,uVig,uCA,uGr;uniform vec3 uSh,uHi;varying vec2 vUv;
+  fragmentShader:`uniform sampler2D tDiffuse;uniform float uT,uSpd,uSat,uCon,uVig,uCA,uGr;uniform vec3 uSh,uHi,uSunC,uHz;uniform vec4 uSun;uniform sampler2D tDepth;uniform vec2 uNF;varying vec2 vUv;
+  float far(vec2 p){float z=texture2D(tDepth,p).r*2.-1.;return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x));}
+  float sky(vec2 p){return step(.99999,texture2D(tDepth,clamp(p,.002,.998)).r);}
   float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){vec2 c=vUv-.5;float r=length(c);
+    // heat haze: the air over the hot road shimmers in a thin band at the horizon
+    if(uHz.x>0.){float b=(vUv.y-uHz.y+.016)/.034;b=uHz.x*exp(-b*b);if(b>.00005){vec2 o=b*vec2(sin(vUv.y*260.+uHz.z*9.+sin(vUv.x*61.+uHz.z*2.)*2.2),.6*sin(vUv.x*190.+uHz.z*7.+vUv.y*300.));c+=o*smoothstep(180.,600.,min(far(vUv),far(vUv+o)));}}
     vec3 col=vec3(0.);float tw=0.;
-    if(uSpd<.02){col.r=texture2D(tDiffuse,.5+c*(1.+uCA*r*4.)).r;col.g=texture2D(tDiffuse,vUv).g;col.b=texture2D(tDiffuse,.5+c*(1.-uCA*r*4.)).b;tw=1.;}
+    if(uSpd<.02){col.r=texture2D(tDiffuse,.5+c*(1.+uCA*r*4.)).r;col.g=texture2D(tDiffuse,.5+c).g;col.b=texture2D(tDiffuse,.5+c*(1.-uCA*r*4.)).b;tw=1.;}
     else for(int i=0;i<8;i++){float f=float(i)/7.;vec2 o=c*(1.-uSpd*.024*f*smoothstep(.28,.72,r));float w=1.-f*.6;
       col.r+=texture2D(tDiffuse,.5+o*(1.+uCA*r*4.)).r*w;col.g+=texture2D(tDiffuse,.5+o).g*w;col.b+=texture2D(tDiffuse,.5+o*(1.-uCA*r*4.)).b*w;tw+=w;}
     col/=tw;
+    // sun glare: only when the sun itself can be seen (nothing in front of its place in the depth picture), stronger the nearer it is to the middle
+    if(uSun.z>0.){vec2 s=uSun.xy;float v=.2*(sky(s)+sky(s+vec2(.007,.012))+sky(s+vec2(-.007,.012))+sky(s+vec2(.007,-.012))+sky(s+vec2(-.007,-.012)));
+      if(v>0.){vec2 d=(vUv-s)*vec2(uSun.w,1.);float l=length(d),a=atan(d.y,d.x),ray=pow(.5+.5*cos(a*6.+.5),24.)*exp(-l*5.)+.5*pow(.5+.5*cos(a*14.+1.3),16.)*exp(-l*9.);
+        vec3 g=uSunC*(exp(-l*2.3)*.2+exp(-l*9.)*.5+ray*.42);for(int i=0;i<3;i++){float f=float(i);vec2 p=(vUv-(.5+(.5-s)*(.35+f*.55)))*vec2(uSun.w,1.);g+=mix(uSunC,vec3(.4,.8,1.),f*.4)*.045*(1.-smoothstep(.035+f*.02,.05+f*.022,length(p)));}
+        g*=v*uSun.z;col=1.-(1.-min(col,1.))*(1.-min(g,.92));}}
     float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,uSat);
     col=clamp((col-.5)*uCon+.5,0.,1.);col=col*col*(3.-2.*col)*.35+col*.65;
     l=dot(col,vec3(.2126,.7152,.0722));col*=mix(uSh,uHi,smoothstep(.15,.75,l));
     col*=1.-uVig*smoothstep(.35,.85,r*1.25);
     col+=(hash(vUv*1000.+uT)-.5)*uGr;
     gl_FragColor=vec4(col,1.);}`};
-let gradeP=null;
-function gradeTick(dt){if(!gradeP)return;const u=gradeP.uniforms,t=SET.tod||'night';u.uT.value=(u.uT.value+dt*7.3)%100;
+let gradeP=null;const _sv=new THREE.Vector3();
+function gradeTick(dt){MIR.uMir.value.x=(SET.tod||'night')==='day'?(DESERT?1:.7):0;MIR.uMir.value.y=(MIR.uMir.value.y+Math.max(0,dt))%1000;WATT.value=(WATT.value+Math.max(0,dt))%4000;if(!gradeP)return;const u=gradeP.uniforms,t=SET.tod||'night';u.uT.value=(u.uT.value+dt*7.3)%100;
+  {camera.updateMatrixWorld();camera.matrixWorldInverse.copy(camera.matrixWorld).invert();const inT=INTUN[car.idx]&&state==='play';let s=0;if(t!=='night'&&!inT){_sv.copy(SUN).multiplyScalar(900).add(camera.position).applyMatrix4(camera.matrixWorldInverse);if(_sv.z<0){_sv.applyMatrix4(camera.projectionMatrix);const x=_sv.x*.5+.5,y=_sv.y*.5+.5,o=Math.max(-x,x-1,-y,y-1,0);s=(1-clamp(o/.02,0,1))*(t==='sunset'?1:.75);u.uSun.value.set(x,y,s,W/H)}}u.uSun.value.z=s;if(t==='sunset')u.uSunC.value.set(1,.74,.46);else u.uSunC.value.set(1,.95,.84);
+    camera.getWorldDirection(_sv);_sv.y=0;_sv.normalize().multiplyScalar(900).add(camera.position).project(camera);u.uHz.value.set(t==='day'?(DESERT?.0008:.0005):0,_sv.y*.5+.5,u.uT.value);if(composer)u.tDepth.value=composer.readBuffer.depthTexture;u.uNF.value.set(camera.near,camera.far)}
   const sp=state==='play'&&SET.cam!=='tv'?Math.max(0,(car.v-45)/50):0;u.uSpd.value+=(Math.min(1,sp)-u.uSpd.value)*Math.min(1,dt*3);
   if(t==='day'){u.uSat.value=1.1;u.uCon.value=1.07;u.uSh.value.set(.96,1,1.06);u.uHi.value.set(1.05,1.01,.95)}
   else if(t==='sunset'){u.uSat.value=1.08;u.uCon.value=1.1;u.uSh.value.set(.94,.96,1.08);u.uHi.value.set(1.08,1,.9)}
@@ -3087,7 +3111,7 @@ function gradeTick(dt){if(!gradeP)return;const u=gradeP.uniforms,t=SET.tod||'nig
 let composer=null,bloomP=null,fxaaP=null,gfxQ='';
 function gfxPR(){return SET.gfx==='perf'?1:SET.gfx==='bal'?Math.min(1.5,devicePixelRatio||1):Math.min(2,devicePixelRatio||1)}
 function applyGfx(){const q=SET.gfx||'bal';R3.setPixelRatio(gfxPR());R3.setSize(W,H,false);
-  if(q==='perf'||!THREE.EffectComposer){composer=null}else{try{if(!composer){composer=new THREE.EffectComposer(R3);composer.addPass(new THREE.RenderPass(scene,camera));bloomP=new THREE.UnrealBloomPass(new THREE.Vector2(W,H),.5,.4,.86);composer.addPass(bloomP);gradeP=new THREE.ShaderPass(GRADE);composer.addPass(gradeP);fxaaP=new THREE.ShaderPass(THREE.FXAAShader);composer.addPass(fxaaP)}
+  if(q==='perf'||!THREE.EffectComposer){composer=null}else{try{if(!composer){composer=new THREE.EffectComposer(R3);if(R3.capabilities.isWebGL2)for(const rt of[composer.renderTarget1,composer.renderTarget2]){rt.depthTexture=new THREE.DepthTexture(rt.width,rt.height,THREE.UnsignedIntType);rt.depthBuffer=true}composer.addPass(new THREE.RenderPass(scene,camera));bloomP=new THREE.UnrealBloomPass(new THREE.Vector2(W,H),.5,.4,.86);composer.addPass(bloomP);gradeP=new THREE.ShaderPass(GRADE);composer.addPass(gradeP);fxaaP=new THREE.ShaderPass(THREE.FXAAShader);composer.addPass(fxaaP)}
     bloomP.strength=q==='ultra'?.5:.38;bloomP.radius=q==='ultra'?.5:.35;composer.setPixelRatio(q==='ultra'?gfxPR():1);composer.setSize(W,H);fxaaP.enabled=q==='ultra';const pr=q==='ultra'?gfxPR():1;fxaaP.material.uniforms.resolution.value.set(1/(W*pr),1/(H*pr))}catch(e){console.warn('gfx fail',e&&e.message);composer=null}}
 
   gfxQ=q}

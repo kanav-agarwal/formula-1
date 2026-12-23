@@ -15,7 +15,7 @@ JS=r"""async scene=>{const ev=window.__t.ev,SR=44100,D={lap:22,flyby:8,race:24,r
  if(scene==='flyby')ev("ai[0].gone=false;ai[0].out=false;ai[0].pit=null;PITCAM=true;window.__h=HD[car.idx];car.out=true;car.v=0;thrK=0");
  const tick=t=>{ev("time+=1/60");
   if(scene==='lap'||scene==='radio'){let thr=1,brk=0;const c=window.__t.car;if(scene==='lap'){if(t<1.5){thr=0}else if(t<12){thr=1}else if(t<14.2){thr=0;brk=1}else if(t<16.5){thr=.35}else thr=1}
-    if(t>1.5||scene==='radio'){const v=scene==='radio'&&t<.05?55:c.v;c.v=Math.max(22,v+(brk?-38:thr>.9?(v<40?13:13*(1-Math.pow(v/97,2))):0)*H)}else c.v=0;ev(`thrK=${thr};brakeK=${brk}`);
+    if(t>1.5||scene==='radio'){const v=scene==='radio'&&t<.05?55:c.v;c.v=Math.max(22,v+(brk?-38:thr>.9?(v<40?13:13*(1-Math.pow(v/97,2))):0)*H)}else c.v=0;ev(`thrK=${thr};brakeK=${brk};car.lk=${scene==="lap"&&t>12.5&&t<13.4?.2:0}`);
     if(scene==='radio'){ev(`audio.talkTo=1e9;if(${t}>2&&!window.__r){window.__r=1;radioBeep2=0;}`.replace('radioBeep2=0;','radioBeep();radioNet(true)'));if(t>6&&!window.__q){window.__q=1;ev("radioNet(false)")}}}
   if(scene==='flyby')ev(`(()=>{const c=ai[0],h=window.__h,d=-300+${t}*83,L=camera.position;c.h=h;c.v=83;c.gear=8;c.x=L.x+Math.cos(h)*d-Math.sin(h)*6;c.z=L.z+Math.sin(h)*d+Math.cos(h)*6})()`);
   if(scene==='race')ev("P.gas=1;(()=>{const c=car,la=Math.round((8+c.v*0.55)/2),j=(c.idx+la)%N,d=Math.atan2(PZ[j]-c.z,PX[j]-c.x);let e=d-c.h;while(e>Math.PI)e-=2*Math.PI;while(e<-Math.PI)e+=2*Math.PI;P.wheel=clamp(e*6,-1,1)})();step(1/120);step(1/120);timing(1/60);sync(1/60,time)");
@@ -35,7 +35,7 @@ def spec(x,sr,path,log):
     im.save(path)
 async def main(sc):
     async with async_playwright() as p:
-        b=await p.chromium.launch(args=ARGS)
+        b=await p.chromium.launch(args=["--use-angle=d3d11","--enable-gpu","--ignore-gpu-blocklist"])
         for s in sc:
             pg=await newpage(b,page='dbg_drive.html');await setup(pg,1500,assist='full',sound=True,ai=True,aiN=19,gridN=19,voice=False,eng=False,start='grid')
             await pg.evaluate("document.querySelector('[data-go=race]').click()");await pg.wait_for_timeout(300);await pg.evaluate("document.querySelector('[data-start=race]').click()");await pg.wait_for_timeout(1500)
