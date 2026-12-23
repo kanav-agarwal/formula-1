@@ -52,7 +52,7 @@ for f in sorted(glob.glob(sys.argv[1]+'/*.txt')):
     b=[min(x[i] for v in q.values() for x in v if len(x)>i) for i in range(3)];p=re.search(r'POLE POSITION LAP.*?(\d:\d\d\.\d{3})',t,re.S).group(1)
     Q[k]=(p,first,{a:round((min(x[-1]/b[len(x)-1] for x in v if len(x)==max(map(len,v)))-1)*100,2) for a,v in q.items()})
 # cornering grip scale from tests/agent_drive/tgrip.py (a perfect simulated lap = the real pole), capped at 1.45
-GS={'au-1953': 1.45, 'cn-2004': 1.212, 'jp-1962': 1.302, 'us-2022': 1.12, 'ca-1978': 1.202, 'mc-1929': 1.234, 'es-1991': 1.151, 'at-1969': 1.334, 'gb-1948': 1.399, 'be-1925': 1.162, 'hu-1986': 1.326, 'nl-1948': 1.331, 'it-1922': 1.288, 'es-2026': 1.45, 'az-2016': 1.45, 'sg-2008': 1.435, 'us-2012': 1.45, 'mx-1962': 1.404, 'br-1940': 1.15, 'us-2023': 1.185, 'qa-2004': 1.369, 'ae-2009': 1.45, 'bh-2002': 0.6}
+GS={'au-1953': 1.45, 'cn-2004': 1.212, 'jp-1962': 1.302, 'us-2022': 1.12, 'ca-1978': 1.202, 'mc-1929': 1.234, 'es-1991': 1.151, 'at-1969': 1.334, 'gb-1948': 1.399, 'be-1925': 1.162, 'hu-1986': 1.326, 'nl-1948': 1.312, 'it-1922': 1.288, 'es-2026': 1.45, 'az-2016': 1.45, 'sg-2008': 1.435, 'us-2012': 1.45, 'mx-1962': 1.404, 'br-1940': 1.15, 'us-2023': 1.185, 'qa-2004': 1.369, 'ae-2009': 1.45, 'bh-2002': 0.6}
 out={}
 for k,(L,s1,s2,det,act,trap,sm,pit,tl) in D.items():
     T=TR[k];f=T['len']/L;tn={l:x*T['len'] for x,l in (T.get('tn') or [])}
