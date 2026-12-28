@@ -16,9 +16,11 @@ ENVLOADER=open(R+'/envdata.js').read().replace("'env/'+id+'.js'","'env/'+id+'.js
 import json
 ver=time.strftime('%Y%m%d%H%M%S')
 def build(pwa):
-    s=src.replace(fontlinks,'<style>'+ff+'</style>'+('\n<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#07081a">' if pwa else ''))
+    s=src.replace(fontlinks,'<style>'+ff+'</style>'+('\n<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-f1-192.png"><link rel="apple-touch-icon" href="apple-touch-icon-f1.png"><meta name="theme-color" content="#07081a">' if pwa else ''))
     a='<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>';assert a in s
     s=s.replace(a,'<script>'+three+'</script>')
+    a='src="title.webp"';assert s.count(a)==1  # the picture on the title screen
+    s=s.replace(a,'src="data:image/webp;base64,%s"'%base64.b64encode(open(R+'/title.webp','rb').read()).decode())
     a='<script src="postfx.js"></script>';assert a in s
     s=s.replace(a,'<script>'+postfx+'</script>')
     a='<script src="gfx.js"></script>';assert a in s
@@ -67,7 +69,7 @@ ENVURLS=['./env/%s.js?v=%s'%(k,v) for k,v in ENVH.items()]
 open(R+'/dist/sw.js','w').write("""// offline cache: opening the game fetches the newest version; the saved copy is used offline or when the network takes over 4 s.
 // Circuit surroundings (env/*.js, several MB) live in their own cache that survives game updates; each file is versioned by
 // content hash, downloaded in the background after install, and only re-downloaded when it changes.
-const C='vegas-f1-%s',E='f1-env',FILES=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'],ENV=%s;
+const C='vegas-f1-%s',E='f1-env',FILES=['./','./index.html','./manifest.webmanifest','./icon-f1-192.png','./icon-f1-512.png','./apple-touch-icon-f1.png'],ENV=%s;
 const envFill=()=>caches.open(E).then(async c=>{const want=new Set(ENV.map(u=>new URL(u,self.registration.scope).href));
   for(const k of await c.keys())if(!want.has(k.url))await c.delete(k);
   for(const u of ENV){if(await c.match(u))continue;try{const r=await fetch(u);if(r.ok)await c.put(u,r)}catch(e){}}});
@@ -82,18 +84,9 @@ self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new
     const net=fetch(e.request).then(r=>{if(r&&r.ok)c.put(key,r.clone());return r}).catch(()=>null);
     return hit||(await net)||new Response('Offline',{status:503})}))});
 """%(ver,json.dumps(ENVURLS)))
-open(R+'/dist/manifest.webmanifest','w').write('''{"name":"Grand Prix 26","short_name":"Grand Prix 26","start_url":"./","scope":"./","display":"fullscreen","orientation":"landscape","background_color":"#07081a","theme_color":"#07081a",
-"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}''')
-from PIL import Image,ImageDraw,ImageFont
-for n in (192,512):
-    im=Image.new('RGB',(n,n),'#07081a');d=ImageDraw.Draw(im)
-    for y in range(n):
-        t=y/n;d.line([(0,y),(n,y)],fill=(int(7+40*t),int(8+10*t),int(26+50*t)))
-    k=n/512
-    d.polygon([(150*k,380*k),(250*k,120*k),(300*k,120*k),(200*k,380*k)],fill='#ff2e88')
-    d.polygon([(230*k,380*k),(330*k,120*k),(360*k,120*k),(260*k,380*k)],fill='#b26bff')
-    try:f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',int(84*k))
-    except Exception:f=ImageFont.load_default()
-    d.text((n/2,430*k),'VEGAS GP',font=f,fill='#f4f2ff',anchor='mm')
-    im.save(f'{R}/dist/icon-{n}.png')
+open(R+'/dist/manifest.webmanifest','w').write('''{"name":"Grand Prix 26","short_name":"F1","start_url":"./","scope":"./","display":"fullscreen","orientation":"landscape","background_color":"#07081a","theme_color":"#07081a",
+"icons":[{"src":"icon-f1-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"icon-f1-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}''')
+# the icons are finished pictures (tools/make_icons.py draws them). Phones keep icons for a long time: give a new design new file names
+for f in glob.glob(R+'/dist/*icon*.png'):os.remove(f)
+for f in glob.glob(R+'/icons/*.png'):shutil.copy(f,R+'/dist/')
 print({f:os.path.getsize(R+'/dist/'+f) for f in os.listdir(R+'/dist') if os.path.isfile(R+'/dist/'+f)},len(ENVH),'circuit surroundings in dist/env')
