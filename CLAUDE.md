@@ -194,14 +194,9 @@ Headless Chrome with SwiftShader:
 - Pit lane positions, garage order, limit lines and track heights: car positions from OpenF1 (2025 and 2026 race sessions).
 
 ## Open work (most wanted first)
-0. **Asked for by the owner on 2026-12-21.** Rain and spray: done (2026-12-28), see `weather:`. Buildings not started (wait for their go-ahead):
-   - Better buildings: they still look plain next to F1 26 (see items 1 and 5 below for what is left).
-   - Added by the owner on 2026-12-22, for later:
-     - Pit lane: done (2026-12-22): steering it yourself, your own view, cars clear of the crew's legs, furnished garages.
-     - Best-overtake clip and loading screen: done (2026-12-22).
+0. **Asked for by the owner on 2026-12-21:** done (2026-12-28): rain and spray, random weather, better buildings (facades, shapes, suites, landmarks). Buildings left: Montreal's two landmarks are mostly hidden by trees; the Suzuka wheel, Melbourne towers and Las Vegas hotels are placed from memory; roofs, balconies and landmarks not yet judged on a real phone.
 1. **Surroundings polish.** Real OpenStreetMap surroundings are live for 23 circuits (Las Vegas keeps its hand-made Strip). Left to do, from the visual audit:
-   - Split building geometry into tiles so frustum culling works (Monaco/Baku/Singapore are ~550k triangles on Performance).
-   - Pitched roofs and OSM building colours.
+   - OSM building colours (few buildings have them).
 2. **Car model.** Rebuilt (see `makeCar`). Left: a closer look at phones, cockpit view and each livery.
    - **Real 2026 liveries: done.** `LIV26` gives each team its launch colour layout (layout number + four colours, painted per pixel in `liveryMat`, one branch per team; finish in `FINISH`), from the 2026 launch coverage. No logos. Pictures: `tests/agent_drive/tcars.py` -> `shots/cars_sheet.png`. Team body shapes: `SHAPE` table above `carParts` (nose width/lift/length, sidepod inlet position/size, downwash, undercut, tail kick, Mercedes louvres), from 2026 launch and testing analysis; pictures with `tcars.py gb-1948 shape` -> `shots/shape_sheet.png`. Not modelled: McLaren's ~10 cm shorter wheelbase (HUB is shared with the physics).
    - **Driver's-eye cockpit: done** (rebuilt from real helmet-camera footage). `cockRig()` is built the first time the cockpit camera is used: a monocoque with a real opening (`TT`/`WT` height and width tables, `zr` the opening), painted lip, padding, dark walls, legs; the wheel (`WBTN` controls and labels, `wheelFace` paints its front, screen drawn in `cockTick`, shift and flag lights); hands and sleeves made with `limb` and posed by `poseArms`; live mirrors (`MIRRT`, every other frame, off on Performance). The player's own driver and closed monocoque (`userData.drv`, sets `D` and `MC` in `carParts`) are hidden there. The eyes sit at x .3, y .905, look about 8 degrees down and turn toward the corner ahead (`HEAD.yaw`). The big speed panel and steering bar are left out in this view (`CKP` in `hud`). The owner wants the road clear: keep the wheel below the crest of the opening and the halo post slim (real: 50 mm hoop, 16-20 mm post; ours is 36 mm and 13 mm because the eyes sit closer to it). Test: `tests/agent_drive/tcockpit.py id secs...` (env `VP=1600x900 DRV=LEC TOD=night TAG=x`).
