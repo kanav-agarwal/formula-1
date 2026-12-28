@@ -73,7 +73,7 @@ function render(T){U.rfOn.value=0;if(!on)return;const q=Q[X.q()];if(!q){return}
   if(!RT){RT=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:true,stencilBuffer:false});U.rfT.value=RT.texture}
   else if(RT.width!==w||RT.height!==h)RT.setSize(w,h);
   C2=C2||new THREE.PerspectiveCamera();C2.position.copy(camera.position);C2.quaternion.copy(camera.quaternion);C2.scale.copy(camera.scale);C2.fov=camera.fov;C2.aspect=camera.aspect;C2.zoom=camera.zoom;C2.near=camera.near;C2.far=Math.min(camera.far,q[1]);if(camera.view)C2.view=Object.assign({},camera.view);else C2.view=null;C2.layers.mask=camera.layers.mask;C2.updateProjectionMatrix();
-  for(const k of[0,4,5,8,9])C2.projectionMatrix.elements[k]=camera.projectionMatrix.elements[k];C2.projectionMatrix.elements[1]=MARK;C2.projectionMatrixInverse.copy(C2.projectionMatrix).invert();C2.updateMatrixWorld();
+  for(const k of[0,4,5,8,9])C2.projectionMatrix.elements[k]=camera.projectionMatrix.elements[k];C2.projectionMatrix.elements[1]=X.onBridge()?MARK*2:MARK;C2.projectionMatrixInverse.copy(C2.projectionMatrix).invert();C2.updateMatrixWorld();
   if(scan--<=0){scan=60;HID=[];scene.traverse(o=>{if((o.isMesh||o.isPoints||o.isLine)&&hidden(o))HID.push(o)})}
   const off=[],hide=o=>{if(o&&o.visible){o.visible=false;off.push(o)}};for(const o of HID)hide(o);for(const o of X.skip())hide(o);
   const FP=THREE.Frustum.prototype,had=FP.intersectsObject,bg=scene.background,sa=Rn.shadowMap.autoUpdate,ac=Rn.autoClear,al=Rn.getClearAlpha(),lift=X.bridge();col0.copy(Rn.getClearColor(col0));

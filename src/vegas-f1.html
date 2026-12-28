@@ -621,7 +621,7 @@ float hzL(vec3 p){${BRG?'if(p.y>500.)return '+(BRG.h-1000).toFixed(3)+';':''}ret
 if(ELV){
   const hz=(m,s)=>{if(m.userData&&m.userData.noHZ)return;let v=s.vertexShader;if(m.isShaderMaterial&&v.includes('vWorldDirection = transformDirection'))return;/* the night sky is not on the ground */const P='#include <project_vertex>',SP='vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );';if(!v.includes(P)&&!v.includes(SP))return;
     const A=!!(m.defines&&'HZA'in m.defines),at=A?'hzH((modelMatrix*vec4(hzA.x,0.,hzA.y,1.)).xz)':null;Object.assign(s.uniforms,HZU);v=HZGL+(A?'attribute vec2 hzA;\n':'')+v;
-    v=v.replace(P,P+'\n{vec4 hzW=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nhzW=instanceMatrix*hzW;\n#endif\nhzW=modelMatrix*hzW;float hzU='+(at||'hzL(hzW.xyz)')+';hzW.y=rfY(hzW.y)+hzU;mvPosition=viewMatrix*hzW;gl_Position=projectionMatrix*mvPosition;}');
+    v=v.replace(P,P+'\n{vec4 hzW=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nhzW=instanceMatrix*hzW;\n#endif\nhzW=modelMatrix*hzW;float hzU='+(at||'hzL(hzW.xyz)')+';hzW.y='+(BRG?'(projectionMatrix[0][1]>1.5e-7&&hzW.y<500.&&distance(hzW.xz,vec2('+PX[BRG.U].toFixed(1)+','+PZ[BRG.U].toFixed(1)+'))<70.?0.:rfY(hzW.y))':'rfY(hzW.y)')+'+hzU;/* seen from the bridge, the road under it is not reflected in the deck */mvPosition=viewMatrix*hzW;gl_Position=projectionMatrix*mvPosition;}');
     v=v.replace(SP,'vec4 hzC=modelMatrix*vec4(0.,0.,0.,1.);float hzU=hzL(hzC.xyz);hzC.y=rfY(hzC.y)+hzU;vec4 mvPosition=viewMatrix*hzC;');
     v=v.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n#if defined( USE_ENVMAP ) || defined( DISTANCE ) || defined ( USE_SHADOWMAP )\nworldPosition.y+='+(at||'hzL(worldPosition.xyz)')+';\n#endif');
     // normals lean with the slope (lighting of hillsides)
@@ -824,7 +824,7 @@ if(BRG){const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,rou
   const at=(s,v)=>{const f=s/DS,k=Math.floor(f),i=(BRG.U+k+N)%N,j=(i+1)%N,q=f-k,h=HD[i]+angDiff(HD[j],HD[i])*q;return[PX[i]+(PX[j]-PX[i])*q-Math.sin(h)*v,PZ[i]+(PZ[j]-PZ[i])*q+Math.cos(h)*v]},
     sg=Math.sign(brW(...at(10,0))),// along the upper road until it is w metres across the lower one
     sAt=(w,v)=>{let a=-60,b=60;for(let k=0;k<26;k++){const m=(a+b)/2;if(brW(...at(m,v))*sg<w)a=m;else b=m}return(a+b)/2};
-  const add=(P,U,m)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.computeVertexNormals();const o=new THREE.Mesh(g,m);o.castShadow=o.receiveShadow=true;scene.add(o)},
+  const add=(P,U,m)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.computeVertexNormals();const o=new THREE.Mesh(g,m);o.castShadow=o.receiveShadow=true;o.userData.noRefl=true;/* or the deck covers the reflections on it */scene.add(o)},
     quad=(P,U,a,b,c,d,u,v)=>{P.push(...a,...b,...c,...a,...c,...d);U.push(0,0,u,0,u,v,0,0,u,v,0,v)},p3=(s,v,y)=>{const q=at(s,v);return[q[0],H0+y,q[1]]};
   let P=[],U=[];{const n=10;for(let k=0;k<n;k++){const v0=-V+2*V*k/n,v1=-V+2*V*(k+1)/n;quad(P,U,p3(sAt(-AB,v0),v0,-1.05),p3(sAt(AB,v0),v0,-1.05),p3(sAt(AB,v1),v1,-1.05),p3(sAt(-AB,v1),v1,-1.05),1,2)}}add(P,U,dark);
   // girders under the deck
@@ -3253,7 +3253,7 @@ function applyGfx(){const q=SET.gfx||'bal',was=composer;R3.setPixelRatio(gfxPR()
   // with the pipeline the frame stays in linear HDR until its last step; without it each material does its own tone mapping
   const tm=composer?THREE.NoToneMapping:THREE.ACESFilmicToneMapping;if(R3.toneMapping!==tm){R3.toneMapping=tm;scene.traverse(o=>{if(o.material)for(const m of[].concat(o.material))m.needsUpdate=true})}
   gfxQ=q}
-if(window.REFL)REFL.init(R3,{scene,camera,N,DS,line:i=>RLO[i],half:i=>HWI[i],cover:i=>INTUN[i],bridge:()=>BRG?BRG.h-1000:null,Hs:(x,z)=>Hs(x,z),q:reflQ,wet:()=>SET.wx==='wet',skip:()=>[SKY,OVC,CLOUDS,STARS,carM.userData.rig]});
+if(window.REFL)REFL.init(R3,{scene,camera,N,DS,line:i=>RLO[i],half:i=>HWI[i],cover:i=>INTUN[i],bridge:()=>BRG?BRG.h-1000:null,onBridge:()=>car.py>500,Hs:(x,z)=>Hs(x,z),q:reflQ,wet:()=>SET.wx==='wet',skip:()=>[SKY,OVC,CLOUDS,STARS,carM.userData.rig]});
 // sparks from the titanium skid blocks, the Vegas trademark
 const SPK=500,spP=new Float32Array(SPK*3),spC=new Float32Array(SPK*3),spV=new Float32Array(SPK*3),spL=new Float32Array(SPK);let spI=0;
 const spG=new THREE.BufferGeometry();spG.setAttribute('position',new THREE.BufferAttribute(spP,3));spG.setAttribute('color',new THREE.BufferAttribute(spC,3));
