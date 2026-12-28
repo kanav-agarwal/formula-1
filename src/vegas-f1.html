@@ -1350,9 +1350,10 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
   lct.needsUpdate=true;
   fillA();
   // each layer is cut into 600 m squares (whole buildings, by their anchor), so what is out of sight is not drawn
-  const TILES=[];GEO.forEach((G2,i)=>{const M=new Map();for(let t=0;t<G2.p.length/9;t++){const k=Math.floor(G2.a[t*6]/600)+','+Math.floor(G2.a[t*6+1]/600);let o=M.get(k);if(!o)M.set(k,o={p:[],u:[],c:[],a:[],i});for(let q=0;q<9;q++){o.p.push(G2.p[t*9+q]);o.c.push(G2.c[t*9+q])}for(let q=0;q<6;q++){o.u.push(G2.u[t*6+q]);o.a.push(G2.a[t*6+q])}}TILES.push(...M.values())});
-  TILES.forEach(G2=>{const i=G2.i;const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(G2.p,3));bg.setAttribute('uv',new THREE.Float32BufferAttribute(G2.u,2));bg.setAttribute('color',new THREE.Float32BufferAttribute(G2.c,3));bg.computeVertexNormals();
-    if(HZON){bg.setAttribute('hzA',new THREE.Float32BufferAttribute(G2.a,2));MATS[i].defines=Object.assign({},MATS[i].defines,{HZA:''})}
+  const TILES=[];GEO.forEach((G2,i)=>{const n=G2.p.length/9,M=new Map(),id=new Uint16Array(n),L=[];for(let t=0;t<n;t++){const k=Math.floor(G2.a[t*6]/600)*4096+Math.floor(G2.a[t*6+1]/600);let o=M.get(k);if(o===undefined){M.set(k,o=L.length);L.push(0)}id[t]=o;L[o]++}
+    const O=L.map(m=>({p:new Float32Array(m*9),u:new Float32Array(m*6),c:new Float32Array(m*9),a:new Float32Array(m*6),i,n:0}));for(let t=0;t<n;t++){const o=O[id[t]],m=o.n++;for(let q=0;q<9;q++){o.p[m*9+q]=G2.p[t*9+q];o.c[m*9+q]=G2.c[t*9+q]}for(let q=0;q<6;q++){o.u[m*6+q]=G2.u[t*6+q];o.a[m*6+q]=G2.a[t*6+q]}}G2.p=G2.u=G2.c=G2.a=null;TILES.push(...O)});
+  TILES.forEach(G2=>{const i=G2.i;const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(G2.p,3));bg.setAttribute('uv',new THREE.BufferAttribute(G2.u,2));bg.setAttribute('color',new THREE.BufferAttribute(G2.c,3));bg.computeVertexNormals();
+    if(HZON){bg.setAttribute('hzA',new THREE.BufferAttribute(G2.a,2));MATS[i].defines=Object.assign({},MATS[i].defines,{HZA:''})}
     // walls know which building they belong to (dice for its looks) and how high its top is
     if(FACR&&MATS[i].userData.fac){const T=new Map(),A=G2.a,P=G2.p,n=P.length/3,S=new Float32Array(n*2);const K=v=>A[2*v]*7919+A[2*v+1];for(let v=0;v<n;v++){const k=K(v),t=T.get(k);if(!(t>=P[3*v+1]))T.set(k,P[3*v+1])}
       for(let v=0;v<n;v++){const k=K(v),h=Math.sin(k*.0127)*43758.5453;S[2*v]=Math.floor((h-Math.floor(h))*256)/255;S[2*v+1]=T.get(k)}bg.setAttribute('aS',new THREE.BufferAttribute(S,2))}
@@ -1368,7 +1369,7 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
       for(const r of E.g){const b=bbox(r),n=Math.round(area(r)*dg);for(let t=0,got=0;got<n&&t<n*4;t++){const x=b[0]+rnd()*(b[1]-b[0]),y=b[2]+rnd()*(b[3]-b[2]);if(!inside(r,x,y)||inWater(x,y))continue;const X=gx(x),Z=gz(y);if(nearWall(X,Z,8))continue;T.push([X,Z]);got++}}}
     // the trees that line the real track: rows just behind the wall, which the map mostly leaves out
     const inB=(x,z)=>{for(const b of ENVB){if(!b[3]||(b[0]-x)**2+(b[1]-z)**2>b[2]*b[2])continue;const p=b[3];let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i][1]>z)!==(p[j][1]>z)&&x<(p[j][0]-p[i][0])*(z-p[i][1])/(p[j][1]-p[i][1])+p[i][0])c=!c;if(c)return true}return false};
-    const row=(gapM,o0,o1,cr,f)=>{for(const s of[1,-1])for(let m=rnd()*gapM;m<N*DS;m+=gapM*(.55+rnd()*.9)){const i=Math.floor(m/DS)%N;if(XING[i]||pitOn(i,s)||i>N-190&&s===-PS||i<20||VIBE.hill&&i*DS>1465&&i*DS<1900)continue;const m0=Math.max(o0,5.6*cr-RUNO),o=s*((s>0?WR_:WL_)[i]+m0+Math.pow(rnd(),1.4)*Math.max(2,o1-m0)),X=PX[i]-Math.sin(HD[i])*o,Z=PZ[i]+Math.cos(HD[i])*o;
+    const row=(gapM,o0,o1,cr,f)=>{for(const s of[1,-1])for(let m=rnd()*gapM;m<N*DS;m+=gapM*(.55+rnd()*.9)){const i=Math.floor(m/DS)%N;if(XING[i]||pitOn(i,s)||i>N-190&&s===-PS||i<20||VIBE.hill&&i*DS>1465&&i*DS<1900)continue;const m0=Math.max(o0,5.6*cr-RUNO+.6),o=s*((s>0?WR_:WL_)[i]+m0+Math.pow(rnd(),1.4)*Math.max(2,o1-m0)),X=PX[i]-Math.sin(HD[i])*o,Z=PZ[i]+Math.cos(HD[i])*o;
         if(nearWall(X,Z,m0-.4)||onPitRoad(X,Z,10)||inWater(X/S,-Z/S)||inB(X,Z))continue;f(X,Z)}};
     if(VIBE.tl){const q=VIBE.tl;row(q[0],q[1],q[2],q[3]*1.25,(X,Z)=>T.push([X,Z,0,q[3]*(.75+rnd()*.5),rnd()<q[4]?1:0]))}if(VIBE.palm)row(VIBE.palm,2,12,0,(X,Z)=>T.push([X,Z,1]));
     // phones (Performance graphics): keep the trees nearest the track
