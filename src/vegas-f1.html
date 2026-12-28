@@ -3363,7 +3363,8 @@ if(PALMS){const bark=cnv(64,256,(g,w,h)=>{g.fillStyle='#6b5a46';g.fillRect(0,0,w
 // woodland around permanent and park circuits: broadleaf trees, with pines in the hills (Spa, Spielberg, Suzuka)
 if(ENVTREES||!PALMS&&!STREET||TRK.id==='es-2026'){const pine=['be-1925','at-1969','jp-1962'].includes(TRK.id),n=TRK.id==='es-2026'?120:['be-1925','it-1922','ca-1978','at-1969','au-1953'].includes(TRK.id)?1300:650,P=[];let t=0;
   const inStand=(i,sd,o)=>STANDS.some(([a,b,s2,d])=>s2===sd&&((i-a+N)%N)<(b-a)+20&&o<d+10)||(i>N-230||i<60)&&o<WALL+45;
-  if(ENVTREES){for(const q of ENVTREES)if(!(PALMS&&q[2]===1)&&!onPitRoad(q[0],q[1],7))if(!inTS(q[0],q[1]))P.push([q[0],q[1],q[3]||.7+rnd()*.7,q[4]!=null?q[4]===1:rnd()<(pine?.7:.15)])}
+  if(ENVTREES){for(const q of ENVTREES)if(!(PALMS&&q[2]===1)&&!onPitRoad(q[0],q[1],7))if(!inTS(q[0],q[1]))P.push([q[0],q[1],q[3]||.7+rnd()*.7,q[4]!=null?q[4]===1:rnd()<(pine?.7:.15)])
+    /* a crown (up to 7 m from the trunk per unit of size) must not reach over the road: smaller tree where there is no room */for(const p of P)while(p[2]>.35&&nearTrack(p[0],p[1],HW+7*p[2]+.3))p[2]*=.88}
   else while(P.length<n&&t<n*12){t++;const i=(rnd()*N)|0,sd=rnd()<.5?1:-1,o=(sd>0?WR_[i]:WL_[i])+7+Math.pow(rnd(),1.6)*160;if(inStand(i,sd,o))continue;const x=PX[i]-Math.sin(HD[i])*sd*o,z=PZ[i]+Math.cos(HD[i])*sd*o;if(nearWall(x,z,6))continue;P.push([x,z,.7+rnd()*.7,rnd()<(pine?.7:.15)])}
   const barkT=cnv(64,256,(q,w,h)=>{q.fillStyle='#4e3f31';q.fillRect(0,0,w,h);for(let k=0;k<900;k++){const c=50+rnd()*50|0;q.fillStyle='rgba('+c+','+(c-8)+','+(c-18)+',.6)';q.fillRect(rnd()*w,rnd()*h,1+rnd()*2,4+rnd()*14)}});barkT.wrapS=barkT.wrapT=THREE.RepeatWrapping;
   // Near trees (within ~75 m of the track) get a full crown: leafy sprays over a lobed shape round a dark core, drooping bough skirts for pines. Far ones use a light version.
