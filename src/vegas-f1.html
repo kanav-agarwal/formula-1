@@ -315,6 +315,7 @@ button.me{appearance:none;color:var(--paper);cursor:pointer;text-align:left}.me 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="postfx.js"></script>
 <script src="gfx.js"></script>
+<script src="vol.js"></script>
 <script src="texb64.js"></script>
 <script src="tracks.js"></script>
 <script src="fia.js"></script>
@@ -697,7 +698,7 @@ const GARF=BOXO+2.56,GARH=3.5,GARS=[...QB].map((bx,k)=>{let g=99;for(const o of 
 const WOP=[new Uint8Array(N),new Uint8Array(N)];for(let i=0;i<N;i++)for(const sd of[-1,1]){if(PIT.T[sd===PS?0:1].w[i]>0)continue;/* the pit wall itself stays */const w=sd>0?WR_[i]:WL_[i],x=PX[i]-Math.sin(HD[i])*sd*w,z=PZ[i]+Math.cos(HD[i])*sd*w;
   for(let q=0;q<QN;q++){if(QV[q]<-.5)continue;const dx=QX[q]-x,dz=QZ[q]-z;if(dx*dx+dz*dz<(HWP+.5)**2){for(let k=-1;k<=1;k++)WOP[sd>0?1:0][(i+k+N)%N]=1;break}}}
 const TSTL=[],inTS=(x,z)=>TSTL.some(q=>(q[0]-x)**2+(q[1]-z)**2<(q[2]+1.5)**2),rn2=k=>{const x=Math.sin(k*91.7+3.1)*24634.6345;return x-Math.floor(x)};// temporary stands: [x, z, radius] pieces
-const XR=BRG?new Uint8Array(N):XING;/* with a bridge the road, walls and lines run on as usual; XING then only keeps loose objects away */const noWall=i=>XR[i]===1;const STANDS=[],ENVB=[],LITADS=[];// ENVB: [x,z,radius] of every kept map building; LITADS: ad boards lit at night
+const XR=BRG?new Uint8Array(N):XING;/* with a bridge the road, walls and lines run on as usual; XING then only keeps loose objects away */const noWall=i=>XR[i]===1;const STANDS=[],ENVB=[],LITADS=[],VLAMP=[];// ENVB: [x,z,radius] of every kept map building; LITADS: ad boards lit at night
 // run-off surfaces on permanent circuits: a paved strip, then grass, with gravel on the outside of slow corners
 // PAV: paved strip beyond the edge of the road, metres per side [left, right]; GRS: gravel beyond it (outside corners); then grass up to the wall. Desert and street circuits are paved to the wall.
 const PAV=[new Float32Array(N),new Float32Array(N)],GRS=[new Uint8Array(N),new Uint8Array(N)];for(const s of[0,1])for(let i=0;i<N;i++){const W=(s?WR_:WL_)[i]-HWI[i],o=OUTS[s][i],f=Math.min(1,o*3);if(!GRASS){PAV[s][i]=W;continue}
@@ -930,7 +931,7 @@ const wH=s=>i=>HW_(i,s),fB=wH,fT=s=>i=>HF_(i,s);// pit wall keeps its standard h
    if(VIBE.lit){const L=VIBE.lit;L.forEach((c,k)=>{const m=new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(1.7),side:THREE.DoubleSide});for(const s of[1,-1])ribbon(i=>s*((s>0?WR_:WL_)[i]-.05),i=>s*((s>0?WR_:WL_)[i]-.05),i=>HW_(i,s),i=>HW_(i,s)+.16,2,m,null,i=>gap(i,s)&&nx(i)&&Math.floor(i*DS/140)%L.length===k)})}
    if(VIBE.truss&&NIGHTGP){const tm=new THREE.MeshStandardMaterial({color:0x9aa0a8,metalness:.7,roughness:.4,side:THREE.DoubleSide}),lm=emi(new THREE.MeshBasicMaterial({color:new THREE.Color(1.5,1.47,1.38),side:THREE.DoubleSide}),4),sd=i=>-PS,W=i=>(PS>0?WL_:WR_)[i],o=d=>i=>-PS*(W(i)+d),on=i=>nx(i)&&!pitOn(i,-PS)&&!castle(i),tp=[];
     for(const [a,b,y1,y2] of[[.5,.5,10.2,10.35],[.5,.5,11.1,11.25],[1.3,1.3,10.2,10.35],[1.3,1.3,11.1,11.25],[.5,1.3,11.2,11.2]])ribbon(o(a),o(b),y1,y2,2,tm,null,on);ribbon(o(-.5),o(.3),10.35,10.1,2,lm,null,i=>on(i)&&i%6<3);
-    for(let i=0;i<N;i+=11)if(on(i))tp.push(i);const p=new THREE.InstancedMesh(new THREE.BoxGeometry(.35,11.2,.35),tm,tp.length);tp.forEach((i,k)=>{const q=o(.95)(i);mm.makeTranslation(PX[i]-Math.sin(HD[i])*q,5.6,PZ[i]+Math.cos(HD[i])*q);p.setMatrixAt(k,mm)});scene.add(p)}
+    for(let i=0;i<N;i+=11)if(on(i))tp.push(i);const p=new THREE.InstancedMesh(new THREE.BoxGeometry(.35,11.2,.35),tm,tp.length);for(let i=1;i<N;i+=6)if(on(i)){const q=o(-.1)(i),h=HD[i];VLAMP.push([PX[i]-Math.sin(h)*q,PZ[i]+Math.cos(h)*q,10.1,-Math.sin(h)*PS*.45,Math.cos(h)*PS*.45,.55])}tp.forEach((i,k)=>{const q=o(.95)(i);mm.makeTranslation(PX[i]-Math.sin(HD[i])*q,5.6,PZ[i]+Math.cos(HD[i])*q);p.setMatrixAt(k,mm)});scene.add(p)}
    // hospitality marquees behind the pit building (the paddock), clear of map buildings and other parts of the circuit
    {const TWM=new THREE.MeshStandardMaterial({color:0xf4f4f2,roughness:.85}),TT2=[],q=new THREE.Quaternion(),e3=new THREE.Euler(),sc=new THREE.Vector3(),p=new THREE.Vector3();
     for(let k=-80;k<30;k+=9)for(const row of[0,1]){const i=(k+N)%N,h=HD[i],o=PS*(WALL+40+row*15),x=PX[i]-Math.sin(h)*o,z=PZ[i]+Math.cos(h)*o,w=8+((k+80)*7+row*3)%5;
@@ -947,7 +948,7 @@ turnIdx.forEach((i,k)=>{const side=KA[i]>0?-1:1;const j=(i-8+N)%N;if(pitOn(i,sid
 // floodlights (night races only)
 if(NIGHTGP){const pts=[];for(let i=0;i<N;i+=16){const s=(i/16)%2?1:-1;if(pitOn(i,s)||XING[i]||VIBE.truss&&s===-PS)continue;const wo=(s>0?WR_[i]:WL_[i])+1.4;pts.push([PX[i]-Math.sin(HD[i])*s*wo,PZ[i]+Math.cos(HD[i])*s*wo,HD[i],s])}
   const pole=new THREE.InstancedMesh(new THREE.CylinderGeometry(.15,.2,13,6),new THREE.MeshLambertMaterial({color:0x3a3d4a}),pts.length),head=new THREE.InstancedMesh(new THREE.BoxGeometry(2.4,.4,.8),emi(new THREE.MeshBasicMaterial({color:new THREE.Color(1.25,1.22,1.12)}),14),pts.length);
-  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();pts.forEach((p,i)=>{m.makeTranslation(p[0],6.5,p[1]);pole.setMatrixAt(i,m);q.setFromEuler(e.set(0,-p[2],0));m.compose(new THREE.Vector3(p[0]-Math.sin(p[2])*p[3]*-1.2,13,p[1]+Math.cos(p[2])*p[3]*-1.2),q,new THREE.Vector3(1,1,1));head.setMatrixAt(i,m)});scene.add(pole,head)}
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();pts.forEach((p,i)=>{m.makeTranslation(p[0],6.5,p[1]);pole.setMatrixAt(i,m);q.setFromEuler(e.set(0,-p[2],0));m.compose(new THREE.Vector3(p[0]-Math.sin(p[2])*p[3]*-1.2,13,p[1]+Math.cos(p[2])*p[3]*-1.2),q,new THREE.Vector3(1,1,1));head.setMatrixAt(i,m)});scene.add(pole,head);for(const p of pts){const ix=Math.sin(p[2])*p[3],iz=-Math.cos(p[2])*p[3];VLAMP.push([p[0]+ix*1.2,p[1]+iz*1.2,12.8,ix*.55,iz*.55,1])}}
 // city
 const occ=new Set(),cell=(x,z)=>Math.floor(x/12)+','+Math.floor(z/12);
 {const r=Math.ceil((WALL+(VEGAS?14:28))/12);for(let i=0;i<N;i+=2)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++)occ.add(cell(PX[i]+dx*12,PZ[i]+dz*12))}
@@ -1760,7 +1761,7 @@ function cockTick(dt){const R=carM.userData.rig;if(!R||SET.cam!=='cockpit'||PITC
 let carM=makeCar('RBR',false);const ghostM=makeCar('RBR',true);ghostM.visible=false;
 
 // ---------- settings & storage ----------
-const SET={steer:TOUCH?'tilt':'keys',sens:28,invert:false,assist:TOUCH?'brake':'off',cam:'chase',sound:true,ai:false,aiN:7,start:'grid',aiLevel:'mid',laps:10,stewards:true,slot:'random',tyre:'M',fails:true,eng:true,voice:true,dmg:'real',vsc:true,rule2:true,wearX:'normal',trackT:'cold',ghost:true,hint:true,vol:75,form:false,gridN:15,tod:'day',rules:'standard',traffic:'off',gfx:TOUCH?'bal':'ultra',driver:'VER',cere:true,pitdrv:'self',wx:'clear',look:'tv',pExp:0,pCon:0,pSat:0,pWarm:0,pHi:0,pLo:0,pGlow:2};
+const SET={steer:TOUCH?'tilt':'keys',sens:28,invert:false,assist:TOUCH?'brake':'off',cam:'chase',sound:true,ai:false,aiN:7,start:'grid',aiLevel:'mid',laps:10,stewards:true,slot:'random',tyre:'M',fails:true,eng:true,voice:true,dmg:'real',vsc:true,rule2:true,wearX:'normal',trackT:'cold',ghost:true,hint:true,vol:75,form:false,gridN:15,tod:'day',rules:'standard',traffic:'off',gfx:TOUCH?'bal':'ultra',driver:'VER',cere:true,pitdrv:'self',wx:'clear',look:'tv',vol:'auto',pExp:0,pCon:0,pSat:0,pWarm:0,pHi:0,pLo:0,pGlow:2};
 try{Object.assign(SET,JSON.parse(localStorage.getItem('lvf1set')||'{}'))}catch(e){}
 if(SET.track!==TRK.id){SET.track=TRK.id;SET.tod=TRK.tod}
 const BKEY=VEGAS?'lvf1best':'lvf1best_'+TRK.id,LKEY=VEGAS?'lvf1last':'lvf1last_'+TRK.id;
@@ -1789,6 +1790,7 @@ const SELS={
  tod:{l:'Time of day',o:[['day','Day','Desert sun, sharp shadows and a clear sky.'],['sunset','Sunset',VEGAS?'Golden hour as the Strip lights come on.':'Golden hour, long shadows.'],['night','Night',VEGAS?'The real Las Vegas GP: under the lights.':NIGHTGP?'The real '+TRK.gp+': under the floodlights.':'A night race under temporary floodlights.']]},
  gfx:{l:'Graphics',o:[['perf','Performance','Smoothest frame rate. No glow effects.'],['bal','Balanced','Light glow and sharper image. Good for most phones.'],['ultra','Ultra','Full glow, sparks and reflections. Best on computers and new phones.']]},
  wx:{l:'Sky',o:[['clear','Clear','Sun or stars, nothing in the way.'],['over','Overcast','Soft grey light under a closed sky.'],['fog','Fog','Low visibility and glowing lights.']]},
+ vol:{l:'Light in the air',o:[['auto','Auto','Follows the graphics setting.'],['off','Off','No light beams or mist.'],['low','Low','Light beams and mist, lighter on the graphics chip.'],['high','High','Finer beams and more floodlights. Not on Performance graphics.']]},
  look:{l:'Picture style',o:[['tv','Broadcast','Clean and punchy, like the TV coverage.'],['film','Cinema','Deeper contrast, cool shadows, warm highlights.'],['nat','Natural','Closest to what the eye sees.']]},
  ...Object.fromEntries([['pExp','Exposure','Darker or brighter picture.'],['pCon','Contrast','Softer or harder contrast.'],['pSat','Saturation','Paler or stronger colours.'],['pWarm','White balance','Cooler (bluer) or warmer (more golden).'],['pHi','Highlights','Pulls bright areas down or lifts them.'],['pLo','Shadows','Deepens dark areas or opens them up.']].map(([k,l,h])=>[k,{l,o:[-2,-1,0,1,2].map(v=>[v,v>0?'+'+v:String(v),h])}])),
  pGlow:{l:'Glow',o:[[0,'Off','No glow round bright lights.'],[1,'Low','A hint of glow.'],[2,'Normal','Glow grows with how bright a light is.'],[3,'High','Strong glow.']]},
@@ -1814,7 +1816,7 @@ const RULEK=['stewards','dmg','fails','vsc','rule2','wearX','trackT','form'];
 function applyRules(){const r=RULESET[SET.rules];if(r)Object.assign(SET,r)}
 {const snap=(k)=>{const vs=SELS[k].o.map(o=>o[0]);if(!vs.some(v=>String(v)===String(SET[k]))){const n=vs.filter(v=>typeof v==='number');SET[k]=n.length&&typeof SET[k]==='number'?n.reduce((a,b)=>Math.abs(b-SET[k])<Math.abs(a-SET[k])?b:a):vs[0]}};
   for(const k in SELS)if(k!=='rules')snap(k);if(!SELS.rules.o.some(o=>o[0]===SET.rules))SET.rules='standard';applyRules()}
-const TABS={controls:{l:'Controls',k:['steer','sens','invert','assist','pitdrv']},display:{l:'Display',k:['tod','wx','gfx','cam','hint','ghost','cere']},picture:{l:'Picture',k:['look','pExp','pCon','pSat','pWarm','pHi','pLo','pGlow']},sound:{l:'Sound',k:['sound','vol','eng','voice']},rules:{l:'Race rules',k:RULEK}};
+const TABS={controls:{l:'Controls',k:['steer','sens','invert','assist','pitdrv']},display:{l:'Display',k:['tod','wx','gfx','cam','hint','ghost','cere']},picture:{l:'Picture',k:['look','vol','pExp','pCon','pSat','pWarm','pHi','pLo','pGlow']},sound:{l:'Sound',k:['sound','vol','eng','voice']},rules:{l:'Race rules',k:RULEK}};
 function rowHTML(k){const d=SELS[k],i=Math.max(0,d.o.findIndex(o=>String(o[0])===String(SET[k]))),o=d.o[i];
   return '<div class="srow" data-k="'+k+'"><span class="sl">'+d.l+'</span><button class="arr" type="button" data-d="-1" aria-label="Previous '+d.l+'">‹</button><button class="sv" type="button" data-d="1"><span>'+o[1]+'<span class="dots">'+d.o.map((_,j)=>'<i'+(j===i?' class="on"':'')+'></i>').join('')+'</span></span></button><button class="arr" type="button" data-d="1" aria-label="Next '+d.l+'">›</button></div>'}
 function renderRows(el,keys,help){el._keys=keys||el._keys;el._help=help||el._help;el.innerHTML=el._keys.filter(k=>!(k==='voice'&&!SET.eng)).map(rowHTML).join('');updSum()}
@@ -3187,7 +3189,7 @@ function applyTOD(){const t=SET.tod||'night',shadows=t!=='night'&&SET.gfx!=='per
     else{F.color.set(0xa58088);F.near=300;F.far=2400;hemi.color.set(0xb0a8ff);hemi.groundColor.set(0x504048);hemi.intensity=.5;dl.color.set(0xff9a50);dl.intensity=4.4;R3.toneMappingExposure=.95}
     if(ov){dl.intensity*=.22;dl.color.lerp(new THREE.Color(0xdfe6ee),.8);hemi.color.set(0xdde5ee);hemi.groundColor.set(0x6d7072);hemi.intensity=t==='day'?2.1:1.7;F.color.set(t==='day'?0xaeb7c0:0x857f8b);F.near=180;F.far=2200}}
   if(OVC)OVC.visible=ov;if(fg){F.near=8;F.far=t==='night'?420:520;if(t==='night')F.color.set(0x34363f)}
-  if(STARS)STARS.visible=t==='night';
+  if(STARS)STARS.visible=t==='night'&&!fg;
   for(const m of LITADS)m.emissiveIntensity=t==='night'?(m.emissiveMap&&m.metalness>.3?.8:1.25):0;
   if(HILLS)HILLS.material.color.set(t==='night'?0x0c0b18:t==='sunset'?0x4e4a52:0x4f7356).lerp(new THREE.Color(t==='night'?0x0e0d1c:t==='sunset'?0x8a6a78:0x9fb3c4),.3);
   // floodlit look at night: the track surface, run-off and walls give off a little light of their own so the circuit reads clearly
@@ -3238,13 +3240,29 @@ function gradeTick(dt){const t=SET.tod||'night',dry=SET.wx==='clear';MIR.uMir.va
   const G=GRADES[t==='day'&&!dry?'over':t]||GRADES.day,L=LOOKS[SET.look]||LOOKS.tv,wb=G.wb+L.wb+SET.pWarm*.05;
   u.uSat.value=G.s*L.s*(1+SET.pSat*.12);u.uCon.value=G.c*L.c*(1+SET.pCon*.07);u.uVig.value=G.v*L.v;u.uSh.value.fromArray(G.sh).multiply(_sv.fromArray(L.sh));u.uHi.value.fromArray(G.hi).multiply(_sv.fromArray(L.hi));
   u.uHiL.value=G.hl+SET.pHi*.35;u.uShL.value=G.sl+SET.pLo*.35;u.uWB.value.set(1+wb*1.6,1,1-wb*1.6);composer.exposure=Math.pow(2,SET.pExp*.35);composer.bloom.threshold=t==='night'?3.6:t==='sunset'?3.6:4.6;composer.bloom.strength=G.b*[0,.6,1,1.7][SET.pGlow]}
+// ---------- light in the air (vol.js): how thick the air is and which lamps shine through it
+const VLA=[];// floodlights, lifted onto the hills on first use, from VLAMP ([x, z, height, direction x, direction z, strength], filled where they are built)
+const volState=()=>{const q=SET.vol==='auto'?(SET.gfx==='ultra'?'high':TOUCH?'off':'low'):SET.vol;if(q==='off')return null;const t=SET.tod||'night',fg=SET.wx==='fog',ov=SET.wx!=='clear',S=volState.s||(volState.s={extra:[],sc:[0,1,2,3].map(k=>({dx:0,dy:-1,dz:0,cs:k<2?-1:.93,c:k<2?[1,.42,.03]:[.9,.95,1],k:1}))});
+  vlaFill();
+  const cx=camera.position.x,cz=camera.position.z;S.q=q;S.dl=dl;S.dir=SUN;S.fog=scene.fog.color;S.time=time;S.ground=Hs(cx,cz);S.open=1-tunF;S.lamps=VLA;
+  // sun: near, far (per metre), forward lean, reach. mist: density per metre, height, share of the fog colour, banks
+  S.sun=t==='night'||ov&&!fg?[0,0,0,0]:fg?[.0012,.0007,.6,500]:t==='sunset'?[.0024,.00045,.72,1100]:[.00022,.00004,.7,900];
+  S.mist=fg?[t==='night'?.007:.0075,30,t==='night'?1.7:1,.012]:t==='night'?[.0002,38,1.5,0]:ov?[.00025,60,1,0]:t==='sunset'?[.00016,40,1.1,0]:[0,1,0,0];
+  S.lampK=t==='night'?(fg?.65:.12)*(1-tunF):0;
+  S.extra.length=0;if(SCC&&SCC.m.visible&&t!=='day'){const e=SCC.m.matrixWorld.elements,y=Hs(e[12],e[14]);S.sc.forEach((l,k)=>{const f=k<2?-.3:2.4,s=k===0?-.42:k===1?.42:k===2?-.72:.72,m=k===0?SCC.lm1:SCC.lm2;l.x=e[12]+e[0]*f+e[8]*s;l.z=e[14]+e[2]*f+e[10]*s;l.y=y+e[13]+(k<2?1.55:.64);l.k=(k<2?m.color.r**2.2*.05:.12)*(fg?1.6:.6);if(k>1){l.dx=e[0]*.996;l.dz=e[2]*.996;l.dy=-.09}S.extra.push(l)})}
+  return S};
+function vlaFill(){if(!VLA.length)for(const [x,z,y,dx,dz,k] of VLAMP){const l=Math.hypot(dx,1,dz);VLA.push({x,z,y:y+Hs(x,z),dx:dx/l,dy:-1/l,dz:dz/l,cs:.78,c:[1,.97,.9],k})}}
+// smoke and dust take the light of the place they hang in: sky, sun, and at night the nearest floodlights
+let sL=[],sLT=0;function smokeLight(){const u=tsMat.uniforms,t=SET.tod||'night',ov=SET.wx!=='clear',f=1-tunF*.7;u.uL.value.set(1,1,1).multiplyScalar((t==='night'?.5:t==='sunset'?.7:.8)*f);
+  if(ov||t==='night')u.uSC.value.set(0,0,0);else t==='sunset'?u.uSC.value.set(1.7,.85,.38).multiplyScalar(f):u.uSC.value.set(.9,.86,.78).multiplyScalar(f);
+  if(t==='night'&&--sLT<0){sLT=8;vlaFill();const d=l=>(l.x-car.x)**2+(l.z-car.z)**2;sL=VLA.filter(l=>d(l)<8100).sort((a,b)=>d(a)-d(b)).slice(0,6)}u.uLP.value.forEach((v,k)=>t==='night'&&sL[k]?v.set(sL[k].x,sL[k].y,sL[k].z,sL[k].k*f):v.set(0,0,0,0))}
 // ---------- graphics quality ----------
 let resK=1,fT=0,fN=0,fCd=0;// resK: the 3D picture gets softer, never slower: its resolution steps down while frames take too long, and back up when there is time to spare
 function gfxPR(){return SET.gfx==='perf'?1:SET.gfx==='bal'?Math.min(1.5,devicePixelRatio||1):Math.min(2,devicePixelRatio||1)}
 function gfxSize(){const q=SET.gfx,pr=(q==='ultra'?gfxPR():Math.min(TOUCH?1:1.25,gfxPR()))*resK;composer.setSize(W*pr,H*pr,q==='ultra'?4:TOUCH?0:4)}
 function resTick(ms){if(!composer||state!=='play'||document.hidden||ms>250)return;fT+=ms;fN++;if(fT<1500)return;const a=fT/fN;fT=fN=0;if(fCd>0){fCd--;return}const k=a>24?Math.max(.55,resK-.12):a<12.5&&resK<1?Math.min(1,resK+.06):resK;if(k!==resK){fCd=a>24?1:6;resK=k;gfxSize()}}
 function applyGfx(){const q=SET.gfx||'bal',was=composer;R3.setPixelRatio(gfxPR());R3.setSize(W,H,false);
-  composer=null;if(q!=='perf'&&window.GFX&&GFX.ok(R3))try{composer=applyGfx.c||(applyGfx.c=new GFX.Pipeline(R3,scene,camera));gfxSize()}catch(e){console.warn('gfx fail',e&&e.message);composer=null}
+  composer=null;if(q!=='perf'&&window.GFX&&GFX.ok(R3))try{composer=applyGfx.c||(applyGfx.c=new GFX.Pipeline(R3,scene,camera));gfxSize();if(window.VOL&&!applyGfx.v){applyGfx.v=1;VOL(composer,R3,camera,volState)}}catch(e){console.warn('gfx fail',e&&e.message);composer=null}
   // with the pipeline the frame stays in linear HDR until its last step; without it each material does its own tone mapping
   const tm=composer?THREE.NoToneMapping:THREE.ACESFilmicToneMapping;if(R3.toneMapping!==tm){R3.toneMapping=tm;scene.traverse(o=>{if(o.material)for(const m of[].concat(o.material))m.needsUpdate=true})}
   gfxQ=q}
@@ -3325,9 +3343,9 @@ function smokeTick(dt){for(const c of[car,...ai]){if(c.gone||c.pit==='stop')cont
 // tyre smoke, lock-ups, dust and gravel spray: one cloud of soft points for all cars, and black marks where tyres lock or spin
 const TSN=1800,tsP=new Float32Array(TSN*3),tsC=new Float32Array(TSN*4),tsZ=new Float32Array(TSN),tsV=new Float32Array(TSN*3),tsL=new Float32Array(TSN),tsM=new Float32Array(TSN*3);let tsI=0,tsLive=0;
 const tsG=new THREE.BufferGeometry();tsG.setAttribute('position',new THREE.BufferAttribute(tsP,3));tsG.setAttribute('pc',new THREE.BufferAttribute(tsC,4));tsG.setAttribute('pz',new THREE.BufferAttribute(tsZ,1));
-const tsMat=new THREE.ShaderMaterial({uniforms:{uS:{value:600}},transparent:true,depthWrite:false,
-  vertexShader:'#include <common>\nattribute vec4 pc;attribute float pz;uniform float uS;varying vec4 vC;void main(){vec3 transformed=position;\n#include <project_vertex>\nfloat d=max(-mvPosition.z,.1);vC=pc;vC.a*=smoothstep(.7,2.6,d)*step(.001,pz);gl_PointSize=min(pz*uS/d,300.);}',
-  fragmentShader:'#include <common>\nvarying vec4 vC;void main(){vec2 q=gl_PointCoord-.5;float r=length(q)*2.;float a=vC.a*pow(max(0.,1.-r),1.1);if(a<.004)discard;gl_FragColor=vec4(toLin(vC.rgb),a);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}'});
+const tsMat=new THREE.ShaderMaterial({uniforms:{uS:{value:600},uL:{value:new THREE.Vector3(1,1,1)},uSD:{value:SUN},uSC:{value:new THREE.Vector3()},uLP:{value:[0,1,2,3,4,5].map(()=>new THREE.Vector4())}},transparent:true,depthWrite:false,
+  vertexShader:'#include <common>\nattribute vec4 pc;attribute float pz;uniform float uS;uniform vec3 uL,uSD,uSC;uniform vec4 uLP[6];varying vec4 vC;varying vec3 vL,vS;void main(){vec3 transformed=position;\n#include <project_vertex>\nfloat d=max(-mvPosition.z,.1);vC=pc;vC.a*=smoothstep(.7,2.6,d)*step(.001,pz);float pS=min(pz*uS/d,900.);gl_PointSize=pS;\n// vS: height of the puff above the ground, how fast that changes up the sprite, and a seed. vL: the light where it hangs: sky, sun shining through it when it is between you and the sun, floodlights\nvS=vec3(position.y,pS*d/uS*viewMatrix[1][1],fract(position.x*.37+position.z*.71));vec3 wP=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;vL=uL+uSC*(.12+.88*pow(max(dot(normalize(wP),uSD),0.),6.));wP+=cameraPosition;for(int i=0;i<6;i++){vec3 q=uLP[i].xyz-wP;vL+=uLP[i].w*vec3(1.,.97,.9)*max(0.,q.y)/(dot(q,q)+4.)*4.;}}',
+  fragmentShader:'#include <common>\nvarying vec4 vC;varying vec3 vL,vS;float sH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float sN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sH(i),sH(i+vec2(1.,0.)),f.x),mix(sH(i+vec2(0.,1.)),sH(i+1.),f.x),f.y);}void main(){vec2 q=gl_PointCoord-.5;float n=sN(q*4.+vS.z*40.)*.65+sN(q*9.+vS.z*70.)*.35,r=length(q)*2.*(.86+.32*n),e=max(0.,1.-r*r),h=vS.x-q.y*vS.y;\n// soft all round, billowy inside, and thinning out toward the ground instead of being cut by it\nfloat a=vC.a*e*e*(.55+.75*n)*(vS.y>.35?smoothstep(0.,.3*vS.y+.08,h):1.);if(a<.003)discard;gl_FragColor=vec4(toLin(vC.rgb)*vL*mix(.72,1.12,clamp(.5-q.y+n*.3-.15,0.,1.)),a);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}'});
 const tsPts=new THREE.Points(tsG,tsMat);tsPts.frustumCulled=false;tsPts.renderOrder=4;scene.add(tsPts);
 const SKN=420,skM=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x050505,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),SKN),_skO=new THREE.Object3D();let skI=0;
 skM.frustumCulled=false;for(let k=0;k<SKN;k++){_skO.position.set(0,-50,0);_skO.scale.setScalar(.001);_skO.updateMatrix();skM.setMatrixAt(k,_skO.matrix)}scene.add(skM);
@@ -3345,12 +3363,12 @@ function tyreFx(dt){const lt=SET.tod==='day'?.8:SET.tod==='sunset'?.55:.5,cx=cam
     if(sf&&v>7)for(const w of[[-1.65,.8],[-1.65,-.8],[1.72,.83],[1.72,-.83]]){const lat=c.lat+w[1];if(Math.abs(lat)<HWI[c.idx]+1)continue;let n=rate*(sf===2?1.1:.5)*Math.min(1,v/30)*dt;while(n>0){if(Math.random()<n){const[x,z]=put(w),j=.8+Math.random()*.3,G=sf===2;tsAdd(x,.15,z,hx*v*.75+(Math.random()-.5)*3,1.2+Math.random()*(G?2.2:1),hz*v*.75+(Math.random()-.5)*3,G?.7:.5,G?3.4:2.2,G?1.5:1,lt*j*(G?.86:.62),lt*j*(G?.74:.6),lt*j*(G?.55:.42),G?.6:.34)}n--}
       if(sf===2&&Math.random()<rate*.5*dt){const[x,z]=put(w);tsAdd(x,.1,z,hx*v*.6+(Math.random()-.5)*5,2.5+Math.random()*3,hz*v*.6+(Math.random()-.5)*5,.07,0,.7,.45*lt,.4*lt,.32*lt,1)}}
     if(!W.length)continue;
-    for(const w of W){const[x,z]=put(w);let n=rate*1.25*w[2]*dt;while(n>0){if(Math.random()<n){const j=lt*(.92+Math.random()*.16);tsAdd(x+(Math.random()-.5)*.3,.12,z+(Math.random()-.5)*.3,hx*v*.72+(Math.random()-.5)*2,.5+Math.random()*1.1,hz*v*.72+(Math.random()-.5)*2,.55,3+w[2]*2,.8+Math.random()*.9,j,j,j*1.02,.5*w[2])}n--}
+    for(const w of W){const[x,z]=put(w);let n=rate*1.25*w[2]*dt;while(n>0){if(Math.random()<n){const j=lt*(.92+Math.random()*.16);tsAdd(x+(Math.random()-.5)*.3,.12,z+(Math.random()-.5)*.3,hx*v*.72+(Math.random()-.5)*2,.5+Math.random()*1.1,hz*v*.72+(Math.random()-.5)*2,.55,3+w[2]*2,.8+Math.random()*.9,j,j,j*1.02,.5*w[2]*clamp(.3+v/22,.3,1))}n--}
       if(w[3]&&!sf&&!c.pit){const L=c.skd||(c.skd={}),key=w[0]+','+w[1],o=L[key];if(!o||(x-o[0])**2+(z-o[1])**2>1){if(o&&(x-o[0])**2+(z-o[1])**2<16){const len=Math.hypot(x-o[0],z-o[1]);_skO.position.set((x+o[0])/2,.022,(z+o[1])/2);_skO.rotation.set(0,-Math.atan2(z-o[1],x-o[0]),0);_skO.scale.set(len+.1,1,w[0]>0?.24:.32);_skO.updateMatrix();skM.setMatrixAt(skI,_skO.matrix);skI=(skI+1)%SKN;skM.instanceMatrix.needsUpdate=true}L[key]=[x,z]}}}}
   tsPts.visible=tsLive>0;if(tsLive<=0||dt<=0)return;tsLive-=dt;const dr=Math.pow(.13,dt);
   for(let k=0;k<TSN;k++){if(tsL[k]<=0)continue;tsL[k]-=dt;if(tsL[k]<=0){tsZ[k]=0;continue}const j=k*3,f=1-tsL[k]/tsM[j+1],st=tsM[j]===0;if(st)tsV[j+1]-=9.8*dt;else{tsV[j]*=dr;tsV[j+2]*=dr;tsV[j+1]*=Math.pow(.6,dt);tsZ[k]+=tsM[j]*dt*(1-f*.5)}
     tsP[j]+=tsV[j]*dt;tsP[j+1]=Math.max(.03,tsP[j+1]+tsV[j+1]*dt);tsP[j+2]+=tsV[j+2]*dt;tsC[k*4+3]=st?1-f*f:tsM[j+2]*Math.min(1,f*8)*(1-f)}
-  tsMat.uniforms.uS.value=(composer?composer.h:H*gfxPR())*.5/Math.tan(camera.fov*Math.PI/360);for(const n of['position','pc','pz'])tsG.attributes[n].needsUpdate=true}
+  smokeLight();tsMat.uniforms.uS.value=(composer?composer.h:H*gfxPR())*.5/Math.tan(camera.fov*Math.PI/360);for(const n of['position','pc','pz'])tsG.attributes[n].needsUpdate=true}
 // cars that run over loose parts kick them along, and a big piece can cut a tyre
 function debrisHits(){for(const d of DEB){if(!d.own||d.v.y>3)continue;const p=d.o.position;for(const c of[car,...ai]){if(c.out||c.pit||c.v<12)continue;const dx=p.x-c.x,dz=p.z-c.z;if(dx*dx+dz*dz>1.6)continue;if(time-(d.kT||-9)<.6)continue;d.kT=time;
     const hx=Math.cos(c.h),hz=Math.sin(c.h);d.rest=false;d.v.set(hx*c.v*.55+(Math.random()-.5)*4,2+Math.random()*3,hz*c.v*.55+(Math.random()-.5)*4);d.w.set((Math.random()-.5)*16,(Math.random()-.5)*16,(Math.random()-.5)*16);
