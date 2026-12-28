@@ -2224,9 +2224,9 @@ function pause(){if(state!=='play'&&state!=='count')return;state='pause';pv('p-m
   quitArm=false;$('quit').classList.remove('arm');$('quit').querySelector('b').textContent='Quit to main menu';
   $('pause').classList.add('on');if(audio.ac)audio.ac.suspend();try{speechSynthesis.pause()}catch(e){}}
 // back from the pause menu: 3, 2, 1, then the car moves again (P.gas and the wheel can be set before it does)
-let cntT=0,cntN=0;
-function resume(){if(state!=='pause')return;if(sig()!==fieldSig){resumeNow();return}$('pause').classList.remove('on');state='count';cntT=3;cntN=0;if(audio.ac)audio.ac.resume();applySet()}
-function countTick(dt){cntT-=dt;const n=Math.ceil(cntT);if(n!==cntN){cntN=n;haptic(n>0?25:60,n>0?.5:.9)}if(cntT<=0)resumeNow()}
+let cntT=0,cntN=0,cntE=0;
+function resume(){if(state!=='pause')return;if(sig()!==fieldSig){resumeNow();return}$('pause').classList.remove('on');state='count';cntT=3;cntN=0;cntE=performance.now()+3000;if(audio.ac)audio.ac.resume();applySet()}
+function countTick(){cntT=(cntE-performance.now())/1000;/* real time, however slowly the phone draws */const n=Math.ceil(cntT);if(n!==cntN){cntN=n;haptic(n>0?25:60,n>0?.5:.9)}if(cntT<=0)resumeNow()}
 function resumeNow(){if(state!=='pause'&&state!=='count')return;$('pause').classList.remove('on');state='play';if(audio.ac)audio.ac.resume();try{speechSynthesis.resume()}catch(e){}applySet();if(sig()!==fieldSig)restartRun()}
 $('again').onclick=()=>{$('results').classList.remove('on');state='play';if(audio.ac)audio.ac.resume();restartRun()};$('freeDrive').onclick=()=>{$('results').classList.remove('on');state='play';raceState='free';if(audio.ac)audio.ac.resume()};
 function toggleBox(){if(!isRace()||raceState!=='race'||car.pit||car.out)return;const lc=needStop(car)&&car.lap>=stopBy(car);
@@ -2373,7 +2373,7 @@ const CARKG=768,FUELKG=70;const fuelOf=c=>!isRace()||raceState==='free'?0:FUELKG
 // Carbon brakes bite best between about 250 and 1000 degrees: weak when cold, fading when cooked.
 const brkT=c=>{const T=c.bt??300;return T>1000?Math.max(.7,1-(T-1000)*.0015):T<250?Math.max(.86,1-(250-T)*.0011):1};
 // Friction circle: a tyre that is busy cornering has less left for driving or braking. u: share of the cornering grip in use (0-1).
-const circ=u=>Math.max(.3,Math.cbrt(1-Math.min(1,u*u*u)));
+const circ=u=>Math.max(.35,Math.pow(1-Math.min(1,u*u*u*u),.25));
 // How much the electronics help: 2 = never past the limit (rivals, auto pedals, the pits), 1 = slides stay small, 0 = none, as in the real cars.
 const helpOf=c=>c!==car||c.pit||raceState==='done'||SET.assist==='full'||SET.stab==='full'?2:SET.stab==='off'?0:1;
 const gripOf=c=>{const t=TY[c.tyre]||TY.M,w=c.wear||0,T=c.T,f=clamp((c.v-30)/35,0,1);return (T?T.aero*((T.ls||1)*(1-f)+(T.hs||1)*f):1)*(c===car?teamForm(c.team):1)/* the player's team form at this circuit; the AI gets its own through skill */*t.g*wetG(c.tyre,wetAt(c))*tempF(c)*(1-.16*w-Math.max(0,w-.75)*1.6)*(1-.12*(c.dmg||0))*(c.punct?.7:1)*(1-TOWG*(c.tow||0)*f)*(1-.35*fuelOf(c)/CARKG)*(1-.05*(c.ts||0))};
