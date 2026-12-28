@@ -9,8 +9,8 @@ A single-page three.js (r128) F1 game with every circuit on the 2026 calendar, p
 ## Layout
 - `index.html`, `sw.js`, `manifest.webmanifest`, `icon-*.png`: the **built**, deployed game. Never edit these by hand; they come from `src/build.py`.
 - `src/vegas-f1.html`: **the game source**. One file: HTML, CSS and all game JS. The name is historical.
-- `src/build.py`: inlines three.js, the post-processing passes (`postfx.js`), the graphics modules (`gfx.js`, `refl.js`, `vol.js`, `inst.js`, `rain.js`), fonts, textures (`texb64.js`), `tracks.js`, `fia.js`, `pits.js`, `lines.js` and `envdata.js` into `dist/index.html` (GitHub, with a service worker) and `dist/artifact.html` (no service worker).
-- `src/gfx.js`: the HDR picture pipeline (bloom, exposure, ACES, colour grading per time of day). `src/refl.js`: wet track, puddles, planar reflections. `src/vol.js`: light beams, fog, soft smoke. `src/inst.js`: instanced grass, spectators and marshals. `src/rain.js`: falling rain streaks. See `graphics:` below.
+- `src/build.py`: inlines three.js, the post-processing passes (`postfx.js`), the graphics modules (`gfx.js`, `refl.js`, `vol.js`, `inst.js`, `rain.js`), `landmarks.js`, fonts, textures (`texb64.js`), `tracks.js`, `fia.js`, `pits.js`, `lines.js` and `envdata.js` into `dist/index.html` (GitHub, with a service worker) and `dist/artifact.html` (no service worker).
+- `src/gfx.js`: the HDR picture pipeline (bloom, exposure, ACES, colour grading per time of day). `src/refl.js`: wet track, puddles, planar reflections. `src/vol.js`: light beams, fog, soft smoke. `src/inst.js`: instanced grass, spectators and marshals. `src/rain.js`: falling rain streaks. `src/landmarks.js`: famous real buildings, see `landmarks:`. See `graphics:` below.
 - `src/tracks.js`: every circuit:
   - `pts`: outline in metres, x east, y north, from origin `o` = [lon, lat]. It starts at the **official start/finish line**.
   - `tn`: official corners as [[lap fraction, label]].
@@ -205,6 +205,12 @@ Headless Chrome with SwiftShader:
 6. **Madring corners:** no official corner data has been published yet; replace `autoTurns()` there when it is.
 7. **Lap-1 traffic:** about 5 light contacts a circuit in the first 80 s; check with `tlap1.py` after any `aiDrive` change (`race.py` for whole races).
 8. **AI difficulty:** evened out across circuits (see `AIK`). Not yet judged by hand at each level.
+
+## Landmarks (`src/landmarks.js`)
+- Table `M[circuit id]`: Singapore, Monaco, Baku, Abu Dhabi, Miami, Montreal, Mexico City, Austin, Suzuka, Melbourne (skyline) and Las Vegas. Written in map metres (x east, y north, h up, origin = track `o`), placed at the real OpenStreetMap position. Suzuka's wheel, the Melbourne towers and the Las Vegas hotels are not in the map data: their spots are from memory (Las Vegas ones move aside if the road is in the way).
+- `mark(name,x,y,{fog,low,shell})` ... `done()` = one mesh `landmark:<name>`, one draw call. `at(x,y,deg)` sets the local frame: helpers take LOCAL coordinates after it, so turn a mapped outline with `loc(p)` first (forgetting that once put a wall across the Singapore track). `K(colour,kind,bay,floor,lit,flood)` is the surface; the kinds are in `GL_C`. No textures and no per-frame work: windows and night lights are computed in the shader, `GLOW` dims them by time of day.
+- `fp(x,y)`/`clear(x,y,r,h)` leave out the mapped buildings a landmark replaces (they stay in `ENVB`); `claim(x,y,r)` keeps loose objects and the Las Vegas blocks off a spot; `see()` keeps generic Las Vegas blocks out of the line of sight.
+- `seg(n)` and `PERF` cut the triangles on Performance graphics. `window.__LM` holds build time, triangles and the number of replaced buildings. After a change run `twalls.py`; only the Abu Dhabi hotel may be above the road (lowest point 9.3 m).
 
 ## Conventions
 - The owner wants every change deployed: build, then push to formula-1.

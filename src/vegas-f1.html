@@ -347,6 +347,7 @@ window.landFit=(()=>{const T=matchMedia('(pointer:coarse)').matches,b=document.b
 <script src="refl.js"></script>
 <script src="vol.js"></script>
 <script src="inst.js"></script>
+<script src="landmarks.js"></script>
 <script src="rain.js"></script>
 <script src="texb64.js"></script>
 <script src="tracks.js"></script>
@@ -975,6 +976,7 @@ let minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;for(let i=0;i<N;i++){minX=Math.min(min
 const geoW=(lat,lon)=>{const o=TRK.o||[0,0];return[(lon-o[0])*111320*Math.cos(o[1]*Math.PI/180)*SC,-(lat-o[1])*110540*SC]};
 const SPH=(()=>{const w=geoW(36.12077,-115.16217);return{x:w[0],z:w[1],r:52}})();
 const STRIP=VEGAS?[turnIdx[11],turnIdx[13]]:[0,0],onStrip=i=>((i-STRIP[0]+N)%N)<=((STRIP[1]-STRIP[0]+N)%N);
+const LMK=window.F1MARK?F1MARK({scene,id:TRK.id,E:ENV,S:SC,PERF:PERF0,ENVB,occ,cell,WATT,geoW}):null;// famous buildings (landmarks.js)
 // ---------- real surroundings from OpenStreetMap + elevation (envdata.js); falls back to generic scenery when missing ----------
 // where each real pit building starts and ends (metres along the pit road, from the map: tests/agent_drive/tpitfoot.py); PBR = the same as path samples, never shorter than
 // the garages, and it stops where the pit road bends away from the line of the garages. PBZ: 4 m squares it covers, kept free of the map's own buildings
@@ -1158,7 +1160,9 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
   // Shanghai's two wing bridges, their towers and the main grandstand are built by hand further down ('Shanghai's wings')
   const SKB=TRK.id==='cn-2004'?new Set([41,42,56,57,60,142,143,144,145,146,147,148,149,150,189,190,191].map(k=>E.b[k])):null;
   if(SKB){const p=(u,v)=>{const q=(PIT.rA+PIT.rB)>>1,c=qAt(q,0),h=QH[q];return[c[0]+Math.cos(h)*u-Math.sin(h)*PS*v,c[1]+Math.sin(h)*u+Math.cos(h)*PS*v]};for(let u=-194;u<120;u+=40){const L=[p(u,-36),p(u+38.6,-36),p(u+38.6,-66),p(u,-66)],cx=(L[0][0]+L[2][0])/2,cz=(L[0][1]+L[2][1])/2;AX=[cx,cz];if(stand6(L,terrH(cx,cz)-.4,27,cx,cz)){nS++;ENVB.push([cx,cz,25,L])}fillA()}}
-  for(const b of E.b){if(SKB&&SKB.has(b))continue;fillA();const[k,h0,mh,r]=b;let pts=[];for(let q=0;q<r.length;q+=2)pts.push([gx(r[q]),gz(r[q+1])]);if(pts.length<3)continue;
+  for(const b of E.b){if(SKB&&SKB.has(b))continue;
+    if(LMK&&LMK.skip(b)){const p=[];let x=0,z=0,r=0;for(let q=0;q<b[3].length;q+=2){p.push([gx(b[3][q]),gz(b[3][q+1])])}for(const q of p){x+=q[0]/p.length;z+=q[1]/p.length}for(const q of p)r=Math.max(r,Math.hypot(q[0]-x,q[1]-z));ENVB.push([x,z,r,p]);continue}// a landmark stands here
+    fillA();const[k,h0,mh,r]=b;let pts=[];for(let q=0;q<r.length;q+=2)pts.push([gx(r[q]),gz(r[q+1])]);if(pts.length<3)continue;
     let cx=0,cz=0;for(const p of pts){cx+=p[0]/pts.length;cz+=p[1]/pts.length}
     if(!(k===8&&mh>7)&&nearTrack(cx,cz,WMAX+90)){const f=fitB(pts,cx,cz);if(!f)continue;if(f!==pts){pts=f;cx=cz=0;for(const p of pts){cx+=p[0]/pts.length;cz+=p[1]/pts.length}}}
     // every edge is checked every 4 m, so a long wall can't cross the track between its corners
@@ -1202,6 +1206,7 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
     ENVTREES=T}
   window.__ENV={buildings:nB,stands:nS,trees:ENVTREES.length}}
 
+if(LMK)LMK.build({Hs,terrH,HZON});
 {// city blocks in three styles: glass towers on the Strip, hotels with punched windows, low-rise and parking decks
   const glass=cnv(256,1024,(g,w,h)=>{g.fillStyle='#0b1220';g.fillRect(0,0,w,h);for(let y=0;y<48;y++)for(let x=0;x<10;x++){const v=12+rnd()*22|0;g.fillStyle='rgb('+v+','+(v+8)+','+(v+22)+')';g.fillRect(x*25.6+1.5,y*21.3+1.5,22.6,18.3)}g.fillStyle='#38404e';for(let x=0;x<=10;x++)g.fillRect(x*25.6-1,0,2.5,h);for(let y=0;y<=48;y++)g.fillRect(0,y*21.3-1,w,3)});
   const glassE=cnv(256,1024,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);for(let y=0;y<48;y++){const lit=rnd()<.32;for(let x=0;x<10;x++)if(lit?rnd()<.55:rnd()<.07){g.fillStyle=rnd()<.8?'#ffe2a8':'#bfe3ff';g.fillRect(x*25.6+3,y*21.3+4,19,12)}}});
