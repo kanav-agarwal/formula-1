@@ -3150,6 +3150,31 @@ function qribbon(off1,off2,y1,y2,step,mat,vfn,filter){// the same along the pit 
     const V=(k,o,y)=>{const p=qAt(k,o);return[p[0],y,p[1]]},a=V(q,A(q),Y(q)),b=V(q,B(q),W(q)),c=V(j,A(j),Y(j)),d=V(j,B(j),W(j)),v1=q*DS/20,v2=j*DS/20;pos.push(...a,...b,...c,...b,...d,...c);uv.push(0,v1,1,v1,0,v2,1,v1,1,v2,0,v2);if(vfn){const c3=vfn(q);for(let k=0;k<6;k++)col.push(...c3)}}
   if(!pos.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(vfn?col:new Array(pos.length).fill(1),3));g.computeVertexNormals();
   const m=new THREE.Mesh(g,mat);m.userData.pitRoad=true;scene.add(m);return m}
+// ---------- physically based materials: normal, roughness, metal and shadow-in-the-gaps (AO) maps worked out from the painted textures or straight in the shader; nothing is downloaded
+const PBRON=!PERF0;
+// a normal map (and AO in its alpha) from the brightness of a painted texture: dark = deep (windows, joints), light = proud
+const nrmOf=(tex,k,dk)=>{if(tex.userData_n)return tex.userData_n;const c0=tex.image,w=c0.width,h=c0.height,c=document.createElement('canvas');c.width=w;c.height=h;const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(c0,0,0);const s=cx.getImageData(0,0,w,h).data,H=new Float32Array(w*h),o=new Uint8Array(w*h*4);
+  for(let i=0;i<w*h;i++)H[i]=Math.min(1,(s[i*4]+s[i*4+1]+s[i*4+2])/765*(dk||1));const at=(x,y)=>H[((y+h)%h)*w+(x+w)%w];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const nx=(at(x-1,y)-at(x+1,y))*k,ny=(at(x,y+1)-at(x,y-1))*k,l=1/Math.hypot(nx,ny,1),q=((h-1-y)*w+x)*4,m=H[y*w+x],a=(at(x-4,y)+at(x+4,y)+at(x,y-4)+at(x,y+4))/4;
+    o[q]=127.5+127.5*nx*l;o[q+1]=127.5+127.5*ny*l;o[q+2]=127.5+127.5*l;o[q+3]=255*Math.max(.35,Math.min(1,1-(a-m)*1.3))}
+  const t=new THREE.DataTexture(o,w,h,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=MAXA;t.repeat.copy(tex.repeat);t.needsUpdate=true;return tex.userData_n=t};
+// r0/m0: roughness and metalness of the dark parts (glass), r1: roughness of the light parts, ao: how strong the gap shadows are
+const pbrFrom=(m,k,r0,r1,m0,ao,dk)=>{if(!PBRON||!m.map||!m.map.image||!m.map.image.getContext)return m;m.normalMap=nrmOf(m.map,k,dk);m.normalScale=new THREE.Vector2(1,1);const u={value:new THREE.Vector4(r0,r1,m0,ao)};
+  m.onBeforeCompile=sh=>{sh.uniforms.pbR=u;sh.fragmentShader='uniform vec4 pbR;\n'+sh.fragmentShader.replace('#include <roughnessmap_fragment>','float pbL=smoothstep(.2,.5,dot(texelColor.rgb,vec3(.3333))),roughnessFactor=mix(pbR.x,pbR.y,pbL);')
+    .replace('#include <metalnessmap_fragment>','float metalnessFactor=mix(pbR.z,metalness,pbL);')
+    .replace('#include <aomap_fragment>','{float a=mix(1.,texture2D(normalMap,vUv).a,pbR.w);reflectedLight.indirectDiffuse*=a;reflectedLight.indirectSpecular*=a;reflectedLight.directDiffuse*=mix(1.,a,.5);}')};return m};
+const PBN=`
+float pH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float pN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(pH(i),pH(i+vec2(1.,0.)),f.x),mix(pH(i+vec2(0.,1.)),pH(i+vec2(1.,1.)),f.x),f.y);}
+vec3 pBmp(vec3 p,vec3 n,float h){vec3 sx=dFdx(p),sy=dFdy(p),r1=cross(sy,n),r2=cross(n,sx);float d=dot(sx,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*n-g+n*1e-12);}
+`;
+// carbon fibre: a 2x2 twill of 5 mm tows, each tow rounded and shining in its own direction, under clear resin; it fades to plain where the weave is finer than a pixel
+const CARBON_PARS=PBN+`varying vec3 vPb,vPn;float cbK=0.,cbW=0.,cbH=0.;void cbn(){vec3 a=abs(vPn);vec2 p=(a.x>a.y&&a.x>a.z?vPb.yz:a.y>a.z?vPb.xz:vPb.xy)*190.;vec2 w2=fwidth(p);cbK=1.-smoothstep(.25,.8,max(w2.x,w2.y));if(cbK<=0.)return;vec2 c=floor(p),f=fract(p)-.5;cbW=step(2.,mod(c.x+c.y,4.));float t=cbW>.5?f.y:f.x;cbH=(.25-t*t)*.0008;}
+`;
+const carbonFx=m=>{if(!PBRON)return m;m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vPb,vPn;').replace('#include <begin_vertex>','#include <begin_vertex>\n vPb=position;vPn=normal;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+CARBON_PARS).replace('#include <map_fragment>','#include <map_fragment>\n cbn();diffuseColor.rgb*=mix(1.,mix(.86,1.16,cbW),cbK);')
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,mix(.3,.5,cbW),cbK);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n if(cbK>0.)normal=pBmp(-vViewPosition,normal,cbH*cbK);').replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+ {vec3 q=reflectedLight.directSpecular;reflectedLight.directSpecular=q*.5/(1.+max(q.r,max(q.g,q.b))*1.6);q=reflectedLight.indirectSpecular;reflectedLight.indirectSpecular=q/(1.+max(q.r,max(q.g,q.b))*2.5);}`)};return m};
 const asphalt=cnv(256,1024,(g,w,h)=>{g.fillStyle='#2e3035';g.fillRect(0,0,w,h);
   for(let i=0;i<40;i++){const x=rnd()*w,y=rnd()*h,r=20+rnd()*80,rg=g.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,rnd()<.5?'rgba(0,0,0,.12)':'rgba(255,255,255,.04)');rg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=rg;g.fillRect(x-r,y-r,r*2,r*2)}
   for(let i=0;i<26000;i++){const c=rnd()<.5?20+rnd()*30|0:70+rnd()*60|0;g.fillStyle='rgba('+c+','+c+','+(c+3)+','+(.35+rnd()*.4)+')';const sz=rnd()<.9?1:2;g.fillRect(rnd()*w,rnd()*h,sz,sz)}
@@ -3165,7 +3190,7 @@ ribbon(i=>-HWI[i],i=>HWI[i],.02,.02,1,ROADM=new THREE.MeshStandardMaterial({map:
     for(let i=0;i<5200;i++){const c=rnd()*70|0;g.fillStyle='rgba('+(40+c)+','+(38+c)+','+(36+c)+','+(.1+rnd()*.3)+')';g.fillRect(rnd()*w,rnd()*h,1+rnd()*3,1+rnd()*2)}
     for(let i=0;i<70;i++){g.fillStyle='rgba(16,16,18,'+(.07+rnd()*.2)+')';g.fillRect(Math.pow(rnd(),1.8)*w*.8,rnd()*h,2+rnd()*8,60+rnd()*260)}
     const l=g.createLinearGradient(0,0,w,0);l.addColorStop(0,'rgba(14,14,16,.42)');l.addColorStop(.4,'rgba(14,14,16,.12)');l.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=l;g.fillRect(0,0,w,h)});kerbT.wrapS=kerbT.wrapT=THREE.RepeatWrapping;
-  const kerbT2=kerbT.clone();kerbT2.repeat.x=-1;kerbT2.needsUpdate=true;const kM=t=>new THREE.MeshStandardMaterial({map:t,vertexColors:true,roughness:.6,envMapIntensity:.5,side:THREE.DoubleSide});
+  const kerbT2=kerbT.clone();kerbT2.repeat.x=-1;kerbT2.needsUpdate=true;const kM=t=>pbrFrom(new THREE.MeshStandardMaterial({map:t,vertexColors:true,roughness:.6,envMapIntensity:.5,side:THREE.DoubleSide}),1.6,.8,.5,0,.4);
   const kw=(i,s)=>Math.max(.2,Math.min(1.4,(s>0?WR_:WL_)[i]-HWI[i]-.2));// never wider than the room in front of the wall
   ribbon(i=>HWI[i],i=>HWI[i]+kw(i,1),.035,.07,1,kM(kerbT),poolC,kerb);
   ribbon(i=>-HWI[i]-kw(i,-1),i=>-HWI[i],.07,.035,1,kM(kerbT2),poolC,kerb);
@@ -3492,6 +3517,7 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
     new THREE.MeshStandardMaterial({map:facO,emissive:0xffffff,emissiveMap:facOE,emissiveIntensity:.85,roughness:.5,metalness:.2,vertexColors:true}),
     new THREE.MeshStandardMaterial({map:facB,emissive:0xffffff,emissiveMap:facBE,emissiveIntensity:.8,roughness:.8,vertexColors:true}),
     new THREE.MeshStandardMaterial({map:facS,emissive:0xffffff,emissiveMap:facSE,emissiveIntensity:.8,roughness:.92,vertexColors:true})];
+  for(const k of[0,5,7,8])pbrFrom(MATS[k],1.5,.1,.9,.25,.6);pbrFrom(MATS[6],1.2,.1,.55,.35,.5);pbrFrom(MATS[1],.8,.08,.16,.6,.3);pbrFrom(MATS[2],1.6,.7,.6,.1,.5);
   for(const m of MATS)m.side=THREE.DoubleSide;
   const GEO=[[],[],[],[],[],[],[],[],[]].map(()=>({p:[],u:[],c:[]})),col=new THREE.Color();let nB=0,nS=0;
   const blocked=(x,z,k,mh)=>{if(PBZ.has(Math.round(x/4)+','+Math.round(z/4)))return true;if(k===8&&mh>7)return false;if(!nearTrack(x,z,WMAX+36))return false;const sd=trackSide(x,z);return sd.s===PS&&inPitRange(sd.i)&&sd.d<WALL+(STREET?30:36)||onPitRoad(x,z,9)};
@@ -3675,7 +3701,7 @@ const pitT=cnv(256,128,(g,w,h)=>{g.fillStyle='#6d6b78';g.fillRect(0,0,w,h);g.fil
     for(const t of[glT,glE,faT])t.wrapS=t.wrapT=THREE.RepeatWrapping;
     const fdM=new THREE.MeshStandardMaterial({map:faT,color:new THREE.Color(PB.col).multiplyScalar(.62),roughness:.8,side:THREE.DoubleSide});
     const glM=new THREE.MeshStandardMaterial({map:glT,emissive:0xffffff,emissiveMap:glE,emissiveIntensity:0,roughness:.15,metalness:.55,side:THREE.DoubleSide}),faM=new THREE.MeshStandardMaterial({map:faT,color:PB.col,roughness:.8,side:THREE.DoubleSide}),
-      slM=new THREE.MeshStandardMaterial({color:0xf2f2f0,roughness:.7,side:THREE.DoubleSide}),rfM=new THREE.MeshStandardMaterial({color:new THREE.Color(PB.col).multiplyScalar(.92),roughness:.6,metalness:.2,side:THREE.DoubleSide});LITADS.push(glM);
+      slM=new THREE.MeshStandardMaterial({color:0xf2f2f0,roughness:.7,side:THREE.DoubleSide}),rfM=new THREE.MeshStandardMaterial({color:new THREE.Color(PB.col).multiplyScalar(.92),roughness:.6,metalness:.2,side:THREE.DoubleSide});LITADS.push(glM);pbrFrom(glM,1.2,.07,.3,.5,.4);
     const GB=new Map(),add=(m,p,u)=>{if(!GB.has(m))GB.set(m,{p:[],u:[]});const G=GB.get(m);G.p.push(...p);G.u.push(...u)};
     // a wall strip along the lane between path samples q0..q1 at lateral offsets o (fixed) from y0 to y1 (both may vary along via functions)
     const P3=(q,o,y)=>{const a=qAt(q,o);return[a[0],y,a[1]]};
@@ -3874,7 +3900,7 @@ function mergeGeo(list){let n=0;const ranges=[];const parts=list.map(([g,m,part]
     if(q.attributes.color)col.set(q.attributes.color.array,o*3);else col.fill(1,o*3,(o+c)*3);o+=c}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.userData.ranges=ranges;return g}
 const CF=cnv(64,64,g=>{g.fillStyle='#141518';g.fillRect(0,0,64,64);for(let y=0;y<64;y+=4)for(let x=0;x<64;x+=4){g.fillStyle=((x+y)/4)%2?'#1d1f24':'#101114';g.fillRect(x,y,4,2);g.fillRect(x+((x/4)%2?0:2),y+2,2,2)}});CF.wrapS=CF.wrapT=THREE.RepeatWrapping;CF.repeat.set(4,4);
-const MAT={carbon:new THREE.MeshStandardMaterial({color:0xffffff,map:CF,vertexColors:true,side:THREE.DoubleSide,roughness:.42,metalness:.3,envMapIntensity:.9}),tyre:new THREE.MeshStandardMaterial({color:0x1a1b1d,roughness:.88,metalness:0}),
+const MAT={carbon:carbonFx(new THREE.MeshStandardMaterial({color:0xffffff,map:CF,vertexColors:true,side:THREE.DoubleSide,roughness:.42,metalness:.1,envMapIntensity:.55})),tyre:new THREE.MeshStandardMaterial({color:0x1a1b1d,roughness:.88,metalness:0}),
   rim:new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.32,metalness:.75,side:THREE.DoubleSide}),rear:Object.assign(new THREE.MeshBasicMaterial({color:new THREE.Color(1.5,.1,.12)}),{userData:{gl:1}}),
   visor:new THREE.MeshPhysicalMaterial({color:0x0a0a10,roughness:.05,metalness:.6,clearcoat:1}),
   band:{S:new THREE.MeshBasicMaterial({color:0xe8202a}),M:new THREE.MeshBasicMaterial({color:0xf2c400}),H:new THREE.MeshBasicMaterial({color:0xf2f2f2})}};
@@ -3888,9 +3914,13 @@ const LIV26={MER:[1,'#111214','#c3c7cc','#00a19b','#2b2d31'],FER:[2,'#ef1a2d','#
 // second colour on the spine, fin and nose tip, shut lines and cooling slots. Vertex red of -1 means "paint me"; anything else is a plain colour (helmet, scrapes).
 function liveryMat(team){if(!liv[team]){const f=FINISH[team]||[.4,.55,.2],T=TEAMS[team]||TEAMS.RBR,v=c=>{const h=hexC(c);return new THREE.Vector3(h[0],h[1],h[2])},m=liv[team]=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:f[0],metalness:.2,clearcoat:f[1],clearcoatRoughness:f[2],envMapIntensity:.5});
     const L=LIV26[team]||[0,T.main,T.sec,T.acc,T.main];m.onBeforeCompile=sh=>{const w=c=>{const q=new THREE.Color(c).convertSRGBToLinear();return new THREE.Vector3(q.r,q.g,q.b)},vv=v;sh.uniforms.lM={value:vv(L[1])};sh.uniforms.lS={value:vv(L[2])};sh.uniforms.lA={value:vv(L[3])};sh.uniforms.lB={value:vv(L[4])};sh.uniforms.lT={value:L[0]};sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCar;').replace('#include <begin_vertex>','#include <begin_vertex>\n vCar=position;');
-      sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+ float gr=${PBRON?1:0}.*clamp(1.-smoothstep(.05,.42,vCar.y),0.,1.)*pN(vCar.xy*vec2(5.,16.)+vCar.z*3.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.046,.04),gr*.45);roughnessFactor=mix(roughnessFactor,.8,gr*.7);`)
+       .replace('#include <clearcoat_normal_fragment_maps>',`#include <clearcoat_normal_fragment_maps>
+ {vec3 p=vCar*420.;float w=max(length(fwidth(p)),1e-3),k=${PBRON?1:0}.*(1.-smoothstep(.6,2.2,w));if(k>0.){vec3 c=floor(p);float a=pH(c.xy+c.z*17.3),b=pH(c.yz+c.x*9.7);normal=normalize(normal+(vec3(a,b,pH(c.zx+c.y*5.1))-.5)*.22*k);}}`)
+       .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
  {vec3 q=reflectedLight.directSpecular;q/=1.+max(q.r,max(q.g,q.b))*.35;reflectedLight.directSpecular=q;q=reflectedLight.indirectSpecular;q/=1.+max(q.r,max(q.g,q.b))*1.6;reflectedLight.indirectSpecular=q;}`).replace('#include <common>',`#include <common>
-varying vec3 vCar;uniform vec3 lM,lS,lA,lB;uniform float lT;float ed(float d){float w=max(fwidth(d),1e-4);return smoothstep(-w,w,d);}float ln(float d,float h){float w=max(fwidth(d),1e-4);return 1.-smoothstep(h,h+w*1.5,abs(d));}`)
+varying vec3 vCar;${PBN}uniform vec3 lM,lS,lA,lB;uniform float lT;float ed(float d){float w=max(fwidth(d),1e-4);return smoothstep(-w,w,d);}float ln(float d,float h){float w=max(fwidth(d),1e-4);return 1.-smoothstep(h,h+w*1.5,abs(d));}`)
       .replace('#include <color_fragment>',`float lv=clamp(-vColor.r,0.,1.);if(lv>0.){float x=vCar.x,y=vCar.y,z=abs(vCar.z);vec3 c=lM;
  float fl=y-(.43+.13*smoothstep(.3,-1.5,x)),sd=ed(z-.2)*ed(x+2.02)*ed(.75-x),nz=x-2.36+z*1.6;
  float fw=ed(x-2.4)*ed(.36-y),rw=ed(-2.04-x),eng=ed(-.05-x)*ed(y-.72)*ed(x+2.05),fin=ed(.035-z)*ed(y-.9)*ed(-.42-x),pod=ed(z-.36)*ed(x+1.9)*ed(.75-x),cock=ed(.95-x)*ed(x+.35)*ed(.42-z)*ed(y-.72),spine=ed(y-.8)*ed(.2-z)*ed(.15-x)*ed(x+2.05),wing=max(fw,rw);
@@ -3955,11 +3985,20 @@ function limb(pts,rad,seg,n){const c=new THREE.CatmullRomCurve3(pts.map(p=>new T
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const o=g.toNonIndexed(),uv=[],N0=o.attributes.position.count;for(let i=0;i<N0;i++)uv.push(o.attributes.position.getX(i)*9+o.attributes.position.getZ(i)*9,o.attributes.position.getY(i)*9);o.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));return o}
 // Wheels turn and steer in the vertex shader: each car has its own spin and steer values, the program is shared. Geometry stays in the car's frame, so damage and the pit crew can still use it.
 const HUB=[1.72,-1.65,.36];
-const wheelMat=(base,u)=>{const m=base.clone();m.onBeforeCompile=sh=>{sh.uniforms.uSpin=u.spin;sh.uniforms.uSteer=u.steer;
+const wheelMat=(base,u)=>{const m=base.clone(),b0=sh=>{sh.uniforms.uSpin=u.spin;sh.uniforms.uSteer=u.steer;
     sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
 uniform float uSpin,uSteer;vec3 whl(vec3 p,vec3 at,float o){bool f=at.x>0.;vec3 h=vec3(f?${HUB[0]}:${HUB[1]},${HUB[2]},f?.83*sign(at.z):0.)*o;p-=h;float c=cos(uSpin),s=sin(uSpin);p.xy=vec2(c*p.x+s*p.y,-s*p.x+c*p.y);if(f){c=cos(uSteer);s=sin(uSteer);p.xz=vec2(c*p.x-s*p.z,s*p.x+c*p.z);}return p+h;}`)
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=whl(objectNormal,position,0.);').replace('#include <begin_vertex>','vec3 transformed=position.y<-1.?position:whl(position,position,1.);')};
-  m.customProgramCacheKey=()=>'whl';return m};
+  const tyre=base===MAT.tyre&&PBRON;m.onBeforeCompile=b0;if(tyre){m.envMapIntensity=.4;m.onBeforeCompile=(sh,r)=>{b0(sh,r);sh.uniforms.uWear=u.wear;
+    // rubber: moulded rings on the sidewall; on the tread a scrubbed band that greys, grains and tears as the set wears
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vTy,vTn;').replace('#include <begin_vertex>',`#include <begin_vertex>\n vTy=vec3(position.x-(position.x>0.?${HUB[0]}:${HUB[1]}),position.y-${HUB[2]},position.z);vTn=normal;`);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTy,vTn;uniform float uWear;float tT=0.,tG=0.,tH=0.;'+PBN)
+      .replace('#include <map_fragment>',`#include <map_fragment>
+ {float r=length(vTy.xy),a=atan(vTy.y,vTy.x);tT=1.-smoothstep(.35,.75,abs(vTn.z));vec2 q=vec2(a*r,vTy.z);float w=max(length(fwidth(q)),1e-5),n=pN(vec2(a*2.5,q.y*70.)),g=pN(vec2(a*30.,q.y*45.)),m=pN(vec2(a*9.,q.y*14.)+3.);
+ tG=tT*smoothstep(.95-.75*uWear,1.15-.45*uWear,m*.6+g*.4);float s=mix(.85+.3*n,1.,smoothstep(.004,.03,w));diffuseColor.rgb*=mix(1.,s*(1.05+.6*uWear),tT);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.26,.25),tG*.35);
+ tH=tT>.5?(g*.0012*(.25+uWear)+n*.0003)*(1.-smoothstep(.003,.012,w)):.0006*sin(r*620.)*(1.-smoothstep(.002,.006,w))*(1.-smoothstep(.27,.3,r)*(1.-smoothstep(.325,.335,r)));}`)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(.6,mix(.74,.97,clamp(uWear+tG,0.,1.)),tT);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal=pBmp(-vViewPosition,normal,tH);').replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n reflectedLight.directSpecular*=.45;')}}
+  m.customProgramCacheKey=()=>'whl'+(tyre?'T':'');return m};
 const TYRE_G=(()=>{const p=[[.235,-.5],[.262,-.5],[.3,-.512],[.335,-.49],[.353,-.43],[.36,-.33],[.36,0],[.36,.33],[.353,.43],[.335,.49],[.3,.512],[.262,.5],[.235,.5]].map(q=>new THREE.Vector2(q[0],q[1]));const g=new THREE.LatheGeometry(p,36);g.rotateX(Math.PI/2);return g})();
 const G={box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(1,1,1,20),sph:new THREE.SphereGeometry(1,18,12),disc:new THREE.CylinderGeometry(1,1,1,28),rod:new THREE.CylinderGeometry(1,1,1,6),
   arc:new THREE.RingGeometry(.283,.306,20,1,.35,Math.PI-.7),lip:new THREE.TorusGeometry(.238,.009,5,32)};
@@ -4027,7 +4066,7 @@ function carParts(teamId){if(CARGEO[teamId])return CARGEO[teamId];const T=TEAMS[
   return CARGEO[teamId]=[[P,0,''],[C,1,''],[FF,1,'F'],[FR,0,'R'],[D,0,'',1],[MC,0,'',1]].flatMap(([S,cock,flap,drv])=>Object.keys(S).map(k=>({k,cock,flap,drv,geo:mergeGeo(S[k])})))}
 // race number, on the fin and the nose
 const numT={};function numMat(no,T){const k=no+T.main;return numT[k]=numT[k]||new THREE.MeshStandardMaterial({map:cnv(128,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.font='italic 900 92px "Titillium Web", Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=10;const l=hexC(T.sec),lt=l[0]*.3+l[1]*.6+l[2]*.1;g.strokeStyle=lt>.35?'#101014':'#f6f6f6';g.strokeText(no,w/2-4,h/2+4);g.fillStyle=lt>.35?'#ffffff':T.main==='#f0f0f5'||T.main==='#e8e8e8'?'#c01020':'#101014';g.fillText(no,w/2-4,h/2+4)}),transparent:true,alphaTest:.3,roughness:.45,polygonOffset:true,polygonOffsetFactor:-2})}
-function makeCar(teamId,ghost,no){const T=TEAMS[teamId]||TEAMS.RBR,g=new THREE.Group(),u={spin:{value:0},steer:{value:0}};
+function makeCar(teamId,ghost,no){const T=TEAMS[teamId]||TEAMS.RBR,g=new THREE.Group(),u={spin:{value:0},steer:{value:0},wear:{value:0}};
   const mats=ghost?null:{paint:liveryMat(teamId),carbon:MAT.carbon,tyre:wheelMat(MAT.tyre,u),rim:wheelMat(MAT.rim,u),band:wheelMat(MAT.band.M,u),rear:Object.assign(MAT.rear.clone(),{userData:{gl:1}}),visor:MAT.visor},flat={tyre:MAT.tyre,rim:MAT.rim,band:MAT.band.M};
   const gm=ghost?new THREE.MeshBasicMaterial({color:0xb26bff,transparent:true,opacity:.3,depthWrite:false}):null;g.userData.wu=u;g.userData.flaps=[];
   for(const p of carParts(teamId)){const geo=p.geo.clone(),k=p.k;geo.userData.ranges=p.geo.userData.ranges;const exh=k==='rim'&&!p.geo.userData.ranges.length,mesh=new THREE.Mesh(geo,gm||mats[k]);if(p.cock)mesh.userData.cock=1;if(p.drv)mesh.userData.drv=1;if(k==='band')mesh.userData.band=1;mesh.userData.kind=k;mesh.userData.flat=flat[k];mesh.userData.ranges=geo.userData.ranges;mesh.castShadow=mesh.receiveShadow=!gm;
@@ -4038,7 +4077,7 @@ function makeCar(teamId,ghost,no){const T=TEAMS[teamId]||TEAMS.RBR,g=new THREE.G
   scene.add(g);return g}
 // per frame: wheels roll and steer, wings open in straight mode
 const _f1=new THREE.Matrix4(),_f2=new THREE.Matrix4();
-function carTick(c,m,dt){const u=m.userData.wu;if(!u)return;
+function carTick(c,m,dt){const u=m.userData.wu;if(!u)return;u.wear.value=Math.min(1,(c.wear||0)*1.2);
   if(dt>0){const U=m.userData,a=(c.v-(U.pv??c.v))/dt;U.pv=c.v;U.hv=Math.max(0,(U.hv||0)-dt);if(a<-9)U.hv=.35;const wet=SET.wx==='fog'||SET.wx==='wet',on=(U.hv>0||c.pit||wet)&&(time*4+(c.pref||0)*3)%1<.5;if(!U.rl){U.rl=[];m.traverse(o=>{if(o.material&&o.material.isMeshBasicMaterial&&o.userData.kind==='rear')U.rl.push(o.material)})}
     for(const r of U.rl)on?r.color.setRGB(4.2,.22,.3):r.color.setRGB(.62,.04,.05)}
 u.spin.value=(u.spin.value+c.v/HUB[2]*dt)%(Math.PI*2);const st=c===car?lerp((car.stShow||0)*.3,clamp((car.kst||0)*5+(car.stShow||0)*.015,-.36,.36),clamp(car.v/12,0,1)):clamp((KA[c.idx]||0)*5,-.25,.25);u.steer.value+=(st-u.steer.value)*Math.min(1,dt*(c===car?35:12));
@@ -4050,7 +4089,7 @@ function setBand(c){const t=c.tyre||'M';if(c.bandT===t||!c.m)return;c.bandT=t;c.
 const HEAD={ax:0,ay:0,yaw:0,b:0};let MIRRT=null,MIRC=null,WDISP=null,mirF=0;
 function cockRig(g){const T=TEAMS[car.team]||TEAMS.RBR,LV6=LIV26[car.team]||[0,T.main,T.sec,T.acc,T.main],R=new THREE.Group();R.userData.rig=1;g.add(R);g.userData.rig=R;
   const lin=(c,k)=>{const q=new THREE.Color(c).convertSRGBToLinear();return[q.r*(k||1),q.g*(k||1),q.b*(k||1)]},V=(x,y,z)=>new THREE.Vector3(x,y,z),std=o=>new THREE.MeshStandardMaterial(Object.assign({color:0xffffff,vertexColors:true,side:THREE.DoubleSide},o)),
-    dark=std({map:CF,roughness:.55,metalness:.2,envMapIntensity:.9}),soft=std({roughness:.9,envMapIntensity:.7}),metal=std({roughness:.35,metalness:.75}),cloth=std({map:CLOTH,roughness:.95,envMapIntensity:.5}),
+    dark=carbonFx(std({map:CF,roughness:.5,metalness:.1,envMapIntensity:.7})),soft=std({roughness:.9,envMapIntensity:.7}),metal=std({roughness:.35,metalness:.75}),cloth=std({map:CLOTH,roughness:.95,envMapIntensity:.5}),
     B={},put=(k,geo,col,m)=>(B[k]=B[k]||[]).push([col?tint(geo,col):geo,m||I]),flush=(p,mats)=>{for(const k in mats)if(B[k]){const m=new THREE.Mesh(mergeGeo(B[k]),mats[k]);m.frustumCulled=false;p.add(m);delete B[k]}};
   // ---- the tub: the same monocoque, but with a real opening. T: height of its centre line, W: half width
   const tab=(t,x)=>{let k=0;while(k<t.length-2&&x<t[k+1][0])k++;const[a,b]=[t[k],t[k+1]],f=clamp((x-a[0])/(b[0]-a[0]),0,1),q=f*f*(3-2*f);return a[1]+(b[1]-a[1])*(f*.6+q*.4)},
@@ -5357,15 +5396,18 @@ const NIGHT_BG=scene.background,NIGHT_ENV=scene.environment;
 // photo-style detail on asphalt and concrete: tiled micro-texture on top of the long-range road texture
 const TLD=new THREE.TextureLoader(),dtx=k=>{const t=TLD.load(TEXB64[k]);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=MAXA;return t};
 const DT={asD:dtx('asD'),asN:dtx('asN'),asR:dtx('asR'),coD:dtx('coD'),coN:dtx('coN')};
-function addDetail(mat,d,n,r,sx,sy,ns){if(!mat)return;mat.normalMap=n;mat.normalScale=new THREE.Vector2(ns,ns);mat.bumpMap=null;if(r){mat.roughnessMap=r;mat.roughness=1}
-  mat.onBeforeCompile=sh=>{sh.uniforms.dMap={value:d};sh.uniforms.dScale={value:new THREE.Vector2(sx,sy)};
-    sh.fragmentShader='uniform sampler2D dMap;uniform vec2 dScale;\n'+sh.fragmentShader
+function addDetail(mat,d,n,r,sx,sy,ns,o){if(!mat)return;o=o||{};mat.normalMap=n;mat.normalScale=new THREE.Vector2(ns,ns);mat.bumpMap=null;if(r){mat.roughnessMap=r;mat.roughness=1}
+  mat.onBeforeCompile=sh=>{sh.uniforms.dMap={value:d};sh.uniforms.dScale={value:new THREE.Vector2(sx,sy)};sh.uniforms.dK={value:new THREE.Vector4(o.road?1:0,o.wall?1:0,o.metal||0,o.n2?1:0)};sh.uniforms.dN2={value:o.n2||n};
+    sh.fragmentShader='uniform sampler2D dMap,dN2;uniform vec2 dScale;uniform vec4 dK;\n'+PBN+sh.fragmentShader
       .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n\treflectedLight.directSpecular*=.3;/* stones shade one another: a rough road into the sun shines far less than the smooth-surface formula says */')
-      .replace('#include <map_fragment>','#include <map_fragment>\n\tdiffuseColor.rgb*=mix(vec3(1.0),texture2D(dMap,vUv*dScale).rgb*2.0,0.6);')
-      .replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.split('texture2D( normalMap, vUv )').join('texture2D( normalMap, vUv*dScale )'))
-      .replace('#include <roughnessmap_fragment>',THREE.ShaderChunk.roughnessmap_fragment.split('texture2D( roughnessMap, vUv )').join('(texture2D( roughnessMap, vUv*dScale )*2.0)'))};
+      .replace('#include <map_fragment>','#include <map_fragment>\n\tdiffuseColor.rgb*=mix(vec3(1.0),texture2D(dMap,vUv*dScale).rgb*2.0,0.6);float pbL=dot(texelColor.rgb,vec3(.3333)),wD=0.,wR=0.;if(dK.x>.5)diffuseColor.rgb*=vec3(1.05,1.,.93);if(dK.y>.5){vec2 q=vUv*vec2(3.,40.);float n1=pN(q),n2=pN(q*vec2(.7,5.3)+7.);wD=clamp((1.-smoothstep(0.,.45,vUv.x))*(.25+.75*n1)+.35*smoothstep(.55,.9,n2)*n1,0.,1.);wR=dK.z>0.?smoothstep(.72,.9,pN(q*vec2(1.3,2.1)+31.)*.55+n2*.45):0.;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33,.3,.26),wD*.42);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.24,.13),wR*.6);}')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=dK.z>0.?dK.z*(1.-.7*wD)*(1.-wR):metalness;')
+      .replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.split('texture2D( normalMap, vUv )').join('texture2D( normalMap, vUv*dScale )')+'\n\tif(dK.w>.5)normal=perturbNormal2Arb(-vViewPosition,normal,texture2D(dN2,vUv).xyz*2.-1.,faceDirection);')
+      .replace('#include <roughnessmap_fragment>',THREE.ShaderChunk.roughnessmap_fragment.split('texture2D( roughnessMap, vUv )').join('(texture2D( roughnessMap, vUv*dScale )*2.0)')+'\n\tif(dK.x>.5)roughnessFactor*=mix(.74,1.06,smoothstep(.08,.24,pbL));if(dK.y>.5)roughnessFactor=dK.z>0.?mix(.38,.9,max(wD,wR)):mix(roughnessFactor,.95,wD);')};
   mat.needsUpdate=true}
-addDetail(ROADM,DT.asD,DT.asN,DT.asR,HW*1.6,16,.35);addDetail(RUNM,DT.asD,DT.asN,DT.asR,(WALL-HW)*.8,16,.4);addDetail(WALLM,DT.coD,DT.coN,null,.55,10,.6);
+addDetail(ROADM,DT.asD,DT.asN,DT.asR,HW*1.6,16,.35,{road:1});addDetail(RUNM,DT.asD,DT.asN,DT.asR,(WALL-HW)*.8,16,.4,{road:1});
+{const steel=VIBE.rail==='armco';let n2=null;if(steel&&PBRON){const c=cnv(256,64,(g,w,h)=>{const I=g.createImageData(w,h);for(let x=0;x<w;x++){let v=0;for(let k=0;k<3;k++){const u=(x/w-.04-k*.32)/.28;if(u>0&&u<1)v=Math.max(v,Math.min(1,Math.min(u,1-u)*12)*(.62+.38*Math.cos((u-.17)*Math.PI*3)))}for(let y=0;y<h;y++){const q=(y*w+x)*4;I.data[q]=I.data[q+1]=I.data[q+2]=v*255;I.data[q+3]=255}}g.putImageData(I,0,0)});n2=nrmOf(c,9)}
+addDetail(WALLM,DT.coD,DT.coN,null,.55,10,steel?.15:.6,{wall:PBRON?1:0,metal:steel&&PBRON?.6:0,n2});if(steel&&PBRON)WALLM.envMapIntensity=.6}
 // remember every glowing material so daylight can dim it
 const GLOW=[];scene.traverse(o=>{if(!o.material)return;for(const m of[].concat(o.material)){if(m.userData.gl)continue;if(m.emissive&&m.emissiveIntensity>0&&(m.emissive.r+m.emissive.g+m.emissive.b)>0){m.userData.gl=1;GLOW.push([m,'e',m.emissiveIntensity])}
   else if(m.isMeshBasicMaterial&&m.color&&Math.max(m.color.r,m.color.g,m.color.b)>1.01){m.userData.gl=1;GLOW.push([m,'c',m.color.clone()])}}});
@@ -5533,7 +5575,7 @@ if(TRK.type!=='street'&&!VEGAS){const B=[],slow=turnIdx.filter(t=>VL[t]<46).sort
     T.forEach(([j,sd,w])=>{const len=wy(j,sd)[1],nc=Math.max(2,Math.min(6,Math.round(len/.667))),st=len/nc;for(let c=0;c<nc;c++)for(let row=0;row<2;row++){q.setFromEuler(e3.set(0,rnd()*6.28,0));TM.setMatrixAt(k,mm.compose(at(j,sd,w+.08+row*.6,.55,(c-(nc-1)/2)*st+row*st/2),q,one));const n=((j*3+c)/6|0)%4;TM.setColorAt(k++,cc.set(row?0x1a1a1c:n===0?0xb9b7b2:n===2?0x9c1620:0x1c1c1f))}});TM.count=k;TM.castShadow=TM.receiveShadow=true;scene.add(TM)}}
 let tunF=0,TUNB=null;
 function tunnelTick(dt){if(!TUNNELS.length||!TUNB)return;const c=SET.cam==='tv'?null:car;let want=0;if(c&&state==='play'){const i=c.idx;want=INTUN[i]&&INTUN[(i+6)%N]&&INTUN[(i-6+N)%N]?1:INTUN[i]?.6:0}
-  tunF+=(want-tunF)*Math.min(1,dt*2.5);dl.intensity=TUNB[0]*(1-.82*tunF);hemi.intensity=TUNB[1]*(1-.45*tunF);if(tunnelTick.f!==tunF){tunnelTick.f=tunF;for(const k in liv)liv[k].envMapIntensity=.5*(1-.8*tunF);MAT.carbon.envMapIntensity=.9*(1-.8*tunF)}R3.toneMappingExposure=TUNB[2]*(1+.12*tunF)}
+  tunF+=(want-tunF)*Math.min(1,dt*2.5);dl.intensity=TUNB[0]*(1-.82*tunF);hemi.intensity=TUNB[1]*(1-.45*tunF);if(tunnelTick.f!==tunF){tunnelTick.f=tunF;for(const k in liv)liv[k].envMapIntensity=.5*(1-.8*tunF);MAT.carbon.envMapIntensity=.55*(1-.8*tunF)}R3.toneMappingExposure=TUNB[2]*(1+.12*tunF)}
 // clouds: painted cumulus cards high around the circuit (day and sunset)
 const CLOUDS=new THREE.Group();scene.add(CLOUDS);
 {const tex=[0,1,2,3].map(v=>cnv(512,256,(g,w,h)=>{g.clearRect(0,0,w,h);const base=h*.8,n=70+v*12;
@@ -6110,7 +6152,7 @@ requestAnimationFrame(()=>requestAnimationFrame(()=>{try{localStorage.setItem('l
 }
 </script>
 <script>(()=>{let d=0;const go=()=>{if(d++)return;const g=document.getElementById('game'),s=document.createElement('script');s.textContent=g.textContent;g.remove();document.body.append(s)};requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(go,0)));setTimeout(go,document.hidden?0:400)})()</script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&window.self===window.top)addEventListener('load',()=>{const V='20261227215840',S=navigator.serviceWorker;let nv='';
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&window.self===window.top)addEventListener('load',()=>{const V='20261227220732',S=navigator.serviceWorker;let nv='';
 const go=()=>{if(!nv||nv===V||state!=='start')return;try{if(sessionStorage.getItem('f1upd')===nv)return;sessionStorage.setItem('f1upd',nv)}catch(e){return}location.reload()};
 S.addEventListener('message',e=>{if(e.data&&e.data.f1v){nv=e.data.f1v;go()}});
 S.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden){go();r.update().catch(()=>{})}})}).catch(()=>{});setInterval(go,5000)})</script>

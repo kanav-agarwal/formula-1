@@ -723,7 +723,7 @@ function qribbon(off1,off2,y1,y2,step,mat,vfn,filter){// the same along the pit 
 // ---------- physically based materials: normal, roughness, metal and shadow-in-the-gaps (AO) maps worked out from the painted textures or straight in the shader; nothing is downloaded
 const PBRON=!PERF0;
 // a normal map (and AO in its alpha) from the brightness of a painted texture: dark = deep (windows, joints), light = proud
-const nrmOf=(tex,k,dk)=>{if(tex.userData_n)return tex.userData_n;const c=tex.image,w=c.width,h=c.height,s=c.getContext('2d').getImageData(0,0,w,h).data,H=new Float32Array(w*h),o=new Uint8Array(w*h*4);
+const nrmOf=(tex,k,dk)=>{if(tex.userData_n)return tex.userData_n;const c0=tex.image,w=c0.width,h=c0.height,c=document.createElement('canvas');c.width=w;c.height=h;const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(c0,0,0);const s=cx.getImageData(0,0,w,h).data,H=new Float32Array(w*h),o=new Uint8Array(w*h*4);
   for(let i=0;i<w*h;i++)H[i]=Math.min(1,(s[i*4]+s[i*4+1]+s[i*4+2])/765*(dk||1));const at=(x,y)=>H[((y+h)%h)*w+(x+w)%w];
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const nx=(at(x-1,y)-at(x+1,y))*k,ny=(at(x,y+1)-at(x,y-1))*k,l=1/Math.hypot(nx,ny,1),q=((h-1-y)*w+x)*4,m=H[y*w+x],a=(at(x-4,y)+at(x+4,y)+at(x,y-4)+at(x,y+4))/4;
     o[q]=127.5+127.5*nx*l;o[q+1]=127.5+127.5*ny*l;o[q+2]=127.5+127.5*l;o[q+3]=255*Math.max(.35,Math.min(1,1-(a-m)*1.3))}
@@ -743,7 +743,8 @@ const CARBON_PARS=PBN+`varying vec3 vPb,vPn;float cbK=0.,cbW=0.,cbH=0.;void cbn(
 `;
 const carbonFx=m=>{if(!PBRON)return m;m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vPb,vPn;').replace('#include <begin_vertex>','#include <begin_vertex>\n vPb=position;vPn=normal;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+CARBON_PARS).replace('#include <map_fragment>','#include <map_fragment>\n cbn();diffuseColor.rgb*=mix(1.,mix(.86,1.16,cbW),cbK);')
-    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,mix(.3,.5,cbW),cbK);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n if(cbK>0.)normal=pBmp(-vViewPosition,normal,cbH*cbK);')};return m};
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,mix(.3,.5,cbW),cbK);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n if(cbK>0.)normal=pBmp(-vViewPosition,normal,cbH*cbK);').replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+ {vec3 q=reflectedLight.directSpecular;reflectedLight.directSpecular=q*.5/(1.+max(q.r,max(q.g,q.b))*1.6);q=reflectedLight.indirectSpecular;reflectedLight.indirectSpecular=q/(1.+max(q.r,max(q.g,q.b))*2.5);}`)};return m};
 const asphalt=cnv(256,1024,(g,w,h)=>{g.fillStyle='#2e3035';g.fillRect(0,0,w,h);
   for(let i=0;i<40;i++){const x=rnd()*w,y=rnd()*h,r=20+rnd()*80,rg=g.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,rnd()<.5?'rgba(0,0,0,.12)':'rgba(255,255,255,.04)');rg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=rg;g.fillRect(x-r,y-r,r*2,r*2)}
   for(let i=0;i<26000;i++){const c=rnd()<.5?20+rnd()*30|0:70+rnd()*60|0;g.fillStyle='rgba('+c+','+c+','+(c+3)+','+(.35+rnd()*.4)+')';const sz=rnd()<.9?1:2;g.fillRect(rnd()*w,rnd()*h,sz,sz)}
