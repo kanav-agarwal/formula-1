@@ -38,13 +38,17 @@ const UP=`uniform sampler2D t;uniform vec2 px;uniform float w;varying vec2 vUv;v
  c+=(texture2D(t,vUv+d.xw).rgb+texture2D(t,vUv-d.xw).rgb+texture2D(t,vUv+d.wy).rgb+texture2D(t,vUv-d.wy).rgb)*2.;c+=texture2D(t,vUv+d.xy).rgb+texture2D(t,vUv-d.xy).rgb+texture2D(t,vUv+d.zy).rgb+texture2D(t,vUv-d.zy).rgb;gl_FragColor=vec4(c*w/16.,1.);}`;
 
 // ---- 3. the last step: haze, speed blur, bloom, sun glare, exposure, white balance, highlights and shadows, ACES, contrast, colour, vignette, grain
-const FINAL=`uniform sampler2D tDiffuse,tBloom,tVol,tDepth;uniform float uT,uSpd,uSat,uCon,uVig,uCA,uGr,uExp,uBloom,uHiL,uShL,uVolOn;uniform vec3 uSh,uHi,uSunC,uHz,uWB;uniform vec4 uSun;uniform vec2 uNF;varying vec2 vUv;
+const FINAL=`uniform sampler2D tDiffuse,tBloom,tVol,tDepth;uniform float uT,uSpd,uSat,uCon,uVig,uCA,uGr,uExp,uBloom,uHiL,uShL,uVolOn,uDrop,uDT,uAsp;uniform vec3 uSh,uHi,uSunC,uHz,uWB;uniform vec4 uSun;uniform vec2 uNF;varying vec2 vUv;
  float far(vec2 p){float z=texture2D(tDepth,p).r*2.-1.;return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x));}
  float sky(vec2 p){return step(.99999,texture2D(tDepth,clamp(p,.002,.998)).r);}
  float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
  vec3 aces(vec3 c){mat3 A=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
   c=A*(c/.6);c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);return clamp(B*c,0.,1.);}
+ // drops on the lens or visor: each sits, shrinks as the wind takes it, and shows the scene upside down like a small lens
+ vec2 drops(vec2 u){vec2 o=vec2(0.);for(int i=0;i<3;i++){float k=float(i),s=7.+k*8.;vec2 p=u*vec2(uAsp,1.)*s+k*3.7;p.y+=uDT*.02*s;vec2 g=floor(p);float h=hash(g*.37+k),t=uDT*(.22+.25*h)+h*9.,n=floor(t);t-=n;float a=hash(g*.71+n*.13+k),b=hash(g*.53+n*.29+k*2.);
+  vec2 d=fract(p)-.5-vec2(a-.5,b-.5)*.5;d.y*=.85;float R=(.06+.13*a*b)*(1.-t*t)*step(1.-uDrop*.62,hash(g*.19+n*.41+k*5.)),q=length(d)/max(R,1e-3);if(R>.01&&q<1.)o-=d/s*(.9+q*q*1.3)*(1.-smoothstep(.45,1.,q))*2.2;}return o;}
  void main(){vec2 c=vUv-.5;float r=length(c);
+  if(uDrop>.01){vec2 o=drops(vUv);c=clamp(c+o*vec2(1./uAsp,1.),-.498,.498);}
   if(uHz.x>0.){float b=(vUv.y-uHz.y+.016)/.034;b=uHz.x*exp(-b*b);if(b>.00005){vec2 o=b*vec2(sin(vUv.y*260.+uHz.z*9.+sin(vUv.x*61.+uHz.z*2.)*2.2),.6*sin(vUv.x*190.+uHz.z*7.+vUv.y*300.));c+=o*smoothstep(180.,600.,min(far(vUv),far(vUv+o)));}}
   vec3 col=vec3(0.);float tw=0.;
   if(uSpd<.02){col=vec3(texture2D(tDiffuse,.5+c*(1.+uCA*r*4.)).r,texture2D(tDiffuse,.5+c).g,texture2D(tDiffuse,.5+c*(1.-uCA*r*4.)).b);tw=1.;}
@@ -70,7 +74,7 @@ function Pipeline(R,scene,camera){
   const d0=pass(DOWN,{t:{value:null},px:{value:new V2()},thr:{value:1},exo:{value:1}},{defines:{FIRST:''}}),d1=pass(DOWN,{t:{value:null},px:{value:new V2()},thr:{value:1},exo:{value:1}}),
     up=pass(UP,{t:{value:null},px:{value:new V2()},w:{value:1}},{blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendEquation:THREE.AddEquation,transparent:true});
   const U=T.uniforms={tDiffuse:{value:null},tBloom:{value:null},tVol:{value:null},tDepth:{value:null},uVolOn:{value:0},uT:{value:0},uSpd:{value:0},uSat:{value:1},uCon:{value:1},uSh:{value:new V3(1,1,1)},uHi:{value:new V3(1,1,1)},uVig:{value:.3},uCA:{value:.0014},uGr:{value:.02},
-    uSun:{value:new V4(0,0,0,1.78)},uSunC:{value:new V3(1,.9,.7)},uHz:{value:new V3(0,.5,0)},uNF:{value:new V2(.2,4000)},uExp:{value:1},uBloom:{value:1},uHiL:{value:0},uShL:{value:0},uWB:{value:new V3(1,1,1)}};
+    uSun:{value:new V4(0,0,0,1.78)},uSunC:{value:new V3(1,.9,.7)},uHz:{value:new V3(0,.5,0)},uNF:{value:new V2(.2,4000)},uExp:{value:1},uBloom:{value:1},uHiL:{value:0},uShL:{value:0},uWB:{value:new V3(1,1,1)},uDrop:{value:0},uDT:{value:0},uAsp:{value:1.78}};
   const fin=pass(FINAL,U);T.bloom={strength:1,threshold:1.1,radius:.85};T.rt=null;T.before=[];T.mid=[];let w0=0,h0=0,n0=-1;
   T.half=half;T.pass=pass;T.draw=(m,to,c)=>draw(R,m,to,c);
   T.setSize=(w,h,samples)=>{w=Math.max(2,Math.round(w));h=Math.max(2,Math.round(h));if(w===w0&&h===h0&&samples===n0)return;w0=w;h0=h;

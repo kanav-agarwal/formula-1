@@ -13,10 +13,10 @@ rfW=instanceMatrix*rfW;
 #endif
 rfW=modelMatrix*rfW;rfW.y=-max(rfW.y,0.);mvPosition=viewMatrix*rfW;gl_Position=projectionMatrix*mvPosition;}
 `}
-const U={rfT:{value:null},rfPx:{value:new V2(1,1)},rfOn:{value:0},rfL:{value:null},rfN:{value:1},rfW:{value:1}};
+const U={rfT:{value:null},rfPx:{value:new V2(1,1)},rfOn:{value:0},rfL:{value:null},rfN:{value:1},rfW:{value:1},rfF:{value:1},rfD:{value:.5},rfR:{value:0},rfC:{value:0}};// rfF: film of water 0..1, rfW: how full the puddles are, rfD: how dry the racing line is, rfR: rain falling, rfC: clock
 const PARS=`
 #ifdef WET
-varying vec3 vRW;uniform sampler2D rfT,rfL;uniform vec2 rfPx;uniform float rfOn,rfN,rfW;float wF=0.,wP=0.;
+varying vec3 vRW;uniform sampler2D rfT,rfL;uniform vec2 rfPx;uniform float rfOn,rfN,rfW,rfF,rfD,rfR,rfC;float wF=0.,wP=0.;
 float rH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float rN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rH(i),rH(i+vec2(1.,0.)),f.x),mix(rH(i+vec2(0.,1.)),rH(i+vec2(1.,1.)),f.x),f.y);}
 // wF: how wet (0 dry, 1 a film of water), wP: standing water. It gathers in the hollows and at the edges; the cars keep the racing line drier
@@ -24,9 +24,11 @@ void wetAt(vec2 uv){vec2 p=vRW.xz;float far=length(vViewPosition),n=rN(p*.1)*.55
 #ifdef WETROAD
  vec4 t=texture2D(rfL,vec2(uv.y/rfN,.5));float hw=t.g*16.,x=(uv.x*2.-1.)*hw,d=abs(x-(t.r*2.-1.)*hw);cov=t.b;dry=exp(-d*d/3.4);edge=smoothstep(.55,1.,abs(x)/max(hw,1.));
 #endif
- float e=.035+far*.0006;wP=smoothstep(.6-e,.6+e,n+.07*edge-.2*dry+(rfW-1.)*.3);wF=clamp(.9-.5*dry+wP,0.,1.);if(vRW.y<-.25)wP=0.;wF*=1.-cov;wP*=1.-cov;}
+ float e=.035+far*.0006;wP=smoothstep(.6-e,.6+e,n+.07*edge-(.1+.2*rfD)*dry+(rfW-1.)*.3)*min(1.,rfF*1.5);wF=clamp(rfF*(.9-rfD*dry)+wP,0.,1.);if(vRW.y<-.25)wP=0.;wF*=1.-cov;wP*=1.-cov;}
+// rings where drops land: one drop per cell and beat, on a grid that shifts each time
+vec2 rRip(vec2 p,float s){p*=s;vec2 i=floor(p);float h=rH(i+7.),t=rfC*(1.3+h*.4)+h,k=floor(t);t-=k;vec2 c=.5+.28*vec2(rH(i+k*1.7)-.5,rH(i+k*2.3+5.)-.5)*2.,d=fract(p)-c;float r=length(d),q=(r-t*.42)*26.;return d/max(r,.01)*sin(q)*exp(-q*q*.12)*(1.-t)*step(1.-rfR,rH(i+k*3.1));}
 vec3 wetMix(vec3 col,vec3 N,vec3 gN){vec3 V=normalize(vViewPosition);float nv=clamp(dot(gN,V),0.,1.),F=.02+.98*pow(1.-nv,5.);
- vec3 rN2=normalize(mix(gN,N,.12*(1.-wP)));vec2 uv=gl_FragCoord.xy*rfPx+(N.xy-gN.xy)*mix(.03,.0025,wP);vec4 r=vec4(0.);
+ vec3 rN2=normalize(mix(gN,N,.12*(1.-wP)));vec2 uv=gl_FragCoord.xy*rfPx+(N.xy-gN.xy)*mix(.03,.0025+.02*rfR,wP);vec4 r=vec4(0.);
  if(rfOn>.5&&vRW.y>-.25){float sp=mix(.05,.003,wP),lod=mix(3.2,.4,wP);
   // rough wet asphalt smears a light into a long streak toward the viewer; standing water is a mirror
   r=texture2DLodEXT(rfT,uv,lod)*.34+(texture2DLodEXT(rfT,uv+vec2(0.,sp*.45),lod)+texture2DLodEXT(rfT,uv-vec2(0.,sp*.45),lod))*.21+(texture2DLodEXT(rfT,uv+vec2(0.,sp),lod+.6)+texture2DLodEXT(rfT,uv-vec2(0.,sp),lod+.6))*.12;}
@@ -45,7 +47,7 @@ function wet(m,road){if(!m||m.userData.rfw)return;m.userData.rfw=1;const own=Obj
     s.fragmentShader=s.fragmentShader.replace('#include <clipping_planes_pars_fragment>','#include <clipping_planes_pars_fragment>\n'+PARS)
       .replace('#include <alphamap_fragment>','wetAt(vUv);diffuseColor.rgb*=mix(1.,.7,wF);\n#include <alphamap_fragment>')
       .replace('#include <normal_fragment_begin>','roughnessFactor=mix(roughnessFactor,.42,wF*.8);roughnessFactor=mix(roughnessFactor,.12,wP);\n#include <normal_fragment_begin>')
-      .replace('#include <clearcoat_normal_fragment_begin>','vec3 wN=normal;normal=normalize(mix(normal,geometryNormal,wP));\n#include <clearcoat_normal_fragment_begin>')
+      .replace('#include <clearcoat_normal_fragment_begin>','vec3 wN=normal;normal=normalize(mix(normal,geometryNormal,wP));if(rfR>.01&&length(vViewPosition)<34.){vec2 rp=(rRip(vRW.xz,3.1)+rRip(vRW.zx+4.3,4.7))*wF*(1.-smoothstep(16.,34.,length(vViewPosition)));vec3 rw=(viewMatrix*vec4(rp.x,0.,rp.y,0.)).xyz;wN=normalize(wN+rw*(.5+wP));normal=normalize(normal+rw*.35);}\n#include <clearcoat_normal_fragment_begin>')
       .replace('#include <aomap_fragment>','#include <aomap_fragment>\ntotalEmissiveRadiance*=mix(1.,.5,wF);reflectedLight.indirectSpecular*=1.-wF;reflectedLight.directSpecular*=1.-max(wP,wF*.6);')
       .replace('gl_FragColor = vec4( outgoingLight','outgoingLight=wetMix(outgoingLight,wN,geometryNormal);\n\tgl_FragColor = vec4( outgoingLight')};
   m.customProgramCacheKey=()=>id+(on?'W':'')}
@@ -68,7 +70,7 @@ function hidden(o){if(o.userData.rf!==undefined&&o.userData.rfg===o.geometry)ret
     if(o.isInstancedMesh){if(bx.max.y-bx.min.y<.02&&bx.max.y<.3)h=1}else{bx.applyMatrix4(o.matrixWorld);let y=bx.max.y;if(y>900&&y<1100)y-=1000;if(y<.25)h=1}}
   o.userData.rfg=o.geometry;return o.userData.rf=h}
 function pipe(T){T.before.push(()=>render(T));T.mid.push(()=>{U.rfOn.value=0})}
-function render(T){U.rfOn.value=0;if(!on)return;const q=Q[X.q()];if(!q){return}
+function render(T){U.rfOn.value=0;if(!on||U.rfF.value<.03)return;const q=Q[X.q()];if(!q){return}
   const {scene,camera}=X,w=Math.max(16,Math.round(T.w*q[0])),h=Math.max(16,Math.round(T.h*q[0]));
   if(!RT){RT=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:true,stencilBuffer:false});U.rfT.value=RT.texture}
   else if(RT.width!==w||RT.height!==h)RT.setSize(w,h);
