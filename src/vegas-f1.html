@@ -748,12 +748,12 @@ const carbonFx=m=>{if(!PBRON)return m;m.onBeforeCompile=sh=>{sh.vertexShader=sh.
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+CARBON_PARS).replace('#include <map_fragment>','#include <map_fragment>\n cbn();diffuseColor.rgb*=mix(1.,mix(.86,1.16,cbW),cbK);')
     .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,mix(.3,.5,cbW),cbK);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n if(cbK>0.)normal=pBmp(-vViewPosition,normal,cbH*cbK);').replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
  {vec3 q=reflectedLight.directSpecular;reflectedLight.directSpecular=q*.5/(1.+max(q.r,max(q.g,q.b))*1.6);q=reflectedLight.indirectSpecular;reflectedLight.indirectSpecular=q/(1.+max(q.r,max(q.g,q.b))*2.5);}`)};return m};
-const asphalt=cnv(256,1024,(g,w,h)=>{g.fillStyle='#2e3035';g.fillRect(0,0,w,h);
+const asphalt=cnv(256,1024,(g,w,h)=>{g.fillStyle='#313133';g.fillRect(0,0,w,h);
   for(let i=0;i<40;i++){const x=rnd()*w,y=rnd()*h,r=20+rnd()*80,rg=g.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,rnd()<.5?'rgba(0,0,0,.12)':'rgba(255,255,255,.04)');rg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=rg;g.fillRect(x-r,y-r,r*2,r*2)}
-  for(let i=0;i<26000;i++){const c=rnd()<.5?20+rnd()*30|0:70+rnd()*60|0;g.fillStyle='rgba('+c+','+c+','+(c+3)+','+(.35+rnd()*.4)+')';const sz=rnd()<.9?1:2;g.fillRect(rnd()*w,rnd()*h,sz,sz)}
-  // seen at a shallow angle each column of this picture is averaged along the road, so a slightly lighter column would show as a long line like a tyre mark: give every column the same average
+  for(let i=0;i<26000;i++){const c=rnd()<.5?20+rnd()*30|0:70+rnd()*60|0;g.fillStyle='rgba('+c+','+c+','+(c+1)+','+(.12+rnd()*.2)+')';const sz=rnd()<.97?1:2;g.fillRect(rnd()*w,rnd()*h,sz,sz)}
+  // every column gets the same average, so that none shows as a long line at a shallow angle, where the picture is averaged along the road
   {const I=g.getImageData(0,0,w,h),d=I.data;for(let ch=0;ch<3;ch++){let all=0;const M=new Float32Array(w);for(let x=0;x<w;x++){let t=0;for(let y=0;y<h;y++)t+=d[(y*w+x)*4+ch];M[x]=t/h;all+=t/h/w}for(let x=0;x<w;x++){const e=all-M[x];for(let y=0;y<h;y++){const q=(y*w+x)*4+ch;d[q]=d[q]+Math.floor(e+((x*7+y*13)%16)/16)}}}g.putImageData(I,0,0)}
-  for(const x0 of[0,w-9]){g.fillStyle='#ecebe6';g.fillRect(x0,0,9,h);for(let i=0;i<900;i++){g.fillStyle='rgba(40,40,44,'+(.2+rnd()*.5)+')';g.fillRect(x0+rnd()*9,rnd()*h,1+rnd()*2,1+rnd()*2)}}});
+  for(const x0 of[0,w-9]){g.fillStyle='#ecebe6';g.fillRect(x0,0,9,h);for(let i=0;i<900;i++){g.fillStyle='rgba(40,40,44,'+(.2+rnd()*.5)+')';g.fillRect(x0+rnd()*9,rnd()*h,1+rnd()*2,1+rnd()*2)}}});asphalt.wrapS=asphalt.wrapT=THREE.RepeatWrapping;/* without this the picture's last row is smeared along the whole lap as streaks */
 ribbon(i=>-HWI[i],i=>HWI[i],.02,.02,1,ROADM=new THREE.MeshStandardMaterial({map:asphalt,bumpMap:asphalt,bumpScale:.03,roughness:.62,metalness:.05,envMapIntensity:.32,vertexColors:true,side:THREE.DoubleSide}),poolC);
 {const kerb=i=>Math.abs(KA[i])>1/260&&!XR[i];
   // painted kerbs: one-metre red and white blocks with cast ribs, chipped paint and tyre rubber on the track side (u: 0 = track edge)
@@ -766,7 +766,7 @@ ribbon(i=>-HWI[i],i=>HWI[i],.02,.02,1,ROADM=new THREE.MeshStandardMaterial({map:
   const kw=(i,s)=>Math.max(.2,Math.min(1.4,(s>0?WR_:WL_)[i]-HWI[i]-.2));// never wider than the room in front of the wall
   ribbon(i=>HWI[i],i=>HWI[i]+kw(i,1),.035,.07,1,kM(kerbT),poolC,kerb);
   ribbon(i=>-HWI[i]-kw(i,-1),i=>-HWI[i],.07,.035,1,kM(kerbT2),poolC,kerb);
-  const run=RUNM=new THREE.MeshStandardMaterial({map:asphalt,color:0x77777c,roughness:.9,vertexColors:true,side:THREE.DoubleSide});const RW=i=>WR_[i],LW=i=>-WL_[i],nx=i=>!XR[i];
+  const runT=cnv(256,1024,(g,w,h)=>g.drawImage(asphalt.image,10,0,w-20,h,0,0,w,h));/* the road's picture without its white edge lines */runT.wrapS=runT.wrapT=THREE.RepeatWrapping;const run=RUNM=new THREE.MeshStandardMaterial({map:runT,color:0x858587,roughness:.9,envMapIntensity:.3,vertexColors:true,side:THREE.DoubleSide});const RW=i=>WR_[i],LW=i=>-WL_[i],nx=i=>!XR[i];
   if(!GRASS){ribbon(i=>HWI[i],RW,.01,.01,2,run,poolC,nx);ribbon(LW,i=>-HWI[i],.01,.01,2,run,poolC,nx)}
   else{ribbon(i=>HWI[i],i=>HWI[i]+PAV[1][i],.01,.01,2,run,poolC,nx);ribbon(i=>-HWI[i]-PAV[0][i],i=>-HWI[i],.01,.01,2,run,poolC,nx);
     const grassT=cnv(256,1024,(g,w,h)=>{g.fillStyle='#4a6b31';g.fillRect(0,0,w,h);

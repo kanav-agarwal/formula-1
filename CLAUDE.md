@@ -9,7 +9,8 @@ A single-page three.js (r128) F1 game with every circuit on the 2026 calendar, p
 ## Layout
 - `index.html`, `sw.js`, `manifest.webmanifest`, `icon-*.png`: the **built**, deployed game. Never edit these by hand; they come from `src/build.py`.
 - `src/vegas-f1.html`: **the game source**. One file: HTML, CSS and all game JS. The name is historical.
-- `src/build.py`: inlines three.js, the post-processing passes (`postfx.js`), fonts, textures (`texb64.js`), `tracks.js`, `fia.js`, `pits.js`, `lines.js` and `envdata.js` into `dist/index.html` (GitHub, with a service worker) and `dist/artifact.html` (no service worker).
+- `src/build.py`: inlines three.js, the post-processing passes (`postfx.js`), the graphics modules (`gfx.js`, `refl.js`, `vol.js`, `inst.js`), fonts, textures (`texb64.js`), `tracks.js`, `fia.js`, `pits.js`, `lines.js` and `envdata.js` into `dist/index.html` (GitHub, with a service worker) and `dist/artifact.html` (no service worker).
+- `src/gfx.js`: the HDR picture pipeline (bloom, exposure, ACES, colour grading per time of day). `src/refl.js`: wet track, puddles, planar reflections. `src/vol.js`: light beams, fog, soft smoke. `src/inst.js`: instanced grass, spectators and marshals. See `graphics:` below.
 - `src/tracks.js`: every circuit:
   - `pts`: outline in metres, x east, y north, from origin `o` = [lon, lat]. It starts at the **official start/finish line**.
   - `tn`: official corners as [[lap fraction, label]].
@@ -84,7 +85,7 @@ Headless Chrome with SwiftShader:
 - `BRG`/`BRGU`: Suzuka's bridge. The ground follows the lower road; everything on the bridge (road, walls, posts, cars: `c.py` 1000) is built 1000 m up, and `hzL`, `hzCam` and culling put it at the bridge's height. `cpy(c)` is the height the cameras use; `XR` is `XING` for drawing (empty with a bridge). New things placed on the track there need `+1000` where `BRGU[i]`.
 - `BANKS`/`BNK`: banked corners (Zandvoort 3 and 14, Madrid's La Monumental, Jeddah 13); gravity helps the car round (`BKA`) and the camera tilts (`car.xs`). `CRV`: crests take grip away and dips add it. After changing a bank run `tbump.py` and `tgrip.py` (a new `gs` goes in both `tools/fia_data.py` and `fia.js`).
 - Monaco's harbour road behind the garages is raised to pit level at the end of `ELV`. Garage staff move in a vertex shader (`garMove`, test `tgarmove.py`).
-- Sun glare and heat haze are in the `GRADE` shader and need the depth texture (WebGL2, Balanced/Ultra); the mirage is on `ROADM`; water is `wm` with wave map `WV`. Pictures: `agent_drive/tglare.py id metres|sun [tod] [cam] [yaw]`. Lock-up sound: `A.lock` in `sndTick`.
+- Heat haze: the mirage is on `ROADM`; water is `wm` with wave map `WV`. Sun glare is part of the picture pipeline in `gfx.js`. Pictures: `agent_drive/tglare.py id metres|sun [tod] [cam] [yaw]`. Lock-up sound: `A.lock` in `sndTick`.
 - `pit lane:` the pit road is a path of its own (`PIT`, built at load from `pits.js`), so it can cut corners, leave the track far behind or pass under it.
   - Path samples `q` are `DS` apart: `QX/QZ/QH` (middle of the fast lane, heading), `QI` (track point level with it), `QC` (its distance from the track centre, NaN where it is not beside the track), `QS` (side, which flips after Abu Dhabi's tunnel), `QV` (height), `QL`/`QO` (inner and outer wall, metres from the middle of the lane; inner 0 = open to the track), `PVM` (speed its bends allow), `QB` (each team's box), `QL0`/`QL1` (limit lines), `PIT.EM..PIT.XM` (where a wall separates it from the track). `qAt(q,m)` is a point `m` metres away from the track from the lane's middle. Offsets are kept clear of the track wherever a wall separates the two.
   - The same road seen from the track (`PIT.T`, per side): `PRC` (road centre), `PWI` (wall between, 0 = open), `PWO` (outer edge), `pitOn(i,side)`, `pitGap`. The track walls `WR_`/`WL_` follow it; elsewhere a track wall stops short of a pit road running close by, and pieces that would stand on the road are left out (`WOP`).
@@ -133,11 +134,19 @@ Headless Chrome with SwiftShader:
 - `function phys(`: 120 Hz car physics shared by player and AI. `gripOf`, `dmgFx`/`dmgSpeed` (damage effects), `aLatD`/`aBrkD` (grip and braking limits).
 - `braking assist`: `assistBrake()` brakes only when the speed can't be shed in time for a corner ahead. It uses current grip and smoothed curvature `KS`. Race-control caps (VSC, SC, red flag, formation, double yellow) still use target speeds.
 - `timing:`: `stampPass`, `passTime`, `timeGap`. Each car stores the time it passed every 2 m point. Gap = how long ago the car ahead was where this car is now. Used by the HUD gaps, the engineer and the 1-second Overtake Mode check.
-- `tyre smoke, lock-ups, dust and gravel spray` (`tyreFx`, `tsAdd`): one point cloud for all cars plus 420 black tyre marks (`skM`). Looks only, no effect on the driving; lock-ups (`c.lk`) are more likely with cold or worn tyres. Test: `tests/agent_drive/tsmoke.py id`.
+- `tyre smoke, lock-ups, dust and gravel spray` (`tyreFx`, `tsAdd`): one point cloud for all cars plus black tyre marks (`skM`, a ring of 6,000, or 1,500 on Performance), written for every car wherever the camera is. Looks only, no effect on the driving; lock-ups (`c.lk`) are more likely with cold or worn tyres. Test: `tests/agent_drive/tsmoke.py id`.
 - `running order` (`tower`, `TOWER`, `towerOn`): the TV-style tower under the lap panel in races on screens of 1000x600 and up without touch; radio and race control then move to the right side (`SX`). Pictures of a race in any view: `tests/agent_drive/tlook.py id cam secs...` (env `TOD VP DRV`).
-- Night light (`applyTOD`): floodlit, neutral white; the road and walls also glow a little.
-- `film-style grade`: post-processing (contrast, toning by time of day, vignette, speed blur). Runs only on Balanced/Ultra.
-- `track wear`: rubbered racing line, braking marks, patches.
+- `graphics:` rules that hold everywhere:
+  - The scene is lit in linear light and drawn to an HDR target. Canvas and vertex colours are sRGB and decoded by `toLin`; anything that should glow goes through `emi(material,k)`, not a bright colour.
+  - PBR kit just before `const asphalt=`: `PBRON`, `nrmOf`, `pbrFrom`, `carbonFx`; `addDetail` options `{road,wall,metal,n2}`. Tyre wear shows in `wheelMat` (`u.wear`).
+  - Settings (Display): `gfx`, `wx` (`'wet'` is a look only, grip stays the same), `beam` (light beams; not `vol`, which is the sound volume), `refl`, `dens` (grass and crowds), each with auto/off.
+  - Paved materials that should get wet go in `WETM`; rubber goes through `REFL.dull`. `userData.noRefl` keeps a mesh out of the reflections.
+  - Sky and full-screen shaders must not be moved by the hill shader or culled by `hzY`, or the sky goes black on circuits whose origin is not at height 0 (Spa).
+  - A lost graphics context drops the graphics one level and reloads (at most twice in 10 minutes).
+  - Tests: `agent_drive/tgfx.py name id:metres:cam:tod[:wx[:gfx]]...` (pictures), `tinst_near.py`, `tinst_place.py`, `tinst_calls.py`.
+- Colour grading: in `gfx.js`, only on Balanced/Ultra, with its own profile for day, sunset, overcast and night.
+- Road surface: starts clean. **The owner wants no painted-on marks**: the only marks are those cars leave in this session. `clearMarks()` (from `arrangeField`) wipes them for a new session; a red-flag restart keeps them. `asphalt` must repeat (`wrapT`) and every column must have the same average, or it shows long streaks that look like tyre marks.
+- `racing line:` (`rlineBuild`, `rlineTick`, `SET.rline` off/corners/full, key L): a strip along `RLO`, coloured in its shader by the car's speed against `VPR` scaled by current grip. Off by default. Hidden in the pits.
 - `woodland`: trees within ~75 m of the track (`NEAR`) get a full crown of leaf cards round a dark core (`crown`, three shapes) or drooping bough skirts (`pineN`), plus bushes; farther ones a light version. `leafMat` eases the alpha cut by mip level and lights leaves by crown side; shadows use `customDepthMaterial` so they are leaf-shaped. Test: `tests/ttrees.py ids gfx tod`.
 - Corner barriers (`energy-absorbing block barriers`): foam blocks at the slowest half of the slow corners, tyre walls at the rest, sized to the wall's own length per track point and standing just in front of the ad boards. Kerbs are `kerbT` (1 m stripes). Test: `tests/tbarrier.py ids gfx tod`.
 - `tests/tperf.py ids gfx [page,page]`: uncapped frame rate on the real graphics chip; run it alone. It uses `dbg_ui.html`: rebuild that first with `tests/agent_ui/mkdbg_ui.py`, or it measures old code.
@@ -159,7 +168,7 @@ Headless Chrome with SwiftShader:
 
 ## Open work (most wanted first)
 0. **Asked for by the owner on 2026-12-21, not started (wait for their go-ahead). Rain first, then buildings:**
-   - Rain and spray. The game has no weather at all yet: it needs a setting, wet grip in `gripOf`, intermediate and wet tyres (`TY`, `TLIFE`, `planStrategy`, the engineer and AI tyre choice only know S/M/H), a wet-looking track, falling rain and spray behind cars.
+   - Rain and spray. The game has no weather at all yet: it needs a setting, wet grip in `gripOf`, intermediate and wet tyres (`TY`, `TLIFE`, `planStrategy`, the engineer and AI tyre choice only know S/M/H), falling rain and spray behind cars. (The wet-looking track is in: `SET.wx`.)
    - Better buildings: they still look plain next to F1 26 (see items 1 and 5 below for what is left).
    - Added by the owner on 2026-12-22, for later:
      - Pit lane: done (2026-12-22): steering it yourself, your own view, cars clear of the crew's legs, furnished garages.
