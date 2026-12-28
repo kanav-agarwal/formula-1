@@ -9,7 +9,7 @@ async def load(b,t,mode='practice',extra=None):
     st={'track':t,'gfx':'perf','tod':'day','steer':'touch','assist':'full','voice':False,'eng':False,'pitdrv':'auto'}
     if extra: st.update(extra)
     # settings go in before the game starts, so one load is enough; frozen from the start: no frames are drawn that the test does not ask for
-    pg.set_default_timeout(120000);await pg.add_init_script("localStorage.setItem('lvf1set',"+json.dumps(json.dumps(st))+");window.__FREEZE=true")
+    pg.set_default_timeout(120000);await pg.add_init_script("localStorage.setItem('lvf1set',"+json.dumps(json.dumps(st))+");window.__FREEZE=true"+os.environ.get('JS','')+"")
     await pg.goto('file:///'+R+'/dbg_drive.html')
     if pg.errs: print(t,'PAGE ERROR',pg.errs[:2],flush=True)
     if await pg.evaluate("()=>!window.__t"): raise SystemExit(t+': the page did not start')
