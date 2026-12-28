@@ -347,6 +347,7 @@ window.landFit=(()=>{const T=matchMedia('(pointer:coarse)').matches,b=document.b
 <script src="refl.js"></script>
 <script src="vol.js"></script>
 <script src="inst.js"></script>
+<script src="landmarks.js"></script>
 <script src="rain.js"></script>
 <script src="texb64.js"></script>
 <script src="tracks.js"></script>
@@ -1044,6 +1045,7 @@ let minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;for(let i=0;i<N;i++){minX=Math.min(min
 const geoW=(lat,lon)=>{const o=TRK.o||[0,0];return[(lon-o[0])*111320*Math.cos(o[1]*Math.PI/180)*SC,-(lat-o[1])*110540*SC]};
 const SPH=(()=>{const w=geoW(36.12077,-115.16217);return{x:w[0],z:w[1],r:52}})();
 const STRIP=VEGAS?[turnIdx[11],turnIdx[13]]:[0,0],onStrip=i=>((i-STRIP[0]+N)%N)<=((STRIP[1]-STRIP[0]+N)%N);
+const LMK=window.F1MARK?F1MARK({scene,id:TRK.id,E:ENV,S:SC,PERF:PERF0,ENVB,occ,cell,WATT,geoW}):null;// famous buildings (landmarks.js)
 // ---------- real surroundings from OpenStreetMap + elevation (envdata.js); falls back to generic scenery when missing ----------
 // where each real pit building starts and ends (metres along the pit road, from the map: tests/agent_drive/tpitfoot.py); PBR = the same as path samples, never shorter than
 // the garages, and it stops where the pit road bends away from the line of the garages. PBZ: 4 m squares it covers, kept free of the map's own buildings
@@ -1327,7 +1329,9 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
   // which walls a country builds: shutters, office, plain, balconies, stone, brick, white modern (VIBE.fmix comes first); share of towers in white modern instead of glass
   const FMIX={GB:[0,.2,.1,.05,.1,.5,.05],NL:[0,.15,.15,.1,0,.5,.1],BE:[.05,.1,.25,.05,.1,.4,.05],CA:[0,.3,.1,.1,.1,.3,.1],AU:[0,.25,.08,.17,.1,.25,.15],US:[0,.25,.05,.15,0,.05,.5],SG:[.04,.3,.1,.16,.05,0,.35],AE:[0,.25,.15,.15,.05,0,.4],QA:[0,.25,.2,.1,.05,0,.4],BH:[0,.25,.25,.1,.05,0,.35],SA:[0,.2,.25,.15,.05,0,.35],JP:[0,.3,.3,.25,0,0,.15],CN:[0,.3,.25,.25,0,0,.2]},FTALL={SG:.3,US:.4,MC:1,AE:.3,SA:.3,ES:.4,BR:.5}[TRK.cc]||0,
     WPAL={2:['#c2c6ca','#a2adb6','#c9c5ba','#a9b1aa','#8f979f','#c2b9a6'],9:['#d0a48c','#c29480','#d8b498','#b98f82','#dcc8b2'],10:['#f4f3ee','#eceae4','#e2e4e4','#f1ebdf']};
-  for(const b of E.b){if(SKB&&SKB.has(b))continue;fillA();const[k,h0,mh,r]=b;let pts=[];for(let q=0;q<r.length;q+=2)pts.push([gx(r[q]),gz(r[q+1])]);if(pts.length<3)continue;
+  for(const b of E.b){if(SKB&&SKB.has(b))continue;
+    if(LMK&&LMK.skip(b)){const p=[];let x=0,z=0,r=0;for(let q=0;q<b[3].length;q+=2){p.push([gx(b[3][q]),gz(b[3][q+1])])}for(const q of p){x+=q[0]/p.length;z+=q[1]/p.length}for(const q of p)r=Math.max(r,Math.hypot(q[0]-x,q[1]-z));ENVB.push([x,z,r,p]);continue}// a landmark stands here
+    fillA();const[k,h0,mh,r]=b;let pts=[];for(let q=0;q<r.length;q+=2)pts.push([gx(r[q]),gz(r[q+1])]);if(pts.length<3)continue;
     let cx=0,cz=0;for(const p of pts){cx+=p[0]/pts.length;cz+=p[1]/pts.length}
     if(!(k===8&&mh>7)&&nearTrack(cx,cz,WMAX+90)){const f=fitB(pts,cx,cz);if(!f)continue;if(f!==pts){pts=f;cx=cz=0;for(const p of pts){cx+=p[0]/pts.length;cz+=p[1]/pts.length}}}
     // every edge is checked every 4 m, so a long wall can't cross the track between its corners
@@ -1377,6 +1381,7 @@ if(ENV){const E=ENV,S=SC,gx=x=>x*S,gz=y=>-y*S;
     ENVTREES=T}
   window.__ENV={buildings:nB,stands:nS,trees:ENVTREES.length}}
 
+if(LMK)LMK.build({Hs,terrH,HZON});
 {// city blocks in three styles: glass towers on the Strip, hotels with punched windows, low-rise and parking decks
   const glass=cnv(256,1024,(g,w,h)=>{g.fillStyle='#0b1220';g.fillRect(0,0,w,h);for(let y=0;y<48;y++)for(let x=0;x<10;x++){const v=12+rnd()*22|0;g.fillStyle='rgb('+v+','+(v+8)+','+(v+22)+')';g.fillRect(x*25.6+1.5,y*21.3+1.5,22.6,18.3)}g.fillStyle='#38404e';for(let x=0;x<=10;x++)g.fillRect(x*25.6-1,0,2.5,h);for(let y=0;y<=48;y++)g.fillRect(0,y*21.3-1,w,3)});
   const glassE=cnv(256,1024,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);for(let y=0;y<48;y++){const lit=rnd()<.32;for(let x=0;x<10;x++)if(lit?rnd()<.55:rnd()<.07){g.fillStyle=rnd()<.8?'#ffe2a8':'#bfe3ff';g.fillRect(x*25.6+3,y*21.3+4,19,12)}}});
