@@ -65,6 +65,11 @@ body.touchsteer #wheelpad{display:grid}
 #topBtns button{min-height:40px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(7,8,26,.7);color:var(--paper);font:700 14px "Titillium Web",sans-serif;padding:0 16px;cursor:pointer;white-space:nowrap}
 #topBtns button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 body.playing #topBtns{display:flex}
+body.racing #topBtns #tyreBtn{display:flex;align-items:center;gap:6px}#tyreBtn i{width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:3px solid var(--c);background:#0b0c14;color:#fff;font:700 12px/18px "Titillium Web",sans-serif;text-align:center}
+#tyreBtn b{min-width:2.6em;text-align:left;font-variant-numeric:tabular-nums}#tyreBtn b.low{color:#ffb03a}#tyreBtn b.bad{color:#ff5a5a}body.touch #topBtns .key{display:none}body.touch #topBtns{gap:6px}body.touch #topBtns button{padding:0 11px}
+/* small phones: the Box pad by the pedals does the same job, and the row must not cover the lap panel */
+@container (max-width:800px){body.touch.racing #topBtns #boxBtn{display:none}body.touch.racing #topBtns #tyreBtn span{display:none}body.touch.racing #topBtns #tyreBtn u{width:auto;height:auto;background:none;text-decoration:none}body.touch.racing #topBtns #tyreBtn u::before{content:'\2192'}}
+#tyreBtn u{width:1px;height:18px;background:rgba(255,255,255,.35)}
 @container (max-height:520px){.panel{gap:10px}.sub{display:none}h1{font-size:34px}.facts{font-size:14px;gap:12px}.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.opt{padding:8px 10px;gap:4px}.seg button{min-height:40px;font-size:14px;padding:0 6px}.note{font-size:13px}}
 table.res{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}table.res th{text-align:left;color:#b9b5dd;font-weight:700;font-size:13px;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.15)}table.res td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.07)}table.res td:nth-child(n+3),table.res th:nth-child(n+3){text-align:right;white-space:nowrap}table.res tr.you td{background:rgba(255,46,136,.18);font-weight:900}
 table.res{table-layout:auto}table.res td:first-child,table.res th:first-child{width:44px;white-space:nowrap}
@@ -240,7 +245,7 @@ window.landFit=(()=>{const T=matchMedia('(pointer:coarse)').matches,b=document.b
   if(T)for(const e of['resize','orientationchange','pageshow'])addEventListener(e,()=>fit());fit();return fit})();
 </script>
 <div id="stage"><canvas id="gl"></canvas><canvas id="hud"></canvas>
-<div id="topBtns"><button id="restartBtn" type="button">Restart · B</button><button id="boxBtn" class="race" type="button">Box · X</button><button id="tyreBtn" class="race" type="button">Next: M · T</button><button id="menuBtn" type="button">Pause · Esc</button></div>
+<div id="topBtns"><button id="restartBtn" type="button">Restart<span class="key"> · B</span></button><button id="boxBtn" class="race" type="button">Box · X</button><button id="tyreBtn" class="race" type="button">Tyres</button><button id="menuBtn" type="button">Pause<span class="key"> · Esc</span></button></div>
 <div id="ctl">
   <div class="pad" id="wheelpad">Drag to steer</div>
   <div class="pad" id="brk">Brake</div>
@@ -2464,7 +2469,10 @@ $('again').onclick=()=>{$('results').classList.remove('on');state='play';if(audi
 function toggleBox(){if(!isRace()||raceState!=='race'||car.pit||car.out)return;const lc=needStop(car)&&car.lap>=stopBy(car);
   if(!car.box&&!car.pdt&&boxPast(car)&&car.lap>=endLap(car)-1){banner('Too late to stop','The pit box is past the finish line here · the race ends first');return}
   car.box=!car.box;if(!car.box&&car.engArmed){car.engSkip=car.lap;car.engArmed=false;radio(lc?'Copy, but this was the last chance. No second compound means disqualification.':'Copy. Stay out, stay out.',lc?2:1)}else if(car.box)car.engArmed=false}// the Box button shows the state; the middle of the screen stays free for the way to the box
-function cycleTyre(){car.engTyreOverride=true;const o=[...tySet()];car.next=o[(o.indexOf(car.next)+1)%o.length];$('tyreBtn').textContent='Next: '+car.next+' · T'}
+function cycleTyre(){car.engTyreOverride=true;const o=[...tySet()];car.next=o[(o.indexOf(car.next)+1)%o.length];tyreLbl()}
+// the tyre button: the set on the car now (compound, life left) and the one that goes on at the next stop
+function tyreLbl(){const c=TY[car.tyre]?car.tyre:'M',n=car.next||'M',L=Math.round((1-(car.wear||0))*100),k=c+n+L;if(tyreLbl.k===k)return;tyreLbl.k=k;const i=X=>'<i style="--c:'+TYC[X]+'">'+X+'</i>',b=$('tyreBtn');
+  b.innerHTML='<span>Now</span>'+i(c)+'<b'+(L<=25?' class="bad"':L<=40?' class="low"':'')+'>'+L+'%</b><u></u><span>Next</span>'+i(n)+(TOUCH?'':'<span>· T</span>');b.setAttribute('aria-label','Tyres now: '+TY[c].n+', '+L+'% left. Next: '+TY[n].n+'. Press to change the next set.')}
 function tap(el,fn){el.addEventListener('pointerdown',e=>{haptic(10,.3);e.preventDefault();e.stopPropagation();fn()});el.addEventListener('click',e=>{if(e.detail===0)fn()})}
 tap($('boxBtn'),()=>toggleBox(true));tap($('tyreBtn'),cycleTyre);tap($('boxPad'),()=>toggleBox(true));
 tap($('restartBtn'),restartRun);$('suspTyres').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;redTyre=b.dataset.t;renderSuspTyres()});$('suspGo').addEventListener('click',()=>doRestart());$('restart2').onclick=restartRun;
@@ -3888,7 +3896,7 @@ function hud(){let radH=0;
   ctx.fillStyle='#f4f2ff';ctx.font=F(900,40);ctx.fillText(sp,W/2-18,cy-20);ctx.font=F(600,12);ctx.fillStyle='#b9b5dd';ctx.fillText('km/h',W/2-18,cy-6);ctx.fillStyle='#2fe38a';ctx.font=F(900,34);ctx.fillText(car.gear,W/2+70,cy-14);
   ctx.fillStyle='rgba(255,255,255,.12)';rr(W/2-100,cy,200,5,2);ctx.fill();ctx.fillStyle='#2fe38a';rr(W/2,cy,100*thrK,5,2);ctx.fill();ctx.fillStyle='#ff4d6d';rr(W/2-100*brakeK,cy,100*brakeK,5,2);ctx.fill()}
   // steering bar
-  {document.body.classList.toggle('racing',isRace()&&raceState==='race');const bb=$('boxBtn');bb.classList.toggle('on',!!car.box);bb.textContent=car.pit?'In pit':car.box?'Boxing · X':'Box · X';{const bp=$('boxPad'),t2=car.pit?'Pit':car.box?'Boxing':'Box';if(bp.textContent!==t2)bp.textContent=t2;bp.classList.toggle('armed',!!car.box)}const tb=$('tyreBtn'),tt='Next: '+(car.next||'M')+' · T';if(tb.textContent!==tt)tb.textContent=tt;
+  {document.body.classList.toggle('racing',isRace()&&raceState==='race');const bb=$('boxBtn');bb.classList.toggle('on',!!car.box);bb.textContent=car.pit?'In pit':(car.box?'Boxing':'Box')+(TOUCH?'':' · X');{const bp=$('boxPad'),t2=car.pit?'Pit':car.box?'Boxing':'Box';if(bp.textContent!==t2)bp.textContent=t2;bp.classList.toggle('armed',!!car.box)}tyreLbl();
    // chip bar: battery, tyre and temperature sit in fixed places; short-lived states (wheelspin, boost, straight mode...) appear to the right,
    // stay at least 1.2 s and fade in and out, so the bar never jumps or flickers
    const ty=TY[car.tyre]||TY.M,cyc=CKP?H-14:cy-132,now=performance.now()/1000;
