@@ -46,7 +46,7 @@ function wet(m,road){if(!m||m.userData.rfw)return;m.userData.rfw=1;const own=Obj
       .replace('#include <alphamap_fragment>','wetAt(vUv);diffuseColor.rgb*=mix(1.,.7,wF);\n#include <alphamap_fragment>')
       .replace('#include <normal_fragment_begin>','roughnessFactor=mix(roughnessFactor,.42,wF*.8);roughnessFactor=mix(roughnessFactor,.12,wP);\n#include <normal_fragment_begin>')
       .replace('#include <clearcoat_normal_fragment_begin>','vec3 wN=normal;normal=normalize(mix(normal,geometryNormal,wP));\n#include <clearcoat_normal_fragment_begin>')
-      .replace('#include <aomap_fragment>','#include <aomap_fragment>\ntotalEmissiveRadiance*=mix(1.,.5,wF);reflectedLight.indirectSpecular*=1.-wF;')
+      .replace('#include <aomap_fragment>','#include <aomap_fragment>\ntotalEmissiveRadiance*=mix(1.,.5,wF);reflectedLight.indirectSpecular*=1.-wF;reflectedLight.directSpecular*=1.-max(wP,wF*.6);')
       .replace('gl_FragColor = vec4( outgoingLight','outgoingLight=wetMix(outgoingLight,wN,geometryNormal);\n\tgl_FragColor = vec4( outgoingLight')};
   m.customProgramCacheKey=()=>id+(on?'W':'')}
 const dull=(m,k)=>{DULL.push([m,k,m.opacity]);return m};// rubber marks: mostly washed away
