@@ -1725,7 +1725,7 @@ function makeCar(teamId,ghost,no){const T=TEAMS[teamId]||TEAMS.RBR,g=new THREE.G
 // per frame: wheels roll and steer, wings open in straight mode
 const _f1=new THREE.Matrix4(),_f2=new THREE.Matrix4();
 function carTick(c,m,dt){const u=m.userData.wu;if(!u)return;u.wear.value=Math.min(1,(c.wear||0)*1.2);u.trd.value=c.tyre==='W'?2:c.tyre==='I'?1:0;
-  if(dt>0){const U=m.userData,a=(c.v-(U.pv??c.v))/dt;U.pv=c.v;U.hv=Math.max(0,(U.hv||0)-dt);if(a<-9)U.hv=.35;const wet=SET.wx==='fog'||wxOn(),on=(U.hv>0||c.pit||wet)&&(time*4+(c.pref||0)*3)%1<.5;if(!U.rl){U.rl=[];m.traverse(o=>{if(o.material&&o.material.isMeshBasicMaterial&&o.userData.kind==='rear')U.rl.push(o.material)})}
+  if(dt>0){const U=m.userData,a=(c.v-(U.pv??c.v))/dt;U.pv=c.v;U.hv=Math.max(0,(U.hv||0)-dt);if(a<-9)U.hv=.35;const wet=wxK()==='fog'||wxOn(),on=(U.hv>0||c.pit||wet)&&(time*4+(c.pref||0)*3)%1<.5;if(!U.rl){U.rl=[];m.traverse(o=>{if(o.material&&o.material.isMeshBasicMaterial&&o.userData.kind==='rear')U.rl.push(o.material)})}
     for(const r of U.rl)on?r.color.setRGB(4.2,.22,.3):r.color.setRGB(.62,.04,.05)}
 u.spin.value=(u.spin.value+c.v/HUB[2]*dt)%(Math.PI*2);const st=c===car?lerp((car.stShow||0)*.3,clamp((car.kst||0)*5+(car.stShow||0)*.015,-.36,.36),clamp(car.v/12,0,1)):clamp((KA[c.idx]||0)*5,-.25,.25);u.steer.value+=(st-u.steer.value)*Math.min(1,dt*(c===car?35:12));
   const o=m.userData.open||0,w=c.sm&&!c.out?1:0,n=o+(w-o)*Math.min(1,dt*9);if(Math.abs(n-o)<1e-4&&m.userData.flSet)return;m.userData.open=n;m.userData.flSet=1;
@@ -1838,8 +1838,8 @@ function cockTick(dt){const R=carM.userData.rig;if(!R||SET.cam!=='cockpit'||PITC
 let carM=makeCar('RBR',false);const ghostM=makeCar('RBR',true);ghostM.visible=false;
 
 // ---------- settings & storage ----------
-const SET={steer:TOUCH?'tilt':'keys',sens:28,invert:false,assist:TOUCH?'brake':'off',cam:'chase',sound:true,ai:false,aiN:7,start:'grid',aiLevel:'mid',laps:10,stewards:true,slot:'random',tyre:'M',fails:true,eng:true,voice:true,dmg:'real',vsc:true,rule2:true,wearX:'normal',trackT:'cold',ghost:true,hint:true,rline:'off',vol:75,form:false,gridN:15,tod:'day',rules:'standard',traffic:'off',gfx:TOUCH?'bal':'ultra',driver:'VER',cere:true,pitdrv:'self',stab:'light',hap:'on',wx:'clear',dens:'auto',refl:'auto',beam:'auto',look:'tv',pExp:0,pCon:0,pSat:0,pWarm:0,pHi:0,pLo:0,pGlow:2};
-try{Object.assign(SET,JSON.parse(localStorage.getItem('lvf1set')||'{}'))}catch(e){}
+const SET={steer:TOUCH?'tilt':'keys',sens:28,invert:false,assist:TOUCH?'brake':'off',cam:'chase',sound:true,ai:false,aiN:7,start:'grid',aiLevel:'mid',laps:10,stewards:true,slot:'random',tyre:'M',fails:true,eng:true,voice:true,dmg:'real',vsc:true,rule2:true,wearX:'normal',trackT:'cold',ghost:true,hint:true,rline:'off',vol:75,form:false,gridN:15,tod:'day',rules:'standard',traffic:'off',gfx:TOUCH?'bal':'ultra',driver:'VER',cere:true,pitdrv:'self',stab:'light',hap:'on',wx:'auto',wx2:1,dens:'auto',refl:'auto',beam:'auto',look:'tv',pExp:0,pCon:0,pSat:0,pWarm:0,pHi:0,pLo:0,pGlow:2};
+try{const o=JSON.parse(localStorage.getItem('lvf1set')||'{}');if(!o.wx2)delete o.wx;/* random weather became the default */Object.assign(SET,o)}catch(e){}
 if(SET.track!==TRK.id){SET.track=TRK.id;SET.tod=TRK.tod}
 const BKEY=VEGAS?'lvf1best':'lvf1best_'+TRK.id,LKEY=VEGAS?'lvf1last':'lvf1last_'+TRK.id;
 let best={t:Infinity,split:null,ghost:null,sec:[Infinity,Infinity,Infinity]};
@@ -1868,7 +1868,7 @@ const SELS={
  pitdrv:{l:'Pit lane',o:[['self','Steer yourself','You steer in and out of your box; the limiter holds the speed and your view stays.'],['auto','Automatic','The car drives itself through the pit lane.']]},
  tod:{l:'Time of day',o:[['day','Day','Desert sun, sharp shadows and a clear sky.'],['sunset','Sunset',VEGAS?'Golden hour as the Strip lights come on.':'Golden hour, long shadows.'],['night','Night',VEGAS?'The real Las Vegas GP: under the lights.':NIGHTGP?'The real '+TRK.gp+': under the floodlights.':'A night race under temporary floodlights.']]},
  gfx:{l:'Graphics',o:[['perf','Performance','Smoothest frame rate. No glow effects.'],['bal','Balanced','Light glow and sharper image. Good for most phones.'],['ultra','Ultra','Full glow, sparks and reflections. Best on computers and new phones.']]},
- wx:{l:'Weather',o:[['clear','Clear','Sun or stars, and a dry track.'],['over','Overcast','Soft grey light under a closed sky. Dry.'],['fog','Fog','Low visibility and glowing lights. Dry.'],['wet','Drying track','The rain has just stopped. Start on intermediates; over 10 laps or more, pick the moment for slicks.'],['rain','Light rain','Steady rain: intermediates, longer braking, and spray behind every car.'],['storm','Heavy rain','Standing water, full wets and very little to see in the spray.'],['mixed','Changeable','The weather turns during the race. Listen to your engineer.']]},
+ wx:{l:'Weather',o:[['auto','Random','Like the real place: how often it rains, and how hard, follows recent years at each track. Showers can come early, late, get heavier or miss you. Time trials stay dry.'],['clear','Clear','Sun or stars, and a dry track.'],['over','Overcast','Soft grey light under a closed sky. Dry.'],['fog','Fog','Low visibility and glowing lights. Dry.'],['wet','Drying track','The rain has just stopped. Start on intermediates; over 10 laps or more, pick the moment for slicks.'],['rain','Light rain','Steady rain: intermediates, longer braking, and spray behind every car.'],['storm','Heavy rain','Standing water, full wets and very little to see in the spray.'],['mixed','Changeable','The weather turns during the race. Listen to your engineer.']]},
   beam:{l:'Light in the air',o:[['auto','Auto','Follows the graphics setting.'],['off','Off','No light beams or mist.'],['low','Low','Light beams and mist, lighter on the graphics chip.'],['high','High','Finer beams and more floodlights. Not on Performance graphics.']]},
  dens:{l:'Scenery detail',o:[['auto','Automatic','Follows the graphics setting.'],['off','Off','Painted crowds, no grass blades.'],['low','Low','Grass and fans close by only.'],['med','Medium','Grass and fans at a middle distance.'],['high','High','Thick grass and full stands, far out.']]},
  look:{l:'Picture style',o:[['tv','Broadcast','Clean and punchy, like the TV coverage.'],['film','Cinema','Deeper contrast, cool shadows, warm highlights.'],['nat','Natural','Closest to what the eye sees.']]},
@@ -1913,8 +1913,9 @@ const LVN={easy:'Rookie',mid:'Pro',hard:'Elite',pro:'Legend'},TYC={S:'#e8202a',M
 function carCard(){const T=car.T,esc=x=>String(x).replace(/[&<>]/g,'');
   return'<div class="carc"><div class="lbl">'+ME.name+' · '+T.n+'</div>'+T.s.map(x=>'<div class="pro">+ '+esc(x)+'</div>').join('')+T.w.map(x=>'<div class="con">− '+esc(x)+'</div>').join('')+
   '<details><summary>Rival cars</summary>'+TEAM_ORDER.filter(k=>TEAMS[k]!==T).map(k=>{const t=TEAMS[k];return'<div class="rv"><i style="background:'+t.main+'"></i><b>'+t.n+'</b> <span class="pro">+ '+esc(t.s[0])+'</span> <span class="con">− '+esc(t.w[0])+'</span></div>'}).join('')+'</details><button class="chg" type="button" data-drv="1">Change driver</button></div>'}
+const wxPct=()=>{const p=Math.round((WXH[TRK.id]||[.12])[0]*20)*5;return p<5?'rain very unlikely':p+'% chance of rain'};
 function updSum(){try{const e=$('raceSum');if(e){const pl=wxOn()?{a:'I',stops:[]}:planStrategy(SET.laps,1.15),ty=t=>'<span class="tyr" style="border-color:'+TYC[t]+'"></span>'+CN[t];
-    e.innerHTML=SET.eng?(wxOn()?SELS.wx.o.find(o=>o[0]===SET.wx)[1]+': your engineer picks the tyres as it changes':pl.stops.length?ty(pl.a)+' → '+pl.stops.map(s=>ty(s[1])+' <small>(lap '+s[0]+')</small>').join(' → '):ty(pl.a)+', no stop')+'<br><small>'+SET.laps+' laps · '+(SET.gridN+1)+' cars · '+LVN[SET.aiLevel]+' rivals · '+SELS.rules.o.find(o=>o[0]===SET.rules)[1]+' realism</small>':'Engineer off: you choose your tyres with T and your stops with X.';if(rule2())e.innerHTML+='<br><small>Pit boxes are '+(boxPast(car)?'past the finish line here: stop by the end of lap '+(SET.laps-1):'before the finish line here: a stop on the final lap still counts')+'</small>';e.innerHTML+=carCard()}
+    e.innerHTML=SET.eng?(SET.wx==='auto'?'Forecast: '+wxPct()+'. Your engineer adapts if it changes<br><small>In the dry: </small>'+(pl.stops.length?ty(pl.a)+' → '+pl.stops.map(s=>ty(s[1])+' <small>(lap '+s[0]+')</small>').join(' → '):ty(pl.a)+', no stop'):wxOn()?SELS.wx.o.find(o=>o[0]===SET.wx)[1]+': your engineer picks the tyres as it changes':pl.stops.length?ty(pl.a)+' → '+pl.stops.map(s=>ty(s[1])+' <small>(lap '+s[0]+')</small>').join(' → '):ty(pl.a)+', no stop')+'<br><small>'+SET.laps+' laps · '+(SET.gridN+1)+' cars · '+LVN[SET.aiLevel]+' rivals · '+SELS.rules.o.find(o=>o[0]===SET.rules)[1]+' realism</small>':'Engineer off: you choose your tyres with T and your stops with X.';if(rule2())e.innerHTML+='<br><small>Pit boxes are '+(boxPast(car)?'past the finish line here: stop by the end of lap '+(SET.laps-1):'before the finish line here: a stop on the final lap still counts')+'</small>';e.innerHTML+=carCard()}
   const f=$('pracSum');if(f)f.innerHTML='<b>'+(isFinite(best.t)?fmt(best.t):'No lap yet')+'</b><br><small>'+(best.sec&&best.sec.every(isFinite)?'Ideal lap '+fmt(best.sec[0]+best.sec[1]+best.sec[2]):'Set a lap to see your sectors')+'</small>'+carCard();
   const c=$('condTrack');if(c)c.textContent='Track '+(SET.trackT==='warm'?'28':'18')+'°C'}catch(e){}}
 renderRows($('rowsRace'),['laps','aiLevel','gridN','slot','tod','wx','rules'],'helpRace');renderRows($('rowsPrac'),['tyre','traffic','tod','wx','ghost'],'helpPrac');
@@ -2119,7 +2120,7 @@ function arrangeField(){try{clearMarks()}catch(e){}raceState=SET.ai&&ai.length&&
   if(SET.start==='grid'){const slots=ai.length+1;const at=k=>{const i=(N-Math.round((12+k*8)/DS))%N;const l=Math.min(3.2,HWI[i]-1.6);return[i,k%2?l:-l]};
     if(SET.slot==='real')ai.sort((a,b)=>gridRank(a)-gridRank(b));
     const me=SET.slot==='real'?ai.filter(c=>gridRank(c)<gridRank(car)).length:SET.slot==='mid'?Math.floor(slots/2):SET.slot==='pole'?0:SET.slot==='back'?slots-1:Math.floor(Math.random()*slots);let k2=0;for(let k=0;k<slots;k++){if(k===me)continue;const c=ai[k2++],[i,l]=at(k);putCar(c,i,l,0);c.gridI=i;c.gridL=l}const [pi,pl]=at(me);placeAt(pi);putCar(car,pi,pl,0);car.gridI=pi;car.gridL=pl;
-    initRace(car,wxOn()?wxTyre(SET.laps):SET.tyre||'M');ai.forEach((c,k)=>{const r=Math.random();initRace(c,wxOn()?wxTyre(SET.laps):SET.laps>=8&&r<.2?'H':r<.6?'M':'S');c.wxN=(Math.random()-.5)*7;/* how early or late this pit wall reacts to the weather, seconds */if(SET.laps>=3&&SET.rule2!==false){const last=SET.laps-1-(boxPast(c)?1:0);c.stopLap=last<2&&Math.random()<.4?-1:clamp(Math.round(SET.laps*(.35+Math.random()*.25)),1,last)}/* -1: at the end of the first lap */});vscT=0;blueT=0;car.myGrid=me+1;raceState='lights';lightsT=0;setTimeout(engineerStart,0);goAt=5.2+Math.random()*1.2;raceT=0;flagOut=false;RL=SET.laps;rcLog=[];rcAll=[];pendDec=[];$('results').classList.remove('on');if(SET.form)startFormation()}
+    initRace(car,wxOn()?wxTyre(SET.laps):SET.tyre||'M');ai.forEach((c,k)=>{const r=Math.random();initRace(c,wxOn()?wxTyre(SET.laps):SET.laps>=8&&r<.2?'H':r<.6?'M':'S');c.wxN=(Math.random()-.5)*(SET.wx==='auto'?14:7);/* how early or late this pit wall reacts to the weather, seconds */if(SET.laps>=3&&SET.rule2!==false){const last=SET.laps-1-(boxPast(c)?1:0);c.stopLap=last<2&&Math.random()<.4?-1:clamp(Math.round(SET.laps*(.35+Math.random()*.25)),1,last)}/* -1: at the end of the first lap */});vscT=0;blueT=0;car.myGrid=me+1;raceState='lights';lightsT=0;setTimeout(engineerStart,0);goAt=5.2+Math.random()*1.2;raceT=0;flagOut=false;RL=SET.laps;rcLog=[];rcAll=[];pendDec=[];$('results').classList.remove('on');if(SET.form)startFormation()}
   else{placeAt(START_I);putCar(car,START_I,0,0);initRace(car,wxOn()?wxTyre(5):SET.tyre||'M');ai.forEach(c=>initRace(c,wxOn()?wxTyre(5):'M'));vscT=0;const n=ai.length;ai.forEach((c,k)=>{const i=(START_I+Math.round((k+1)*N/(n+1)))%N;putCar(c,i,(Math.random()-.5)*4,VP[i]*.8)});raceState='free'}}
 function restartRun(){clearCrews();if(state==='pause'||state==='count')resumeNow();if(sig()!==fieldSig)setupField();arrangeField();lapValid=true;sec=[NaN,NaN,NaN];secCols=['','',''];lastSec=-1;secStart=0;camInit=false;if(raceState==='lights'||raceState==='form')banner(ME.name+', grid slot P'+car.myGrid,raceState==='form'?'Formation lap · warm your tyres · no overtaking':'Five red lights, then go');else banner('Back to the start','Timing starts when you cross the line')}
 function banner(a,b){B={a,b:b||'',t:2.6}}
@@ -2184,7 +2185,7 @@ function planText(p){if(p.wx)return CN[p.a]+' to start, then we react to the wea
 // live decision, counted from the end of the lap you are on
 function engDecide(o,c){return wxOn()?wxDecide(o||{},c||car):dryDecide(o)}
 // the same decision with weather in it: every tyre, stopping now or on any later lap, against the forecast
-function wxDecide(o,c){const L=Math.max(0,endLap(c)-c.lap-1),late=!L&&boxPast(c),cur=c.tyre,need=needStop(c),pl=o.pl??((vscT>4||scMode==='out')?PITLOSS_VSC:PITLOSS),dl=o.d===0?0:dmgLoss(c),key=[L,late,cur,need,pl,dl.toFixed(1),Math.floor(WX.t/2),c.lap].join();
+function wxDecide(o,c){const L=Math.max(0,endLap(c)-c.lap-1),late=!L&&boxPast(c),cur=c.tyre,need=needStop(c),pl=o.pl??((vscT>4||scMode==='out')?PITLOSS_VSC:PITLOSS),dl=o.d===0?0:dmgLoss(c),key=[L,late,cur,need,pl,dl.toFixed(1),Math.floor(WX.t/2),c.lap,WX.sid].join();
   if(c.wxM&&c.wxM.key===key)return c.wxM.r;const f=c===car?car.engF||1.15:1.1,w=c.wear||0,A=wxAhead(L+1),opts=[],M={},after=(t,j)=>M[t+j]??(M[t+j]=(()=>{const n=L-j;let q=stintW(t,n,0,f,1+j,A);if(n>=5)for(const y of 'SMHIW')if(y!==t)for(let k=2;k<n-1;k++)q=Math.min(q,stintW(t,k,0,f,1+j,A)+PITLOSS+stintW(y,n-k,0,f,1+j+k,A));return q})());
   if(!need)opts.push({k:-1,c:stintW(cur,L,w||.011,f,1,A)+dl*L});
   for(const X of 'SMHIW'){if(late||need&&X===cur)continue;for(let j=0;j<Math.max(1,L);j++)opts.push({k:j,X,c:(j?stintW(cur,j,w||.011,f,1,A)+dl*j+PITLOSS:pl)+after(X,j)})}
@@ -2250,10 +2251,12 @@ function engineer(dt){if(!car.engOn||!SET.eng||!isRace())return;const said=car.e
     else if(r.best.k<0&&!r.need&&(car.wear||0)>.45&&!said['nostop'+car.stops]){said['nostop'+car.stops]=1;radio('We’re going to the end on these. '+Math.round((1-(car.wear||0))*100)+'% left, manage them.',1)}}
   if(needStop(car)&&boxPast(car)&&car.lap>stopBy(car)&&!redMode)once('toolate','We’ve missed the last stop. Our box is past the line, so that’s a disqualification.',2);
   // ---- weather
-  if(wxOn()){const E=WX.eng,on=WX.rain>.05,nx=WX.plan.find(p=>p[0]+WX.err*.3>WX.t&&(p[1]>.05)!==on),dtN=nx?(nx[0]+WX.err*.3-WX.t)/LAPT:99,say=(k,t,p)=>{if(!E[k]){E[k]=1;radio(t,p)}};
-    if(!on&&nx&&dtN<2.6)say('c'+nx[0],'Rain on the radar. We expect it in about '+Math.max(1,Math.round(dtN))+' lap'+(Math.round(dtN)>1?'s':'')+'.',1);
-    if(E.on===undefined)E.on=on;else if(E.on!==on){E.on=on;radio(on?'Rain is starting now. Take care, it will be slippery off the line and on the kerbs.':'Rain has stopped. The track will start to dry.',2)}
-    if(on&&nx&&dtN<1.6)say('s'+nx[0],'Rain should stop soon, about '+Math.max(1,Math.round(dtN))+' lap'+(Math.round(dtN)>1?'s':'')+'.',1);
+  if(wxOn()){const E=WX.eng,on=WX.rain>.05,nx=wxNext(on),dtN=nx/LAPT,laps=n=>n<.8?'under a lap':'about '+Math.round(n)+' lap'+(Math.round(n)>1?'s':''),say=(k,t,p)=>{if(!E[k]){E[k]=1;radio(t,p)}};
+    if(E.on===undefined){E.on=on;E.n=0}else if(E.on!==on){E.on=on;E.n++;E.exp=0;E.pk=0;radio(on?'Rain is starting now. Take care, it will be slippery off the line and on the kerbs.':'Rain has stopped. The track will start to dry.',2)}
+    if(!on&&nx&&dtN<2.6){E.exp=1;E.ex0=0;say('c'+E.n,'Rain on the radar. We expect it in '+laps(dtN)+'.',1);if(dtN<.6&&E['c'+E.n+'t']===undefined)E['c'+E.n+'t']=1}
+    else if(!on&&E.exp){E.ex0=(E.ex0||0)+1;if(E.ex0>1){E.exp=0;say('m'+E.n,'The radar has changed. That rain now looks like missing us.',1);E['c'+E.n]=0}}
+    if(on){E.pk=Math.max(E.pk||0,WX.rain);const nxt=wxSee(LAPT*.5);if(E.pk>.2&&nxt>WX.rain+.22)say('h'+E.n,'It’s going to get heavier. Be ready.',1);else if(E.pk>.55&&WX.rain<E.pk*.55)say('e'+E.n,'The rain is easing now.',1)}
+    if(on&&nx&&dtN<1.6)say('s'+E.n,'Rain should stop soon, in '+laps(dtN)+'.',1);
     if(!on&&WX.line>.5&&WX.w>.1)say('line','There’s a dry line forming. Stay on it.',1);if(!on&&WX.line>.3&&TY[car.tyre].wet&&(car.temp||0)>TY[car.tyre].hi+4)say('hotw'+car.stops,'Those rain tyres are overheating. Use the wet patches on the straights to cool them.',1)}
   // ---- driving notes
   {const t=TY[car.tyre],T=car.temp??90;if(T<t.lo-8&&car.v>40&&car.lap<=0&&!car.stops)once('cold0','Tyres are cold. Careful into the first corners.',0);
@@ -2389,16 +2392,36 @@ const TY={S:{g:1,w:tyW(0),heat:16,lo:85,hi:105,col:'#ff3344',n:'Soft'},M:{g:.965
 // ---------- weather: rain (0..1), the water it leaves on the road (w, 0..1), and the dry line the cars make once it stops (line, 0..1).
 // The timetable (plan: [seconds, rain]) runs over the length of the race, so a short race sees the whole story too. Outside races the conditions are held still
 const WX={rain:0,w:0,line:0,t:0,D:600,plan:[[0,0]],k:'',err:0,said:0};
-const wxOn=()=>SET.wx==='wet'||SET.wx==='rain'||SET.wx==='storm'||SET.wx==='mixed',wxRace=()=>isRace()||raceState==='form';
+// Random weather: per circuit [chance of rain in a race, share of it that is heavy, chance of a grey dry day], from tools/wx_data.py (OpenF1, every session since 2023)
+const WXH={'au-1953':[.08,.25,.47],'cn-2004':[.10,.50,.16],'jp-1962':[.14,.20,.40],'bh-2002':[.03,.25,.16],'sa-2021':[.00,.33,.45],'us-2022':[.11,.20,.44],'ca-1978':[.30,.33,.40],'mc-1929':[.16,.17,.38],'es-1991':[.10,.40,.32],'at-1969':[.09,.25,.25],'gb-1948':[.34,.40,.49],'be-1925':[.36,.60,.61],'hu-1986':[.13,.60,.22],'nl-1948':[.37,.09,.62],'it-1922':[.03,.33,.20],'es-2026':[.04,.33,.08],'az-2016':[.09,.20,.46],'sg-2008':[.12,.25,.68],'us-2012':[.04,.33,.15],'mx-1962':[.07,.25,.17],'br-1940':[.33,.56,.58],'us-2023':[.09,.40,.29],'qa-2004':[.01,.33,.51],'ae-2009':[.00,.33,.51]};
+// what the weather setting comes to today: 'live' is a day with rain about (WX.plan), rolled anew for every race by wxRoll
+const wxK=()=>SET.wx==='auto'?WX.a||'clear':SET.wx;
+const wxOn=()=>{const k=wxK();return k==='wet'||k==='rain'||k==='storm'||k==='mixed'||k==='live'},wxRace=()=>isRace()||raceState==='form';
 const LAPT=(()=>{let t=0;for(let i=0;i<N;i++)t+=DS/VF[i];return t*1.14})();
-function wxReset(keep){const k=WX.k=SET.wx,R=Math.random,D=WX.D=Math.max(200,SET.laps*LAPT*1.08),race=wxRace();WX.t=0;WX.err=(R()-.5)*.12*D;WX.said=0;WX.eng={};
+// showers {a: start, d: length, p: peak, u/v: share spent building up and dying away, f: phase} into a timetable; the forecast (WX.fore) sees the same showers at the wrong time, length or strength, or not at all
+function wxCells(C,D){const P=[];let q0=-1;for(let k=0;k<=80;k++){const t=k*D*1.15/80;let q=0;for(const c of C){const x=(t-c.a)/c.d;if(x<0||x>1)continue;q=Math.max(q,c.p*Math.min(1,.25+x/c.u,.15+(1-x)/c.v)*(.86+.14*Math.sin(x*c.d/D*26+c.f)))}q=Math.round(clamp(q,0,1)*20)/20;if(q!==q0)P.push([t,q]);q0=q}return P}
+function wxRoll(D,race){const R=Math.random,H=WXH[TRK.id]||[.12,.3,.35],T=window.WXROLL,u=R();WX.pts=null;
+  const wet=T?T==='wet':u<H[0],miss=T?T==='miss':!wet&&u<H[0]*1.45;if(!race||!wet&&!miss){WX.a=T==='dry'?'clear':R()<H[2]?(H[0]>.3&&R()<.08?'fog':'over'):'clear';return}
+  WX.a='live';const cell=(a,m)=>{const big=R()<H[1],long=R()<.2+H[1]*.6;return{a:D*a,d:D*(m||1)*(long?.35+R()*.6:.1+R()*.2),p:big?.7+R()*.3:.2+R()*.42,u:.08+R()*.55,v:.08+R()*.4,f:R()*6}},C=[],s=R();let w=0;
+  if(miss)C.push(cell(.1+R()*.6));else if(s<.2){w=.3+R()*.5;if(R()<.45)C.push(cell(.3+R()*.5))}/* it rained before the start */
+  else if(s<.45){const c=cell(0);c.a=-c.d*(.25+R()*.4);C.push(c);w=clamp(c.p*.9,.25,1)}/* raining on the grid */
+  else C.push(cell(.06+R()*.72));
+  if(!miss&&R()<.3)C.push(cell(.55+R()*.35,.7));
+  const F=C.filter(c=>c.a<=0||R()>.12).map(c=>({...c,a:c.a<=0?c.a:Math.max(D*.03,c.a+(R()-.5)*.24*D),d:c.d*(.6+R()*.9),p:clamp(c.p*(.6+R()*.8),.15,1)}));
+  WX.pts={plan:wxCells(miss?[]:C,D),fore:wxCells(F,D),w}}
+function wxReset(keep){const k=WX.k=SET.wx,R=Math.random,D=WX.D=Math.max(200,SET.laps*LAPT*1.08),race=wxRace();WX.t=0;WX.err=(R()-.5)*.12*D;WX.said=0;WX.eng={};WX.fore=null;WX.sid=(WX.sid||0)+1;if(k==='auto'&&(!keep||!WX.a))wxRoll(D,race&&started);
   if(!wxOn()){WX.plan=[[0,0]];WX.rain=WX.w=WX.line=0;return}
   let w;if(k==='wet'){WX.plan=[[0,0]];w=.75}else if(k==='rain'){WX.plan=[[0,.42],[D*.3,.34+R()*.16],[D*.65,.34+R()*.16]];w=.52}else if(k==='storm'){WX.plan=[[0,1],[D*.35,.8],[D*.6,1]];w=1}
+  else if(k==='auto'){const q=WX.pts;WX.plan=q.plan;WX.fore=q.fore;WX.err=0;w=q.w}
   else if(!race){WX.plan=[[0,.35+R()*.6]];w=.6}
   else if(R()<.62){const a=D*(.25+R()*.2),q=.42+R()*.5;WX.plan=[[0,0],[a,q],[a+D*(.22+R()*.18),0]];w=0}
   else{WX.plan=[[0,.45+R()*.25],[D*(.18+R()*.18),0]];w=.6}
   if(!keep||!race){WX.w=w;WX.rain=WX.plan[0][1];WX.line=0}}
-const wxPlan=(t,e)=>{let q=WX.plan[0][1];for(const [a,b] of WX.plan)if(t>=a+(e||0))q=b;return q};
+const wxPlan=(t,e,P)=>{P=P||WX.plan;let q=P[0][1];for(const [a,b] of P)if(t>=a+(e||0))q=b;return q};
+// the rain the radar shows for d seconds from now: right for the next lap or so, a forecast beyond that
+const wxSee=(d,e)=>{if(!WX.fore)return wxPlan(WX.t+d,e);const a=wxPlan(WX.t+d),k=clamp((d-LAPT*.9)/(LAPT*.9),0,1);return k?a+(wxPlan(WX.t+d,0,WX.fore)-a)*k:a};
+// when the radar shows it starting (or stopping): seconds from now, or 0
+function wxNext(on){const st=LAPT/10;for(let d=st;d<LAPT*2.7;d+=st)if((wxSee(d,WX.err*.3)>.05)!==on)return d;return 0}
 // one step of the road getting wetter or drier
 function wxWater(w,rain,dt){const g=Math.pow(rain,.75),D=WX.D;return w<g?w+(g-w)*Math.min(1,dt/clamp(D*.05,18,80)):Math.max(g,w-dt/clamp(D*.85,150,1700))}
 function wxTick(dt){if(WX.k!==SET.wx)wxReset(true);if(!wxOn()||dt<=0)return;const live=raceState==='race'||raceState==='done';if(live)WX.t+=dt;
@@ -2411,13 +2434,13 @@ const WGR={s:[[0,1],[.1,.93],[.25,.78],[.5,.6],[1,.44]],I:[[0,.92],[.12,.98],[.3
 const wetG=(t,w)=>{if(w<=0)return 1;const A=WGR[t]||WGR.s;for(let k=1;k<A.length;k++)if(w<=A[k][0]){const [a,b]=A[k-1],[c,d]=A[k];return b+(d-b)*(w-a)/(c-a)}return A[A.length-1][1]};
 const wetWear=(t,w)=>TY[t]&&TY[t].wet?1+4*Math.max(0,1-w/.25):1-.5*w;// rain tyres overheat and go to pieces on a dry road
 // how wet the line will be at the middle of each of the next n laps, as the forecast has it (the nearer, the surer)
-function wxAhead(n){const key=Math.floor(WX.t/2)+'|'+n+'|'+WX.k;if(wxAhead.k===key)return wxAhead.v;const o=[];let w=WX.w,l=WX.line,t=0;const st=LAPT/8;for(let j=0;j<n;j++)for(let q=0;q<8;q++){t+=st;const r=wxPlan(WX.t+t,WX.err*Math.min(1,t/(WX.D*.2)));w=wxWater(w,r,st);l=clamp(l+(r>.04?-st/15:st/clamp(WX.D*.12,30,240)),0,1);if(q===4)o.push(w*(1-.4*l))}wxAhead.k=key;return wxAhead.v=o}
+function wxAhead(n){const key=Math.floor(WX.t/2)+'|'+n+'|'+WX.k+WX.sid;if(wxAhead.k===key)return wxAhead.v;const o=[];let w=WX.w,l=WX.line,t=0;const st=LAPT/8;for(let j=0;j<n;j++)for(let q=0;q<8;q++){t+=st;const r=wxSee(t,WX.err*Math.min(1,t/(WX.D*.2)));w=wxWater(w,r,st);l=clamp(l+(r>.04?-st/15:st/clamp(WX.D*.12,30,240)),0,1);if(q===4)o.push(w*(1-.4*l))}wxAhead.k=key;return wxAhead.v=o}
 // seconds lost over laps j0..j0+n on this tyre; same scale as stint() when dry
 function stintW(t,n,w0,f,j0,A){if(n<=0)return 0;let c=w0<.01?COLD[t]:0,w=w0;for(let k=0;k<n;k++){const wt=A[Math.min(A.length-1,j0+k)]||0,a=w;w=Math.min(1,w+TY[t].w*f*wearMul()*wetWear(t,wt));c+=45*(1/Math.sqrt(TY[t].g*wetG(t,wt))-1)+lossW((a+w)/2)+(TY[t].wet?3.5*Math.max(0,1-wt/.15)/* overheating */:50*Math.max(0,wt-.3))/* slicks in standing water: it is not only slow, you will not keep it on the road */}return c}
 // the tyre for the next few laps (start, restart)
-const wxTyre=L=>{L=Math.max(1,L);const key=L+'|'+Math.floor(WX.t/2)+WX.plan.join();if(wxTyre.k===key)return wxTyre.v;const A=wxAhead(L);let b=null;const go=(t,c)=>{if(!b||c<b.c)b={t,c}};
+const wxTyre=L=>{L=Math.max(1,L);const key=L+'|'+Math.floor(WX.t/2)+'|'+WX.sid+WX.plan.join();if(wxTyre.k===key)return wxTyre.v;const A=wxAhead(L);let b=null;const go=(t,c)=>{if(!b||c<b.c)b={t,c}};
   for(const t of WX.w<.1&&WX.rain<.05?'SMH':WX.w>.4?'IW':'SMHIW'){go(t,stintW(t,L,0,1.1,0,A)+(L>6&&t==='S'?.6:0));for(let k=1;k<L;k++)for(const y of 'SMHIW')if(y!==t)go(t,stintW(t,k,0,1.1,0,A)+PITLOSS+stintW(y,L-k,0,1.1,k,A))}wxTyre.k=key;return wxTyre.v=b.t};
-const tySet=()=>wxOn()?'SMHIW':'SMH';
+const tySet=()=>wxOn()||SET.wx==='auto'?'SMHIW':'SMH';
 const BLANKET=65;
 // Straight Mode zones: the official three in Las Vegas; elsewhere the longest straights (up to three)
 const ZONES=FIA.sm?FIA.sm.map(m=>{const a=Math.round(m/DS)%N;let l=Math.round(60/DS);while(l*DS<2200){const i=(a+l)%N,n=(i+1)%N;if(VP[n]<VP[i]-.02&&VP[i]<VMAX+1||VL[i]<.8*VMAX&&Math.abs(KA[i])>1/250)break;l++}return[a,(a+l-Math.round(15/DS)+N)%N]}):/* FIA Straight Mode zones: from the official activation point to the braking point */VEGAS?[[turnIdx[3],turnIdx[4]-Math.round(90/DS)],[turnIdx[11],turnIdx[13]-Math.round(110/DS)],[turnIdx[15],turnIdx[16]]]:(()=>{const st=i=>VL[i]>=VMAX-.5&&Math.abs(KA[i])<1/300;let i0=0;while(st(i0)&&i0<N-1)i0++;const runs=[];let a=-1;
@@ -3087,7 +3110,7 @@ function finishRace(){if(raceState==='done')return;raceState='done';const rows=[
   const showRes=()=>{if(raceState!=='done')return;state='results';$('results').classList.add('on');$('results').scrollTop=0;clipShow();if(audio.ac)audio.ac.suspend();resFx()};
   setTimeout(()=>{if(raceState!=='done'||state!=='play')return;if(SET.cere&&ok.length>2)try{startCeremony(rows,order,showRes);return}catch(e){console.error(e);if(CER){scene.remove(CER.g);CER=null}document.body.classList.remove('cerem');$('cere').className='';carM.visible=true}showRes()},2500);banner(mine.status||'Chequered flag',mine.status?'':'P'+myPos+((car.pen+(car.post||0))?' after penalties':''))}
 function aiDrive(c,dt){
-  if(raceState==='race'&&!c.box&&!c.pit&&wxOn()&&c.lap>=0&&c.wxLap!==c.lap&&((PE0-c.idx+N)%N)*DS<700){c.wxLap=c.lap;const r=wxDecide({},c);if(r.now&&(r.best.k===0||r.later&&r.now.c<r.later.c+Math.min(0,c.wxN||0))&&(!r.later||r.now.c<r.later.c-Math.max(0,c.wxN||0))){c.box=true;c.next=r.now.X}}
+  if(raceState==='race'&&!c.box&&!c.pit&&wxOn()&&c.lap>=0&&c.wxLap!==c.lap+((PE0-c.idx+N)%N*DS<320?.5:0)&&((PE0-c.idx+N)%N)*DS<700&&((PE0-c.idx+N)%N)*DS>150){c.wxLap=c.lap+((PE0-c.idx+N)%N*DS<320?.5:0);/* the pit wall looks at the radar 700 m before the entry, and once more at 320 m */const r=wxDecide({},c);if(r.now&&(r.best.k===0||r.later&&r.now.c<r.later.c+Math.min(0,c.wxN||0))&&(!r.later||r.now.c<r.later.c-Math.max(0,c.wxN||0))){c.box=true;c.next=r.now.X}}
   if(raceState==='race'&&!c.box&&!c.pit){const left=RL-c.lap,need=needStop(c);if((need&&c.lap>=0&&(!wxOn()&&(c.stopLap&&c.lap>=c.stopLap)||c.lap>=stopBy(c)))||(c.wear>.62&&left>1)||(c.pen>0&&c.wear>.4&&left>3)||((vscT>4||scMode==='out')&&need&&left>2&&c.wear>.15)||(left>1&&dmgLoss(c)*(left-1)>20)){c.box=true;let n=tyreFor(left);if(need&&n===c.tyre)n=n==='M'?(left*TY.S.w*1.15*wearMul()<.75?'S':'H'):'M';if(wxOn()){const r=wxDecide({},c);n=r.now&&r.L>0?r.now.X:wxTyre(left)}c.next=n}}
   if(c.pit){const [t,b,s2]=pitControls(c,dt);phys(c,t,b,s2,dt,false);return}
   /* ln: how much of the racing line's swing across the road this car uses. Side by side with others it keeps to a flatter line instead of sweeping across them */const ln=c.ln??1,rl=RLO[c.idx]*ln;let abr=false;let tgt=rl+c.pref*.25,cap=Infinity;const LEN_=N*DS;let chase=false,yieldTo=false,busy=false,moved=false,side=false,lo=-99,hi=99;
@@ -3390,7 +3413,7 @@ function wxLook(dt){const on=wxOn(),q=on?WX.rain:0,F=scene.fog,t=SET.tod||'night
   if(RFX){wxC.setScalar(t==='night'?.55:t==='sunset'?.6:1.15);RFX.tick(state==='play'?dt:0,q,wxC,open,2*Math.tan(camera.fov*Math.PI/360)/Math.max(200,composer?composer.h:H))}
   if(composer){const u=composer.uniforms,cam=SET.cam==='cockpit'?1:SET.cam==='tcam'?.9:.3,sp=state==='play'?Math.min(1,car.v/60):0;u.uDrop.value+=((state==='play'?cam*open*Math.min(1,q*1.1+(WX.w>.25?.12*sp:0)):0)-u.uDrop.value)*Math.min(1,dt*1.5);u.uDT.value=(u.uDT.value+Math.max(0,dt)*(.35+sp))%600;u.uAsp.value=W/H}}
 function applyTOD(){const t=SET.tod||'night',shadows=t!=='night'&&SET.gfx!=='perf';
-  const ov=SET.wx!=='clear'&&t!=='night',fg=SET.wx==='fog',F=scene.fog;
+  const ov=wxK()!=='clear'&&t!=='night',fg=wxK()==='fog',F=scene.fog;
   if(t==='night'){if(SKY)SKY.visible=false;scene.background=NIGHT_BG;scene.environment=NIGHT_ENV;F.color.set(0x141028);F.near=260;F.far=1700;
     hemi.color.set(0xd3dcff);hemi.groundColor.set(0x4c4a52);hemi.intensity=1.2;dl.color.set(0xf6f8ff);dl.intensity=2.5;R3.toneMappingExposure=1.3;SUN.set(-.5,.8,.3).normalize()}
   else{const s=skyFor(t);s.visible=!ov;scene.background=null;scene.environment=ov?ovcEnv(t):envFor(t);
@@ -3407,7 +3430,7 @@ function applyTOD(){const t=SET.tod||'night',shadows=t!=='night'&&SET.gfx!=='per
   if(R3.shadowMap.enabled!==shadows){R3.shadowMap.enabled=shadows;R3.shadowMap.type=THREE.PCFSoftShadowMap;scene.traverse(o=>{if(o.material)for(const m of[].concat(o.material))m.needsUpdate=true})}
   dl.castShadow=shadows;const ms=SET.gfx==='ultra'?2048:1024;if(dl.shadow.mapSize.x!==ms){dl.shadow.mapSize.set(ms,ms);if(dl.shadow.map){dl.shadow.map.dispose();dl.shadow.map=null}}
   const c=dl.shadow.camera;c.left=c.bottom=-55;c.right=c.top=55;c.near=1;c.far=900;c.updateProjectionMatrix();dl.shadow.bias=-.0004;dl.shadow.normalBias=.03;
-  if(!dl.target.parent)scene.add(dl.target);SHADOW_MAT.opacity=t==='night'?SHADOW_MAT.userData.o0:SHADOW_MAT.userData.o0*.45;todNow=t+SET.gfx+SET.wx;CLOUDS.visible=t!=='night'&&SET.wx==='clear';CLOUDS.children.forEach(s2=>s2.material.color.set(t==='sunset'?0xf2b795:0xe9eef4));TUNB=[dl.intensity,hemi.intensity,R3.toneMappingExposure];tunF=0;if(window.REFL)REFL.apply()}
+  if(!dl.target.parent)scene.add(dl.target);SHADOW_MAT.opacity=t==='night'?SHADOW_MAT.userData.o0:SHADOW_MAT.userData.o0*.45;todNow=t+SET.gfx+wxK();CLOUDS.visible=t!=='night'&&wxK()==='clear';CLOUDS.children.forEach(s2=>s2.material.color.set(t==='sunset'?0xf2b795:0xe9eef4));TUNB=[dl.intensity,hemi.intensity,R3.toneMappingExposure];tunF=0;if(window.REFL)REFL.apply()}
 SHADOW_MAT.userData.o0=SHADOW_MAT.opacity;
 // hills: faces that span ground of changing slope are cut finer so they follow it (edges split where the ground bends more than 7 cm)
 function hzTess(){if(!HZON)return;const t0=performance.now();let n0=0,n1=0,nm=0;const seen=new Set(),todo=[];scene.updateMatrixWorld(true);
@@ -3433,7 +3456,7 @@ const INST=window.F1INST?F1INST({scene,camera,SET,TOUCH,N,DS,PX,PZ,HD,HWI,WL_,WR
 hzTess();
 // everything solid catches shadows; cars, walls, poles, buildings and palms cast them
 scene.traverse(o=>{if(!o.isMesh||o===SKY)return;o.receiveShadow=true;if(o.material!==ROADM&&o.material!==RUNM&&!(o.material&&o.material.transparent))o.castShadow=true});
-function todTick(){if(todNow!==(SET.tod||'night')+SET.gfx+SET.wx)applyTOD();if(dl.castShadow){const fx=state==='start'?car.x:car.x+Math.cos(car.h)*25,fz=state==='start'?car.z:car.z+Math.sin(car.h)*25;{const hy=Hs(fx,fz);dl.position.set(fx+SUN.x*400,SUN.y*400+hy,fz+SUN.z*400);dl.target.position.set(fx,hy,fz)}dl.target.updateMatrixWorld()}}
+function todTick(){if(todNow!==(SET.tod||'night')+SET.gfx+wxK())applyTOD();if(dl.castShadow){const fx=state==='start'?car.x:car.x+Math.cos(car.h)*25,fz=state==='start'?car.z:car.z+Math.sin(car.h)*25;{const hy=Hs(fx,fz);dl.position.set(fx+SUN.x*400,SUN.y*400+hy,fz+SUN.z*400);dl.target.position.set(fx,hy,fz)}dl.target.updateMatrixWorld()}}
 
 
 // ---------- the picture: HDR frame, bloom, tone mapping, grading (gfx.js) ----------
@@ -3443,7 +3466,7 @@ const GRADES={day:{s:1.1,c:1.05,sh:[.97,1,1.05],hi:[1.03,1.01,.97],v:.26,hl:-.25
 // looks on top of the profile: TV broadcast (clean, punchy, slightly cool), cinema (more contrast, teal shadows, warm highlights), natural (none)
 const LOOKS={tv:{s:1.05,c:1.03,sh:[.98,1,1.02],hi:[1,1,1],v:.8,wb:-.01},film:{s:.96,c:1.1,sh:[.93,1.01,1.05],hi:[1.04,1,.94],v:1.35,wb:.02},nat:{s:.97,c:.97,sh:[1,1,1],hi:[1,1,1],v:.5,wb:0}};
 let composer=null,gfxQ='';const _sv=new THREE.Vector3();
-function gradeTick(dt){const t=SET.tod||'night',dry=SET.wx==='clear';MIR.uMir.value.x=t==='day'&&dry?(DESERT?1:.7):0;MIR.uMir.value.y=(MIR.uMir.value.y+Math.max(0,dt))%1000;WATT.value=(WATT.value+Math.max(0,dt))%4000;if(!composer)return;const u=composer.uniforms;u.uT.value=(u.uT.value+dt*7.3)%100;
+function gradeTick(dt){const t=SET.tod||'night',dry=wxK()==='clear';MIR.uMir.value.x=t==='day'&&dry?(DESERT?1:.7):0;MIR.uMir.value.y=(MIR.uMir.value.y+Math.max(0,dt))%1000;WATT.value=(WATT.value+Math.max(0,dt))%4000;if(!composer)return;const u=composer.uniforms;u.uT.value=(u.uT.value+dt*7.3)%100;
   {camera.updateMatrixWorld();camera.matrixWorldInverse.copy(camera.matrixWorld).invert();const inT=INTUN[car.idx]&&state==='play';let s=0;if(t!=='night'&&dry&&!inT){_sv.copy(SUN).multiplyScalar(900).add(camera.position).applyMatrix4(camera.matrixWorldInverse);if(_sv.z<0){_sv.applyMatrix4(camera.projectionMatrix);const x=_sv.x*.5+.5,y=_sv.y*.5+.5,o=Math.max(-x,x-1,-y,y-1,0);s=(1-clamp(o/.02,0,1))*(t==='sunset'?1:.75);u.uSun.value.set(x,y,s,W/H)}}u.uSun.value.z=s;if(t==='sunset')u.uSunC.value.set(1,.55,.22);else u.uSunC.value.set(1,.9,.7);
     camera.getWorldDirection(_sv);_sv.y=0;_sv.normalize().multiplyScalar(900).add(camera.position).project(camera);u.uHz.value.set(t==='day'&&dry?(DESERT?.0008:.0005):0,_sv.y*.5+.5,u.uT.value);u.uNF.value.set(camera.near,camera.far)}
   const sp=state==='play'&&SET.cam!=='tv'?Math.max(0,(car.v-45)/50):0;u.uSpd.value+=(Math.min(1,sp)-u.uSpd.value)*Math.min(1,dt*3);
@@ -3452,7 +3475,7 @@ function gradeTick(dt){const t=SET.tod||'night',dry=SET.wx==='clear';MIR.uMir.va
   u.uHiL.value=G.hl+SET.pHi*.35;u.uShL.value=G.sl+SET.pLo*.35;u.uWB.value.set(1+wb*1.6,1,1-wb*1.6);composer.exposure=Math.pow(2,SET.pExp*.35);composer.bloom.threshold=t==='night'?3.6:t==='sunset'?3.6:4.6;composer.bloom.strength=G.b*[0,.6,1,1.7][SET.pGlow]}
 // ---------- light in the air (vol.js): how thick the air is and which lamps shine through it
 const VLA=[];// floodlights, lifted onto the hills on first use, from VLAMP ([x, z, height, direction x, direction z, strength], filled where they are built)
-const volState=()=>{const q=SET.beam==='auto'?(SET.gfx==='ultra'?'high':TOUCH?'off':'low'):SET.beam;if(q==='off')return null;const t=SET.tod||'night',fg=SET.wx==='fog',ov=SET.wx!=='clear',S=volState.s||(volState.s={extra:[],sc:[0,1,2,3].map(k=>({dx:0,dy:-1,dz:0,cs:k<2?-1:.93,c:k<2?[1,.42,.03]:[.9,.95,1],k:1}))});
+const volState=()=>{const q=SET.beam==='auto'?(SET.gfx==='ultra'?'high':TOUCH?'off':'low'):SET.beam;if(q==='off')return null;const t=SET.tod||'night',fg=wxK()==='fog',ov=wxK()!=='clear',S=volState.s||(volState.s={extra:[],sc:[0,1,2,3].map(k=>({dx:0,dy:-1,dz:0,cs:k<2?-1:.93,c:k<2?[1,.42,.03]:[.9,.95,1],k:1}))});
   vlaFill();
   const cx=camera.position.x,cz=camera.position.z;S.q=q;S.dl=dl;S.dir=SUN;S.fog=scene.fog.color;S.time=time;S.ground=Hs(cx,cz);S.open=1-tunF;S.lamps=VLA;
   // sun: near, far (per metre), forward lean, reach. mist: density per metre, height, share of the fog colour, banks
@@ -3463,7 +3486,7 @@ const volState=()=>{const q=SET.beam==='auto'?(SET.gfx==='ultra'?'high':TOUCH?'o
   return S};
 function vlaFill(){if(!VLA.length)for(const [x,z,y,dx,dz,k] of VLAMP){const l=Math.hypot(dx,1,dz);VLA.push({x,z,y:y+Hs(x,z),dx:dx/l,dy:-1/l,dz:dz/l,cs:.78,c:[1,.97,.9],k})}}
 // smoke and dust take the light of the place they hang in: sky, sun, and at night the nearest floodlights
-let sL=[],sLT=0;function smokeLight(){const u=tsMat.uniforms,t=SET.tod||'night',ov=SET.wx!=='clear',f=1-tunF*.7;u.uL.value.set(1,1,1).multiplyScalar((t==='night'?.5:t==='sunset'?.7:.8)*f);
+let sL=[],sLT=0;function smokeLight(){const u=tsMat.uniforms,t=SET.tod||'night',ov=wxK()!=='clear',f=1-tunF*.7;u.uL.value.set(1,1,1).multiplyScalar((t==='night'?.5:t==='sunset'?.7:.8)*f);
   if(ov||t==='night')u.uSC.value.set(0,0,0);else t==='sunset'?u.uSC.value.set(1.7,.85,.38).multiplyScalar(f):u.uSC.value.set(.9,.86,.78).multiplyScalar(f);
   if(t==='night'&&--sLT<0){sLT=8;vlaFill();const d=l=>(l.x-car.x)**2+(l.z-car.z)**2;sL=VLA.filter(l=>d(l)<8100).sort((a,b)=>d(a)-d(b)).slice(0,6)}u.uLP.value.forEach((v,k)=>t==='night'&&sL[k]?v.set(sL[k].x,sL[k].y,sL[k].z,sL[k].k*f):v.set(0,0,0,0))}
 // ---------- graphics quality ----------
@@ -3726,7 +3749,7 @@ function hud(){let radH=0;
    // stay at least 1.2 s and fade in and out, so the bar never jumps or flickers
    const ty=TY[car.tyre]||TY.M,cyc=CKP?H-14:cy-132,now=performance.now()/1000;
    {const T=car.temp??90,lo=ty.lo-6,hi=ty.hi+4,m=car.tState||'ok';car.tState=m==='cold'?(T<lo+2?'cold':'ok'):m==='hot'?(T>hi-2?'hot':'ok'):T<lo?'cold':T>hi?'hot':'ok'}
-   const tL=Math.round(car.temp??90)+'°',fixed=[...(CKP?[[sp+' km/h','#f4f2ff','000 km/h']]:[]),[ty.n+' '+Math.round((1-(car.wear||0))*100)+'%',ty.col,ty.n+' 100%'],car.tState==='cold'?['Cold '+tL,'#7fb8ff','Cold 000°']:car.tState==='hot'?['Hot '+tL,'#ff7a2e','Cold 000°']:[tL,'#2fe38a','Cold 000°'],...(wxOn()?[[(WX.rain>.05?'Rain · ':'')+'track '+Math.round(WX.w*100)+'% wet','#8fc4ff','Rain · track 100% wet']]:[])];
+   const tL=Math.round(car.temp??90)+'°',fixed=[...(CKP?[[sp+' km/h','#f4f2ff','000 km/h']]:[]),[ty.n+' '+Math.round((1-(car.wear||0))*100)+'%',ty.col,ty.n+' 100%'],car.tState==='cold'?['Cold '+tL,'#7fb8ff','Cold 000°']:car.tState==='hot'?['Hot '+tL,'#ff7a2e','Cold 000°']:[tL,'#2fe38a','Cold 000°'],...(wxOn()&&(WX.k!=='auto'||WX.rain>.02||WX.w>.02)?[[(WX.rain>.05?'Rain · ':'')+'track '+Math.round(WX.w*100)+'% wet','#8fc4ff','Rain · track 100% wet']]:[])];
    const want=[];if(car.spin&&car.v<45)want.push(['spin','Wheelspin','#ff7a2e']);if(car.dmg>.02)want.push(['dmg','Wing '+Math.round(car.dmg*100)+'%','#ff4d6d']);if(Math.abs(car.os||0)>.05)want.push(['os','Oversteer','#ff7a2e']);else if(car.slide>.15)want.push(['us','Understeer','#ffd23f']);if(car.plim)want.push(['lim','Limiter '+PKMH,'#7fb8ff']);if((car.tow||0)>.22&&car.v>45&&Math.abs(car.kst||0)<.004)want.push(['tow','Slipstream','#9be7ff']);if(car.sm)want.push(['sm','Straight mode','#2fe3d0']);if(car.ovt)want.push(['boost',car.boosting?'Overtake · boosting':'Overtake','#ffd23f']);else if(car.boosting)want.push(['boost','Boost','#ffd23f']);
    const CH=hud.ch||(hud.ch=new Map());for(const w of want){const c=CH.get(w[0])||{a:0,t0:now};c.txt=w[1];c.col=w[2];c.until=now+1.2;CH.set(w[0],c)}
    for(const [k,c] of CH){const on=now<c.until;c.a=clamp(c.a+(on?1:-1)*.12,0,1);if(!on&&c.a<=0)CH.delete(k)}

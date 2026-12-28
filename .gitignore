@@ -12,3 +12,4 @@ src/tests/agent_*/*
 src/cache/env/
 src/cache/gps/
 src/cache/lanes/*.fit
+src/cache/wx/
