@@ -737,6 +737,9 @@ const GARF=BOXO+2.56,GARH=3.5,GARS=[...QB].map((bx,k)=>{let g=99;for(const o of 
 // track walls that would stand on the pit road are left out (where the road crosses the line of a wall, near its mouths)
 const WOP=[new Uint8Array(N),new Uint8Array(N)];for(let i=0;i<N;i++)for(const sd of[-1,1]){if(PIT.T[sd===PS?0:1].w[i]>0)continue;/* the pit wall itself stays */const w=sd>0?WR_[i]:WL_[i],x=PX[i]-Math.sin(HD[i])*sd*w,z=PZ[i]+Math.cos(HD[i])*sd*w;
   for(let q=0;q<QN;q++){if(QV[q]<-.5)continue;const dx=QX[q]-x,dz=QZ[q]-z;if(dx*dx+dz*dz<(HWP+.5)**2){for(let k=-1;k<=1;k++)WOP[sd>0?1:0][(i+k+N)%N]=1;break}}}
+// where the pit road leaves at an angle (Montreal), the wall along the track would run straight across it: leave that stretch out, from one edge of the road to the other
+{const sd=PS>0?1:0,D=new Float32Array(N).fill(99);for(let i=0;i<N;i++){const w=PIT.T[0].w[i];if(!(w>0))continue;const l=w*PS,x=PX[i]-Math.sin(HD[i])*l,z=PZ[i]+Math.cos(HD[i])*l;for(let q=0;q<QN;q++)if(QV[q]>-.5)D[i]=Math.min(D[i],Math.hypot(QX[q]-x,QZ[q]-z))}
+  for(let i=0;i<N;i++)if(D[i]<1.45)for(const d of[-1,1])for(let k=0;k<20;k++){const j=(i+d*k+N)%N;WOP[sd][j]=1;if(D[j]>HWP+.5&&(pOff(i)<N/3&&pOff(i)<pOff(QI[QL0]))!==(d<0)||!(PIT.T[0].w[j]>0))break}}/* the end beyond the road's outer edge goes too */
 const TSTL=[],inTS=(x,z)=>TSTL.some(q=>(q[0]-x)**2+(q[1]-z)**2<(q[2]+1.5)**2),rn2=k=>{const x=Math.sin(k*91.7+3.1)*24634.6345;return x-Math.floor(x)};// temporary stands: [x, z, radius] pieces
 const XR=BRG?new Uint8Array(N):XING;/* with a bridge the road, walls and lines run on as usual; XING then only keeps loose objects away */const noWall=i=>XR[i]===1;const STANDS=[],ENVB=[],LITADS=[],SROW=[],VLAMP=[];/* SROW: rows of seats for the instanced spectators (inst.js) */// ENVB: [x,z,radius] of every kept map building; LITADS: ad boards lit at night
 // run-off surfaces on permanent circuits: a paved strip, then grass, with gravel on the outside of slow corners
@@ -971,7 +974,7 @@ const wH=s=>i=>HW_(i,s),fB=wH,fT=s=>i=>HF_(i,s);// pit wall keeps its standard h
    // nose barriers where the wall between road and track starts and ends: energy-absorbing blocks in yellow and black chevrons
    const chev=cnv(128,64,(g,w,h)=>{g.fillStyle='#f5c400';g.fillRect(0,0,w,h);g.fillStyle='#111';for(let x=-64;x<w+64;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x+16,0);g.lineTo(x+32,h/2);g.lineTo(x+16,h);g.lineTo(x,h);g.lineTo(x+16,h/2);g.fill()}});
    const chM=new THREE.MeshStandardMaterial({map:chev,roughness:.6});
-   for(const [q,dir] of[[PIT.EM,-1],[PIT.XM,1]]){const t=PIT.T[QS[q]===PS?0:1],i=QI[q];if(!(t.w[i]>0)&&!(t.w[(i-dir*2+N)%N]>0))continue;const j=t.w[i]>0?i:(i-dir*2+N)%N,w=t.w[j],a=w-.5,G=new THREE.Group(),sl=clamp((t.c[(j-dir*4+N)%N]-t.c[j])/(4*DS)||0,0,.5),zz=x=>t.s*Math.max(HWI[j]+1.55,a-.1-sl*x);/* in line with the wall behind, closing in on the track with the road */
+   for(const [q,dir] of[[PIT.EM,-1],[PIT.XM,1]]){const t=PIT.T[QS[q]===PS?0:1],i=QI[q];if(!(t.w[i]>0)&&!(t.w[(i-dir*2+N)%N]>0))continue;const j=t.w[i]>0?i:(i-dir*2+N)%N,w=t.w[j],a=w-.5;if(WOP[QS[q]>0?1:0][j])continue;const G=new THREE.Group(),sl=clamp((t.c[(j-dir*4+N)%N]-t.c[j])/(4*DS)||0,0,.5),zz=x=>t.s*Math.max(HWI[j]+1.55,a-.1-sl*x);/* in line with the wall behind, closing in on the track with the road */
      const clear=(x,z)=>{const X=PX[j]+Math.cos(HD[j])*x-Math.sin(HD[j])*z,Zw=PZ[j]+Math.sin(HD[j])*x+Math.cos(HD[j])*z;for(let k=0;k<QN;k++)if((QX[k]-X)**2+(QZ[k]-Zw)**2<(HWP+.95)**2)return false;return true};/* never in the pit road's way */
      if(clear(dir*1.5,zz(1.5))){const b=box(3.4,1.15,.9,chM,dir*1.5,.58,zz(1.5));b.rotation.y=dir*t.s*Math.atan(sl);G.add(b)}for(let k=0;k<2;k++)if(clear(dir*(3.6+k*.95),zz(3.6+k*.95)))G.add(box(.9,1.2,.95,std(0x1d1e22),dir*(3.6+k*.95),.6,zz(3.6+k*.95)));at(j,G)}
    // team pit-wall stands on the lane side of the pit wall, opposite each box: desk, screens facing the track, canopy in team colours
@@ -2857,7 +2860,7 @@ function animCrew(c,C,dt,toB,coming,stop){C.clk+=dt;if(!stop||!C.nx)crewTyres(c,
   [['w1',1],['w2',-1]].forEach(([k,s])=>put(F[k],3.15,s*1.55,-.35,-s*.9,PO.ready));
   put(F.ch,6,PS*1.75,-1,0,PO.stand,[6,PS*2.1]);if(green){const u=F.ch.userData;u.rs.rotation.set(.3,0,2.6)}}
 // ---------- driving in the pit lane yourself: the limiter holds the speed, the player steers. Hands off, the car only keeps itself pointing along the lane.
-const manPit=()=>SET.pitdrv!=='auto'&&raceState!=='done'&&raceState!=='form',ALIGN=1.4;// ALIGN: how far toward the garages (metres) the car has to be to stop in its box
+const manPit=()=>SET.pitdrv!=='auto'&&raceState!=='done'&&raceState!=='form',ALIGN=1;// ALIGN: how far toward the garages (metres) the car has to be to stop in its box
 const QF=Math.min(...QB)-14,QG=Math.max(...QB)+14;
 // cars keep to the far side of the fast lane past the garages, clear of the crews working beside it
 const laneBase=q=>-1.1*ease((q-QF)/12)*ease((QG-q)/12)*(QL[clamp(q,0,QN-1)]>2.4?1:0);
@@ -2866,16 +2869,28 @@ const boxGap=(bx,dir)=>{let g=40;for(const b of QB){const d=(b-bx)*dir*DS;if(d>2
 function pitWant(c,q,spot,back){const w=laneBase(q),d=(q-c.boxAt)*DS+(back||0);
   if(c.pit!=='out'){if(c.pdt&&c.pdt.k==='DT')return w;const a=clamp(boxGap(c.boxAt,-1)-5,9,24),b=Math.min(6.5,a*.4);return w+(spot-w)*ease((a+d)/(a-b))}
   if(!c.outBox)return w;const b=clamp(boxGap(c.boxAt,1)-4,9,17);return BOXO+(w-BOXO)*ease((d-4)/(b-4))}
-function pitSteer(c,u,dt){const q=c.q,q1=Math.min(QN-1,q+3),kap=angDiff(QH[q1],QH[Math.max(0,q-1)])/((q1-Math.max(0,q-1))*DS||1),ff=kap/Math.min(.12,23/Math.max(c.v*c.v,1)),e=angDiff(QH[Math.min(QN-1,q+1)],c.h),hands=1-Math.min(1,Math.abs(u)*5),toB=toBox(c);let dl=0;
-  if(c.pit==='in'&&toB<9&&c.ql>ALIGN)dl=clamp(BOXO-c.ql,-c.v*dt*.3,c.v*dt*.3);// the last bit into the box
+/* The steering is measured against the lane, not the world: hands off, the car follows the bends and eases back to the middle; steering moves it across, and it straightens up before it reaches a wall */
+function pitSteer(c,u,dt){const q=c.q;if(c.pit==='in'&&q<PIT.EM&&c.ql<-3.5)return u;/* still out on the track: no pull toward the pits */
+  const L=3.5+c.v*.22,j=q+Math.max(2,Math.round(L/DS)),j1=Math.min(j,QN-1),free=c.pit==='out'&&q>PIT.XM,hands=clamp(1-Math.abs(u)/.3,0,1),toB=toBox(c);
+  let o=c.ql+u*PS*L*.45+(free?0:hands)*clamp((c.pit==='out'?pitWant(c,j1,BOXO):laneBase(j1))-c.ql,-.09*L,.09*L);
+  for(const a of ai){const d=(a.q-q)*DS;if(!a.pit||a.pit==='stop'||a.out||d<-12||d>7)continue;const g=a.ql-c.ql;if(Math.abs(g)>1.2)o=g<0?Math.max(o,Math.min(c.ql+.2,a.ql+2.5)):Math.min(o,Math.max(c.ql-.2,a.ql-2.5))}/* not across a car alongside */
+  const mg=1.45+Math.min(.55,Math.abs(angDiff(QH[j1],QH[q]))*1.6);let near=0;/* more room in a bend */
+  for(let k=q;k<=j1;k++){const f=QS[k]===PS?1:-1,hi=QO[k]-mg,lo=QL[k]>0?-(QL[k]-mg):-1e9;if(hi>lo){o=clamp(o*f,lo,hi)*f;if(k===q){const v=c.ql*f,e=v>hi-.1?v-hi+.1:v<lo+.1?v-lo-.1:0;if(e){near=1;o-=e*f*1.6}}}}
+  /* never head for a wall more steeply than the car can still turn away from */{const f=QS[q]===PS?1:-1,d=(o-c.ql)*f,room=d>0?QO[q]-1.25-c.ql*f:QL[q]>0?c.ql*f+QL[q]-1.25:99,m=L*Math.sqrt(2*Math.max(.02,room)*.5*Math.min(.12,23/Math.max(c.v*c.v,1)));if(!near&&Math.abs(d)>m)o=c.ql+Math.sign(d)*f*m}
+  let tx,tz;if(j<QN)[tx,tz]=qAt(j,o);else{const i=(PX2+j-QN+1)%N,h=HD[i],m=(QX[QN-1]-PX[PX2])*-Math.sin(HD[PX2])+(QZ[QN-1]-PZ[PX2])*Math.cos(HD[PX2])+o*PS;tx=PX[i]-Math.sin(h)*m;tz=PZ[i]+Math.cos(h)*m}
+  const d=Math.hypot(tx-c.x,tz-c.z)||1,ks=2*Math.sin(clamp(angDiff(Math.atan2(tz-c.z,tx-c.x),c.h),-1.2,1.2))/d*1.15/Math.min(.12,23/Math.max(c.v*c.v,1));let dl=0;
+  if(c.pit==='in'&&toB<11&&c.ql>ALIGN-.3)dl=clamp(BOXO-c.ql,-c.v*dt*.3,c.v*dt*.3);// the last bit into the box
   for(const o of ai)if(o.pit==='stop'&&Math.abs(o.q-q)*DS<5.3&&Math.abs(o.ql-(c.ql+dl))<2.1)dl+=(o.ql>c.ql?-1:1)*Math.min(2.1-Math.abs(o.ql-c.ql-dl),6*dt);// not through a car standing in its box
   for(const b in CREWS){const d=(q-b)*DS;if(+b!==c.boxAt&&d>-10&&d<7&&CREWS[b].t<2.4&&c.ql+dl>.1)dl-=Math.min(c.ql+dl-.1,3.5*dt)}// nor through another team's crew at work
   if(dl){c.ql+=dl;c.x+=-Math.sin(QH[q])*dl*PS;c.z+=Math.cos(QH[q])*dl*PS}
-  return clamp(u+hands*clamp(ff+e*4,-.9,.9),-1,1)}
+  /* where the pit road is still open to the track the driver's own steering counts, as on the track; the lane's takes over smoothly between the walls */
+  const own=(1-hands)*(1-near)*(c.pit==='in'?1-ease((q-PIT.EM)*DS/24):q>PIT.XM?ease((q-PIT.XM)*DS/16):0);return clamp(ks*(1-own)+u*own,-1,1)}
 // the line to follow, painted in light on the ground: into the pit road and into your own box
 let PGUIDE=null;function pitGuide(){const on=isRace()&&manPit()&&SET.hint!==false&&!car.out&&(car.pit==='in'||(car.box&&!car.pit&&((PE0-car.idx+N)%N)*DS<350));
   if(!on){if(PGUIDE)PGUIDE.visible=false;return}
   if(!PGUIDE||PGUIDE.userData.b!==car.boxAt||PGUIDE.userData.d!==!!car.pdt){if(PGUIDE){scene.remove(PGUIDE);PGUIDE.geometry.dispose()}const p=[],w=.16,at=(q,o)=>{const a=qAt(q,o);return[a[0],QV[q]+.07,a[1]]};
+    /* from 160 m before the entry: move over to the pit side, so the opening is easy to find */{const l0=(QX[0]-PX[PE0])*-Math.sin(HD[PE0])+(QZ[0]-PZ[PE0])*Math.cos(HD[PE0]),n=Math.round(160/DS),tr=(k,o)=>{const i=(PE0-k+2*N)%N,l=clamp(l0*(1-ease((k*DS-40)/110)),-HWI[i]+1.3,HWI[i]-1.3)+o*PS;return[PX[i]-Math.sin(HD[i])*l,.07+(BRGU[i]?1000:0),PZ[i]+Math.cos(HD[i])*l]};
+      for(let k=n;k>0;k--){if(k%4===3)continue;const A=tr(k,-w),B=tr(k,w),C=tr(k-1,-w),D=tr(k-1,w);p.push(...A,...B,...C,...B,...D,...C)}}
     for(let q=0;q<car.boxAt;q++){if(q%4===3)continue;const a=pitWant(car,q,BOXO),b=pitWant(car,q+1,BOXO),A=at(q,a-w),B=at(q,a+w),C=at(q+1,b-w),D=at(q+1,b+w);p.push(...A,...B,...C,...B,...D,...C)}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));PGUIDE=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x2fe38a,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4}));PGUIDE.frustumCulled=false;PGUIDE.userData={b:car.boxAt,d:!!car.pdt};scene.add(PGUIDE)}
   PGUIDE.visible=true}
@@ -2898,7 +2913,7 @@ if(c.pitT<=0&&c.sg){c.sg=false;c.pdt=null;c.pit='out';c.outBox=true;note(c,'10 s
     if(d>-30&&d<8)tv=Math.min(tv,Math.max(0,Math.min(o.v,c.v)-3));else if(d>=8&&d<40)tv=Math.min(tv,o.v+(d-10)*.4)}}// the exit merge: traffic on the track has priority
   if(c.pit==='out'){if(q>QL1)tv=Math.min(tv>=Math.min(PIT_V,bend)?free:tv,free);else if(pitExitRed())tv=Math.min(tv,Math.sqrt(2*8*Math.max(0,(QL1-q)*DS-5)))}
   if(c===car){const lim=c.pit==='stop'||(c.pit==='in'&&q>=QL0)||(c.pit==='out'&&q<=QL1)?1:0;if(lim!==c.plim){if(!lim&&c.pit==='out')banner('Pit limiter off',PIT.TC?'Through the tunnel and back on the left':'Stay '+(PS>0?'right':'left')+' of the pit exit line');c.plim=lim}}
-  for(const o of[car,...ai]){if(o===c||!o.pit)continue;const d=(o.q-q)*DS;if(Math.abs((o.ql||0)-c.ql)>2.2)continue;/* room to pass */if(o.pit==='stop'){if(man&&d>0&&d<30)tv=Math.min(tv,Math.sqrt(18*Math.max(0,d-5.7)));continue}if(d>0&&d<25)tv=Math.min(tv,Math.max(0,o.v+(d-12)*.4))}
+  for(const o of[car,...ai]){if(o===c||!o.pit)continue;const d=(o.q-q)*DS;if(Math.abs((o.ql||0)-c.ql)>(o.pit==='out'&&(o.q-o.boxAt)*DS<26&&d>-1&&d<16?4.6:2.2))continue;/* room to pass; a car swinging out of its box is let go first */if(o.pit==='stop'){if(man&&d>0&&d<30)tv=Math.min(tv,Math.sqrt(18*Math.max(0,d-5.7)));continue}if(d>0&&d<25)tv=Math.min(tv,Math.max(0,o.v+(d-12)*.4))}
   return[c.v<tv*.98?1:0,c.v>tv*1.02?clamp((c.v-tv)/5,.3,1):0,st]}
 // assisted pedals also look at the car in front: the speed from which it can still be followed without touching it, braking at dec.
 // Only a car this one is really going to hit counts, so steering out to pass keeps the throttle open
@@ -3377,7 +3392,8 @@ if(PALMS){const bark=cnv(64,256,(g,w,h)=>{g.fillStyle='#6b5a46';g.fillRect(0,0,w
 if(ENVTREES||!PALMS&&!STREET||TRK.id==='es-2026'){const pine=['be-1925','at-1969','jp-1962'].includes(TRK.id),n=TRK.id==='es-2026'?120:['be-1925','it-1922','ca-1978','at-1969','au-1953'].includes(TRK.id)?1300:650,P=[];let t=0;
   const inStand=(i,sd,o)=>STANDS.some(([a,b,s2,d])=>s2===sd&&((i-a+N)%N)<(b-a)+20&&o<d+10)||(i>N-230||i<60)&&o<WALL+45;
   if(ENVTREES){for(const q of ENVTREES)if(!(PALMS&&q[2]===1)&&!onPitRoad(q[0],q[1],7))if(!inTS(q[0],q[1]))P.push([q[0],q[1],q[3]||.7+rnd()*.7,q[4]!=null?q[4]===1:rnd()<(pine?.7:.15)])
-    /* a crown (up to 7 m from the trunk per unit of size) must not reach over the road: smaller tree where there is no room */for(const p of P)while(p[2]>.35&&nearTrack(p[0],p[1],HW+7*p[2]+.3))p[2]*=.88}
+    /* a crown (up to 7 m from the trunk per unit of size) must not reach over the road: smaller tree where there is no room */for(let k=P.length-1;k>=0;k--){const p=P[k];for(let q=0;q<PIT.EM+45&&q<QN;q+=2)if((QX[q]-p[0])**2+(QZ[q]-p[1])**2<(HWP+3+7*p[2])**2){P.splice(k,1);break}}/* nothing hides the pit entry */
+  for(const p of P)while(p[2]>.35&&nearTrack(p[0],p[1],HW+7*p[2]+.3))p[2]*=.88}
   else while(P.length<n&&t<n*12){t++;const i=(rnd()*N)|0,sd=rnd()<.5?1:-1,o=(sd>0?WR_[i]:WL_[i])+7+Math.pow(rnd(),1.6)*160;if(inStand(i,sd,o))continue;const x=PX[i]-Math.sin(HD[i])*sd*o,z=PZ[i]+Math.cos(HD[i])*sd*o;if(nearWall(x,z,6))continue;P.push([x,z,.7+rnd()*.7,rnd()<(pine?.7:.15)])}
   const barkT=cnv(64,256,(q,w,h)=>{q.fillStyle='#4e3f31';q.fillRect(0,0,w,h);for(let k=0;k<900;k++){const c=50+rnd()*50|0;q.fillStyle='rgba('+c+','+(c-8)+','+(c-18)+',.6)';q.fillRect(rnd()*w,rnd()*h,1+rnd()*2,4+rnd()*14)}});barkT.wrapS=barkT.wrapT=THREE.RepeatWrapping;
   // Near trees (within ~75 m of the track) get a full crown: leafy sprays over a lobed shape round a dark core, drooping bough skirts for pines. Far ones use a light version.
