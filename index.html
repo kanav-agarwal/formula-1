@@ -6905,6 +6905,15 @@ let mapPts=null;
 // One message at a time in the middle of the screen. Everything that wants the spot calls cen(name, importance, draw); cenDraw shows the most important one.
 // A message stays at least 0.7 s unless something clearly more important arrives, so the spot never flickers.
 let CEN=[];const CENS={k:'',t:0};const cen=(k,p,f)=>CEN.push({k,p,f});
+// who is on your tail: so you know when a move across the track counts as defending. [text, colour, importance]
+function behindHint(){const n=behindNow(),h=behindHint,o=h.r;if((n&&n[0])===(o&&o[0]))return h.r=n;
+  if(raceState==='race'&&!neutral()&&!car.pit&&o&&raceT>=h.t&&raceT-h.t<1.2&&!(n&&n[2]>o[2]))return o;/* stays long enough to read, unless something more urgent comes */h.t=raceT;return h.r=n}
+function behindNow(){if(raceState!=='race'||SET.hint===false||neutral()||car.pit||car.out||car.blue||raceT<12){behindNow.o=null;return null}
+  let o=null,g=1e9;for(const c of ai){if(!isRunning(c)||Math.abs(prog(car)-prog(c))>N/2)continue;const d=dfGap(car,c);if(d>-5&&d<g&&Math.abs(c.lat-car.lat)<12){g=d;o=c}}
+  if(!o||g>Math.max(12,car.v*(behindNow.o===o?.75:.55))){behindNow.o=null;return null}behindNow.o=o;
+  const dl=o.lat-car.lat,was=behindNow.s||0,sn=behindNow.s=Math.abs(dl)>(was&&Math.sign(dl)===was?.8:1.7)?Math.sign(dl):0,sd=sn?(sn>0?' on your right':' on your left'):'',M=car.dm,used=M&&M.n>0&&!M.done;
+  if(g<5.5&&Math.abs(dl)>1.3)return[o.code+' alongside'+sd+' · leave room','#ffb03a',45];
+  return used?['Hold your line · 1 move used · '+o.code+' behind','#ffd23f',45]:[o.code+' right behind'+sd,'#e9e7ff',15]}
 function cenDraw(){const L=CEN.sort((a,b)=>b.p-a.p),now=performance.now()/1000;CEN=[];let m=L[0];if(!m){CENS.k='';return}const o=L.find(e=>e.k===CENS.k);if(o&&o!==m&&now-CENS.t<.7&&now>=CENS.t&&m.p-o.p<25)m=o;if(m.k!==CENS.k){CENS.k=m.k;CENS.t=now}ctx.save();m.f();ctx.restore()}
 const cenP=t=>redMode?100:/yellow ?flag|Double/i.test(t)&&!/^Red/.test(t)?85:/SAFETY|Restart|Green|VSC|Give|orange/.test(t)?80:/^Blue/.test(t)?60:/^Red|^White/.test(t)?55:40;
 const cenB=b=>/penalty|flag|give|retired|problem|puncture|safety|restart|unlapped|last chance|missed|too late|vsc|stop-and-go|drive-through|gone|damage/i.test(b.a+' '+b.b)?90:50;
@@ -6955,6 +6964,7 @@ function hud(){let radH=0;
     else{ctx.fillStyle='#c9cbe0';ctx.font=F(900,18);ctx.fillText(car.pit?'PIT LANE':pitLap==='out'?'OUT LAP':'IN LAP',W/2,top+70)}});
   else if(lapOn&&!pitLap&&best.split&&!isNaN(best.split[car.idx]))cen('delta',10,()=>{const d=lapT-best.split[car.idx],c=d<=0?'#2fe38a':'#ff4d6d';ctx.fillStyle='rgba(7,8,26,.78)';rr(W/2-62,top+46,124,34,10);ctx.fill();ctx.fillStyle=c;ctx.font=F(900,24);ctx.textAlign='center';ctx.fillText((d<=0?'−':'+')+Math.abs(d).toFixed(2),W/2,top+71)});
   {const ph=pitHint();if(ph)cen('pit',95,()=>{const t=ph[1]>0?ph[0]+'  ▶':'◀  '+ph[0];ctx.font=F(800,16);const w=ctx.measureText(t).width+34;ctx.textAlign='center';ctx.fillStyle='rgba(7,8,26,.78)';rr(W/2-w/2,top+46,w,32,10);ctx.fill();ctx.fillStyle='#2fe38a';ctx.fillText(t,W/2,top+68)})}
+  {const bh=behindHint();if(bh)cen('behind',bh[2],()=>{ctx.font=F(800,small?13:15);const w=ctx.measureText(bh[0]).width+28;ctx.fillStyle='rgba(7,8,26,.78)';rr(W/2-w/2,top+46,w,small?24:26,10);ctx.fill();ctx.fillStyle=bh[1];ctx.textAlign='center';ctx.fillText(bh[0],W/2,top+(small?63:64))})}
   // next corner
   let nc=null,nd=1e9;for(const c of corners){let d=(c.i-car.idx+N)%N;if(d<nd&&d>2){nd=d;nc=c}}
   if(nc&&SET.hint!==false&&nc.v<75&&!(raceState==='race'&&neutral())){const dBr=((nc.bp-car.idx+N)%N)*DS,txt=(nc.turn?'T'+nc.turn+' · ':'')+Math.round(nc.v*3.6)+' km/h',sub=dBr<1500&&((nc.i-car.idx+N)%N)>((nc.bp-car.idx+N)%N)?'Brake in '+Math.max(0,Math.round(dBr))+' m':'';cen('turn',sub&&dBr<250?20:8,()=>{ctx.textAlign='center';ctx.fillStyle='rgba(7,8,26,.6)';ctx.font=F(700,small?13:15);const a='Next '+txt+(sub?' · ':''),wa=ctx.measureText(a).width,wb=sub?ctx.measureText(sub).width:0,x=W/2-(wa+wb)/2;rr(x-14,top+46,wa+wb+28,small?24:26,10);ctx.fill();ctx.textAlign='left';ctx.fillStyle='#ffd23f';ctx.fillText(a,x,top+(small?63:64));if(sub){ctx.fillStyle=dBr<100?'#ff4d6d':'#f4f2ff';ctx.fillText(sub,x+wa,top+(small?63:64))}})}
@@ -6970,7 +6980,7 @@ function hud(){let radH=0;
    const ty=TY[car.tyre]||TY.M,cyc=CKP?H-14:cy-132,now=performance.now()/1000;
    {const T=car.temp??90,lo=ty.lo-6,hi=ty.hi+4,m=car.tState||'ok';car.tState=m==='cold'?(T<lo+2?'cold':'ok'):m==='hot'?(T>hi-2?'hot':'ok'):T<lo?'cold':T>hi?'hot':'ok'}
    const tL=Math.round(car.temp??90)+'°',fixed=[...(CKP?[[sp+' km/h','#f4f2ff','000 km/h']]:[]),[ty.n+' '+Math.round((1-(car.wear||0))*100)+'%',ty.col,ty.n+' 100%'],car.tState==='cold'?['Cold '+tL,'#7fb8ff','Cold 000°']:car.tState==='hot'?['Hot '+tL,'#ff7a2e','Cold 000°']:[tL,'#2fe38a','Cold 000°'],...(wxOn()&&(WX.k!=='auto'||WX.rain>.02||WX.w>.02)?[[(WX.rain>.05?'Rain · ':'')+'track '+Math.round(WX.w*100)+'% wet','#8fc4ff','Rain · track 100% wet']]:[])];
-   const want=[];if(car.spin&&car.v<45)want.push(['spin','Wheelspin','#ff7a2e']);if(car.dmg>.02)want.push(['dmg','Wing '+Math.round(car.dmg*100)+'%','#ff4d6d']);if(Math.abs(car.os||0)>.05)want.push(['os','Oversteer','#ff7a2e']);else if(car.slide>.15)want.push(['us','Understeer','#ffd23f']);if(car.plim)want.push(['lim','Limiter '+PKMH,'#7fb8ff']);if((car.tow||0)>.22&&car.v>45&&Math.abs(car.kst||0)<.004)want.push(['tow','Slipstream','#9be7ff']);if(raceState==='race'&&car.dm&&car.dm.n&&!car.dm.done)want.push(['dfn','Defending · 1 move used','#ffd23f']);if(car.sm)want.push(['sm','Straight mode','#2fe3d0']);if(car.ovt)want.push(['boost',car.boosting?'Overtake · boosting':'Overtake','#ffd23f']);else if(car.boosting)want.push(['boost','Boost','#ffd23f']);
+   const want=[];if(car.spin&&car.v<45)want.push(['spin','Wheelspin','#ff7a2e']);if(car.dmg>.02)want.push(['dmg','Wing '+Math.round(car.dmg*100)+'%','#ff4d6d']);if(Math.abs(car.os||0)>.05)want.push(['os','Oversteer','#ff7a2e']);else if(car.slide>.15)want.push(['us','Understeer','#ffd23f']);if(car.plim)want.push(['lim','Limiter '+PKMH,'#7fb8ff']);if((car.tow||0)>.22&&car.v>45&&Math.abs(car.kst||0)<.004)want.push(['tow','Slipstream','#9be7ff']);if(SET.hint===false&&raceState==='race'&&car.dm&&car.dm.n&&!car.dm.done)want.push(['dfn','Defending · 1 move used','#ffd23f']);if(car.sm)want.push(['sm','Straight mode','#2fe3d0']);if(car.ovt)want.push(['boost',car.boosting?'Overtake · boosting':'Overtake','#ffd23f']);else if(car.boosting)want.push(['boost','Boost','#ffd23f']);
    const CH=hud.ch||(hud.ch=new Map());for(const w of want){const c=CH.get(w[0])||{a:0,t0:now};c.txt=w[1];c.col=w[2];c.until=now+1.2;CH.set(w[0],c)}
    for(const [k,c] of CH){const on=now<c.until;c.a=clamp(c.a+(on?1:-1)*.12,0,1);if(!on&&c.a<=0)CH.delete(k)}
    ctx.font=F(700,12);const ws=fixed.map(c=>Math.max(ctx.measureText(c[0]).width,ctx.measureText(c[2]).width)+18),fw=70+ws.reduce((a,b)=>a+b+6,0);let x0=W/2-fw/2;
@@ -7238,7 +7248,7 @@ requestAnimationFrame(()=>requestAnimationFrame(()=>{try{localStorage.setItem('l
 }
 </script>
 <script>(()=>{let d=0;const go=()=>{if(d++)return;const g=document.getElementById('game'),s=document.createElement('script');s.textContent=g.textContent;g.remove();document.body.append(s)};requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(go,0)));setTimeout(go,document.hidden?0:400)})()</script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&window.self===window.top)addEventListener('load',()=>{const V='20261230211756',S=navigator.serviceWorker;let nv='';
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&window.self===window.top)addEventListener('load',()=>{const V='20261230212558',S=navigator.serviceWorker;let nv='';
 const go=()=>{if(!nv||nv===V||state!=='start')return;try{if(sessionStorage.getItem('f1upd')===nv)return;sessionStorage.setItem('f1upd',nv)}catch(e){return}location.reload()};
 S.addEventListener('message',e=>{if(e.data&&e.data.f1v){nv=e.data.f1v;go()}});
 S.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden){go();r.update().catch(()=>{})}})}).catch(()=>{});setInterval(go,5000)})</script>
