@@ -1,4 +1,5 @@
 # defending. Staged cases with the real physics: python tdefend.py stage [track]
+# (expected misses: Interlagos and other straights under ~600 m are too short for the left-right-left script; at Hungary the opening-lap case crosses the line into lap 2)
 # Whole races, player driven like an AI car (bot) or steered along the racing line (auto): python tdefend.py race ids laps bot|auto
 # prints laps, contacts, penalties, how often AI cars covered the inside, whether they kept the place, and every call the stewards made for defending
 import sys;from h import *

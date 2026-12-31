@@ -481,7 +481,7 @@ function autoTurns(){const A=KA.map(Math.abs),out=[];
 // official corner positions (F1 timing data) where published; detected from the curvature otherwise (Madring)
 const turnIdx=TRK.tn?TRK.tn.map(([f])=>Math.round(f*N)%N):autoTurns(),TLAB=TRK.tn?TRK.tn.map(([,l])=>l):turnIdx.map((_,k)=>String(k+1));
 const corners=[];{for(let i=0;i<N;i++){const v=VL[i];if(v>70)continue;let isMin=true;for(let k=-30;k<=30;k++)if(VL[(i+k+N)%N]<v){isMin=false;break}if(!isMin)continue;if(corners.length&&Math.abs(corners[corners.length-1].i-i)<40)continue;
-  let j=i,v2=v,d=0;while(d<900){const pj=(j-1+N)%N;v2=Math.sqrt(v2*v2+2*aBrkF(v2)*.85*DS);if(v2>=VF[pj]-.5)break;j=pj;d+=DS}
+  const w=q=>Math.min(VPR[q],VF[q]*1.03);let j=i;for(let k=1;k*DS<600;k++){const q=(i-k+N)%N;if(w(q)>w(j))j=q;else if(w(q)<w(j)-.4)break}/* where the speed really reached starts to fall: the braking point */
   let tn=0,td=1e9;turnIdx.forEach((t,k)=>{let dd=Math.abs(t-i);dd=Math.min(dd,N-dd);if(dd<td){td=dd;tn=TLAB[k]}});corners.push({i,v,bp:j,turn:td*DS<140?tn:0})}}
 const FD_=((window.F1FIA||{})[TRK.id]||{}).s,S1=FD_?Math.round(FD_[0]/DS):VEGAS?turnIdx[5]:Math.round(N/3),S2=FD_?Math.round(FD_[1]/DS):VEGAS?turnIdx[11]:Math.round(2*N/3);// official timing sectors (FIA circuit map) where known
 let TCX=0,TCZ=0;for(let i=0;i<N;i++){TCX+=PX[i]/N;TCZ+=PZ[i]/N}
@@ -1040,7 +1040,7 @@ const wH=s=>i=>HW_(i,s),fB=wH,fT=s=>i=>HF_(i,s);// pit wall keeps its standard h
 for(let s=1;s<=10;s++){const i=(N-Math.round(s*8/DS))%N,o=(s%2?-1:1)*3.5;const m=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.25),new THREE.MeshBasicMaterial({color:0xf4f4f4}));m.rotation.x=-Math.PI/2;m.rotation.z=-HD[i]-Math.PI/2;m.position.set(PX[i]-Math.sin(HD[i])*o,.05,PZ[i]+Math.cos(HD[i])*o);scene.add(m)}
 function label(txt,bg,fg,w,h){return cnv(256,128*h/w*2,(g,cw,ch)=>{g.fillStyle=bg;g.fillRect(0,0,cw,ch);g.fillStyle=fg;g.font='900 '+Math.round(ch*.62)+'px "Titillium Web", Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,cw/2,ch*.55,cw*.92)})}
 function board(i,side,dist2,txt,bg,fg,w,h,y){const hx=Math.cos(HD[i]),hz=Math.sin(HD[i]),rx=-hz,rz=hx;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:label(txt,bg,fg,w,h)}));m.position.set(PX[i]+rx*side*dist2,y,PZ[i]+rz*side*dist2);m.rotation.y=Math.atan2(-hx,-hz);scene.add(m);return m}
-for(const c of corners){if(c.v>60)continue;const side=KA[c.i]>0?-1:1;for(const d of[300,200,100]){const i=(c.bp-Math.round(d/DS)+N)%N;if(pitOn(i,side)||XING[i])continue;board(i,side,(side>0?WR_[i]:WL_[i])+1.7,String(d),'#f4f4f4','#111',2.6,1.6,2.2)}}
+for(const c of corners){if(c.v>60)continue;const side=KA[c.i]>0?-1:1;for(const d of[300,200,100]){const i=(c.i-Math.round(d/DS)+N)%N;if(pitOn(i,side)||XING[i])continue;board(i,side,(side>0?WR_[i]:WL_[i])+1.7,String(d),'#f4f4f4','#111',2.6,1.6,2.2)}}
 turnIdx.forEach((i,k)=>{const side=KA[i]>0?-1:1;const j=(i-8+N)%N;if(pitOn(i,side)||XING[j])return;board(j,side,(side>0?WR_[j]:WL_[j])+1.8,'T'+TLAB[k],'#ff2e88','#fff',3,1.5,5.2)});
 // floodlights (night races only)
 if(NIGHTGP){const pts=[];for(let i=0;i<N;i+=16){const s=(i/16)%2?1:-1;if(pitOn(i,s)||XING[i]||VIBE.truss&&s===-PS)continue;const wo=(s>0?WR_[i]:WL_[i])+1.4;pts.push([PX[i]-Math.sin(HD[i])*s*wo,PZ[i]+Math.cos(HD[i])*s*wo,HD[i],s])}
@@ -3323,7 +3323,7 @@ function defTick(dt){dfT+=dt;if(dfT<.05)return;const h=dfT;dfT=0;const all=[car,
     if(str&&mv>.9&&Math.abs(dl)>1.6&&(u-B.u)*s>1.6&&Math.abs(u)>Math.abs(B.u)+1&&(o.lat-B.l)*s>.8&&Math.abs(c.latV||0)>1)why='Moving under braking in front of '}
   if(why){M.done=true;const vic=o;DFN.v++;if(window.DFLOG)DFLOG.push([nm(c),nm(o),why,z.turn,'gap',gap.toFixed(1),'lat',c.lat.toFixed(1),'u',u.toFixed(1),JSON.stringify(M),'df',c.df?c.df.on+' '+c.df.t:'','o',o.lat.toFixed(1),'brk',((z.i-c.idx+N)%N)*DS|0].join(' '));if((c.lap||0)<1||!SET.stewards)continue;
     pendDec.push({t:raceT+2,fn:()=>{if(c.out||c.inc&&c.inc.at===c&&(c.inc.a===vic||c.inc.b===vic)&&time-(c.touchT??-9)<8)return;/* they touched: judged as a collision, not twice */
-      const n=c.dfV=(c.dfV||0)+1,w=why+nm(vic);if(n===1){rc('Black and white flag · '+nm(c)+' · '+w,'warn');if(c===car)banner('Black and white flag',why.replace(/ (defending from|in front of) $/,'')+' · next time a penalty');else if(vic===car)banner(nm(c)+' shown the black and white flag',/brak/.test(why)?'Moved under braking':'Moved twice to defend')}
+      const n=c.dfV=(c.dfV||0)+1,w=why+nm(vic);if(n===1){rc('Black and white flag · '+nm(c)+' · '+w,'warn');if(c===car)banner('Black and white flag',(/brak/.test(why)?'Moved under braking':'Moved twice to defend')+' · penalty next');else if(vic===car)banner(nm(c)+' shown the black and white flag',/brak/.test(why)?'Moved under braking':'Moved twice to defend')}
       else givePen(c,'T',n===2?5:10,w)}})}}}
 function aiDrive(c,dt){
   if(raceState==='race'&&!c.box&&!c.pit&&wxOn()&&c.lap>=0&&c.wxLap!==c.lap+((PE0-c.idx+N)%N*DS<320?.5:0)&&((PE0-c.idx+N)%N)*DS<700&&((PE0-c.idx+N)%N)*DS>150){c.wxLap=c.lap+((PE0-c.idx+N)%N*DS<320?.5:0);/* the pit wall looks at the radar 700 m before the entry, and once more at 320 m */const r=wxDecide({},c);if(r.now&&(r.best.k===0||r.later&&r.now.c<r.later.c+Math.min(0,c.wxN||0))&&(!r.later||r.now.c<r.later.c-Math.max(0,c.wxN||0))){c.box=true;c.next=r.now.X}}
